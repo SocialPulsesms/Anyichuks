@@ -122,7 +122,7 @@
         </div>
 
         <!-- Dashboard Tabs -->
-        <div class="flex items-center gap-2 border-b border-white/10 pb-4 mb-8">
+        <div class="flex flex-wrap items-center gap-2 border-b border-white/10 pb-4 mb-8">
             <button type="button" onclick="switchDashboardTab('volunteers')" id="tab-btn-volunteers"
                 class="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-amber-400 text-black shadow-lg shadow-amber-400/20 flex items-center gap-2 cursor-pointer">
                 <span>★ 2027 Campaign Volunteers</span>
@@ -132,6 +132,11 @@
                 class="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer">
                 <span>✉ Contact Inquiries</span>
                 <span class="px-2 py-0.5 rounded-full bg-white/10 text-gray-300 text-[10px] font-extrabold">{{ count($contacts) }}</span>
+            </button>
+            <button type="button" onclick="switchDashboardTab('livefeed')" id="tab-btn-livefeed"
+                class="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer">
+                <span>📡 Live Feed Moderation</span>
+                <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-extrabold">{{ isset($communityPosts) ? count($communityPosts) : 0 }}</span>
             </button>
         </div>
 
@@ -150,13 +155,19 @@
             @else
                 <!-- Volunteers Table -->
                 <div class="bg-black/40 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
-                    <div class="p-6 border-b border-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                    <div class="p-5 sm:p-6 border-b border-white/10 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                         <div>
                             <h3 class="text-lg font-bold text-white">Registered Campaign Ambassadors</h3>
                             <p class="text-xs text-gray-400">Total mobilized across Ebonyi State and Diaspora</p>
                         </div>
-                        <input type="text" id="volunteer-search-input" onkeyup="filterVolunteersTable()" placeholder="Search by name, phone, LGA..."
-                            class="px-4 py-2 bg-black/50 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400 transition-colors w-full sm:w-64">
+                        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+                            <input type="text" id="volunteer-search-input" onkeyup="filterVolunteersTable()" placeholder="Search by name, phone, email, LGA..."
+                                class="px-4 py-2 bg-black/50 border border-white/15 rounded-xl text-white text-xs focus:outline-none focus:border-amber-400 transition-colors flex-1 sm:w-64">
+                            <button type="button" onclick="exportVolunteersCsv()"
+                                class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs whitespace-nowrap cursor-pointer transition-colors">
+                                Export CSV
+                            </button>
+                        </div>
                     </div>
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse text-xs">
@@ -164,8 +175,8 @@
                                 <tr class="border-b border-white/10 bg-white/5 text-gray-400 font-semibold uppercase tracking-wider">
                                     <th class="p-4">Reg ID</th>
                                     <th class="p-4">Ambassador Name</th>
-                                    <th class="p-4">Phone / WhatsApp</th>
-                                    <th class="p-4">Ebonyi LGA & Ward</th>
+                                    <th class="p-4">Phone &amp; Email</th>
+                                    <th class="p-4">Ebonyi LGA &amp; Ward</th>
                                     <th class="p-4">Role</th>
                                     <th class="p-4">Registered Date</th>
                                     <th class="p-4 text-right">Quick Contact</th>
@@ -174,9 +185,14 @@
                             <tbody id="volunteers-table-body" class="divide-y divide-white/5 text-gray-300">
                                 @foreach($volunteers as $vol)
                                     <tr class="hover:bg-white/5 transition-colors">
-                                        <td class="p-4 font-mono font-bold text-amber-400">{{ $vol['registration_id'] ?? 'ANYI27' }}</td>
+                                        <td class="p-4 font-mono font-bold text-amber-400 whitespace-nowrap">{{ $vol['registration_id'] ?? 'ANYI27' }}</td>
                                         <td class="p-4 font-semibold text-white">{{ $vol['name'] ?? 'Ambassador' }}</td>
-                                        <td class="p-4 font-mono">{{ $vol['phone'] ?? '-' }}</td>
+                                        <td class="p-4">
+                                            <div class="font-mono text-white">{{ $vol['phone'] ?? '-' }}</div>
+                                            @if(!empty($vol['email']))
+                                                <a href="mailto:{{ $vol['email'] }}" class="text-[11px] text-amber-300 hover:underline block mt-0.5">{{ $vol['email'] }}</a>
+                                            @endif
+                                        </td>
                                         <td class="p-4">
                                             <span class="px-2.5 py-1 rounded-full bg-amber-400/10 text-amber-300 border border-amber-400/20 font-semibold">
                                                 {{ $vol['lga'] ?? 'General' }}
@@ -324,6 +340,88 @@
             </div>
         @endif
         </div> <!-- /view-contacts -->
+
+        <!-- TAB 3: LIVE FEED & GO-LIVE MODERATION VIEW -->
+        <div id="view-livefeed" class="hidden space-y-6">
+            <div class="bg-black/40 backdrop-blur-xl border border-white/10 rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Live Feed &amp; Election Situation Room Moderation</h3>
+                    <p class="text-xs text-gray-400">Pin official updates, verify eyewitness reports, end broadcasts, or remove spam instantly.</p>
+                </div>
+                <a href="/live-feed" target="_blank" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">
+                    Open Public Live Feed &rarr;
+                </a>
+            </div>
+
+            @if(isset($liveStreams) && count($liveStreams) > 0)
+                <div class="bg-rose-950/35 border border-rose-500/35 rounded-3xl p-5 space-y-3">
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-rose-300">Active Live Broadcasts ({{ count($liveStreams) }})</div>
+                    <div class="space-y-2.5">
+                        @foreach($liveStreams as $st)
+                            <div class="p-3.5 rounded-2xl bg-black/50 border border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <div>
+                                    <div class="font-extrabold text-white">{{ $st->title }}</div>
+                                    <div class="text-gray-400">{{ $st->broadcaster_name }} • {{ $st->lga }} {{ $st->polling_unit ? '• ' . $st->polling_unit : '' }}</div>
+                                </div>
+                                <button type="button" onclick="adminModEndStream({{ $st->id }})" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold cursor-pointer">
+                                    End Broadcast
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
+            @if(!isset($communityPosts) || count($communityPosts) === 0)
+                <div class="p-12 bg-black/40 border border-white/10 rounded-3xl text-center text-xs text-gray-400">
+                    No community posts published yet. Posts from <a href="/live-feed" class="text-amber-400 underline">/live-feed</a> will appear here immediately.
+                </div>
+            @else
+                <div class="bg-black/40 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-white/10 bg-white/5 text-gray-400 font-semibold uppercase tracking-wider">
+                                    <th class="p-4">Author &amp; LGA</th>
+                                    <th class="p-4">Post &amp; Media</th>
+                                    <th class="p-4">Engagement</th>
+                                    <th class="p-4 text-right">Moderation</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5 text-gray-300">
+                                @foreach($communityPosts as $cp)
+                                    <tr id="mod-post-{{ $cp->id }}" class="hover:bg-white/5">
+                                        <td class="p-4 align-top whitespace-nowrap">
+                                            <div class="font-bold text-white">{{ $cp->author_name }}</div>
+                                            <div class="text-[11px] text-amber-300">{{ $cp->lga }}</div>
+                                            @if($cp->polling_unit)
+                                                <div class="text-[10px] text-gray-400">{{ $cp->polling_unit }}</div>
+                                            @endif
+                                        </td>
+                                        <td class="p-4 align-top max-w-md">
+                                            <div class="flex flex-wrap gap-1 mb-1">
+                                                @if($cp->is_pinned)<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 text-[9px] font-black">PINNED</span>@endif
+                                                @if($cp->is_verified)<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black">VERIFIED</span>@endif
+                                                @if($cp->media_type !== 'none')<span class="px-1.5 py-0.5 rounded bg-white/10 text-gray-200 text-[9px] font-bold uppercase">{{ $cp->media_type }}</span>@endif
+                                            </div>
+                                            <p class="text-xs text-gray-200 line-clamp-3">{{ $cp->body }}</p>
+                                        </td>
+                                        <td class="p-4 align-top whitespace-nowrap font-mono text-[11px]">
+                                            ❤️ {{ $cp->likes_count }} • 💬 {{ $cp->comments_count ?? 0 }} • ↗ {{ $cp->shares_count }}
+                                        </td>
+                                        <td class="p-4 align-top text-right whitespace-nowrap space-x-1.5">
+                                            <button type="button" onclick="adminModPost({{ $cp->id }}, 'toggle-pin')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-amber-400 hover:text-black font-bold cursor-pointer">{{ $cp->is_pinned ? 'Unpin' : 'Pin' }}</button>
+                                            <button type="button" onclick="adminModPost({{ $cp->id }}, 'toggle-verify')" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-emerald-400 hover:text-black font-bold cursor-pointer">{{ $cp->is_verified ? 'Unverify' : 'Verify' }}</button>
+                                            <button type="button" onclick="adminModDeletePost({{ $cp->id }})" class="px-2.5 py-1.5 rounded-lg bg-rose-600/20 text-rose-300 hover:bg-rose-600 hover:text-white font-bold cursor-pointer">Delete</button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            @endif
+        </div> <!-- /view-livefeed -->
 
     </main>
 
@@ -495,6 +593,7 @@
                                 }
                             }
                         }, 500);
+                    }
                 } else {
                     alert('Failed to archive inquiry. Please try again.');
                 }
@@ -503,24 +602,74 @@
             }
         }
 
+        // --- EXPORT VOLUNTEERS TO CSV ---
+        const VOLUNTEERS_EXPORT_DATA = @json($volunteers ?? []);
+        function exportVolunteersCsv() {
+            const headers = ['Registration ID', 'Full Name', 'Phone / WhatsApp', 'Email', 'LGA', 'Ward', 'Role', 'Registered At'];
+            const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+            const lines = [headers.map(esc).join(',')];
+            VOLUNTEERS_EXPORT_DATA.forEach(v => {
+                lines.push([
+                    v.registration_id || '',
+                    v.name || '',
+                    v.phone || '',
+                    v.email || '',
+                    v.lga || '',
+                    v.ward || '',
+                    v.role || '',
+                    v.created_at || ''
+                ].map(esc).join(','));
+            });
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'anyi-ga-emeya-2027-volunteers.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
         // --- DASHBOARD TAB SWITCHING ---
         function switchDashboardTab(tab) {
-            const vView = document.getElementById('view-volunteers');
-            const cView = document.getElementById('view-contacts');
-            const vBtn = document.getElementById('tab-btn-volunteers');
-            const cBtn = document.getElementById('tab-btn-contacts');
+            const tabs = {
+                volunteers: { view: document.getElementById('view-volunteers'), btn: document.getElementById('tab-btn-volunteers') },
+                contacts: { view: document.getElementById('view-contacts'), btn: document.getElementById('tab-btn-contacts') },
+                livefeed: { view: document.getElementById('view-livefeed'), btn: document.getElementById('tab-btn-livefeed') },
+            };
+            Object.entries(tabs).forEach(([key, pair]) => {
+                const active = key === tab;
+                if (pair.view) pair.view.classList.toggle('hidden', !active);
+                if (pair.btn) {
+                    pair.btn.className = active
+                        ? 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-amber-400 text-black shadow-lg shadow-amber-400/20 flex items-center gap-2 cursor-pointer'
+                        : 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer';
+                }
+            });
+        }
 
-            if (tab === 'volunteers') {
-                if (vView) vView.classList.remove('hidden');
-                if (cView) cView.classList.add('hidden');
-                if (vBtn) vBtn.className = 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-amber-400 text-black shadow-lg shadow-amber-400/20 flex items-center gap-2 cursor-pointer';
-                if (cBtn) cBtn.className = 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer';
-            } else {
-                if (cView) cView.classList.remove('hidden');
-                if (vView) vView.classList.add('hidden');
-                if (cBtn) cBtn.className = 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-amber-400 text-black shadow-lg shadow-amber-400/20 flex items-center gap-2 cursor-pointer';
-                if (vBtn) vBtn.className = 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer';
-            }
+        async function adminModPost(id, action) {
+            const r = await fetch(`/api/admin/live-feed/posts/${id}/${action}`, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) window.location.reload();
+        }
+        async function adminModDeletePost(id) {
+            if (!confirm('Permanently delete this community post?')) return;
+            const r = await fetch(`/api/admin/live-feed/posts/${id}`, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) document.getElementById(`mod-post-${id}`)?.remove();
+        }
+        async function adminModEndStream(id) {
+            const r = await fetch(`/api/live-streams/${id}/end`, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) window.location.reload();
         }
 
         // --- FILTER VOLUNTEERS TABLE ---

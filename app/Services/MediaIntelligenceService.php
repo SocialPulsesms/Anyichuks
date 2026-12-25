@@ -751,7 +751,7 @@ Return a JSON object exactly with the following keys. Do not include any markdow
         string $matchedKeyword, 
         string $contentHash, 
         array $analysis, 
-        MentionCluster $cluster = null
+        ?MentionCluster $cluster = null
     ): Mention {
         // Resolve Source Publisher
         $domain = $item['source_domain'] ?: parse_url($item['url'], PHP_URL_HOST) ?: 'local';
@@ -851,7 +851,7 @@ Return a JSON object exactly with the following keys. Do not include any markdow
      */
     private function sendEmailAlert(Alert $alert, Mention $mention)
     {
-        $adminEmail = config('mail.from.address', 'admin@myprimetech.live');
+        $adminEmail = config('mail.from.address', 'admin@anyigaemeya.org');
         
         try {
             Mail::raw(
@@ -865,7 +865,7 @@ Return a JSON object exactly with the following keys. Do not include any markdow
                 "- Sentiment Assessment: " . strtoupper($mention->sentiment) . "\n" .
                 "- Category: {$mention->category}\n" .
                 "- Source Link: {$mention->url}\n\n" .
-                "Please log in to your Media Intelligence Dashboard at myprimetech.live/admin/media-intelligence to review.",
+                "Please log in to your Media Intelligence Dashboard at anyigaemeya.org/admin/media-intelligence to review.",
                 function ($message) use ($adminEmail, $alert) {
                     $message->to($adminEmail)
                         ->subject("[Media Alert] " . $alert->message);

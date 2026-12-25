@@ -75,3 +75,43 @@ test('ai chat endpoint returns grounded executive response', function () {
     $response->assertJsonStructure(['reply']);
     expect($response->json('reply'))->not->toBeEmpty();
 });
+
+test('press asset downloads redirect to existing local files only', function () {
+    $res = $this->get('/press/download/2');
+    $res->assertStatus(302);
+    $location = (string) $res->headers->get('Location');
+    $path = (string) parse_url($location, PHP_URL_PATH);
+    expect($path)->toStartWith('/images/');
+    expect(file_exists(public_path(ltrim($path, '/'))))->toBeTrue();
+});
+
+test('campaign contribute rejects negative or zero amounts and records valid pledges honestly', function () {
+    $bad = $this->postJson('/api/campaign/contribute', ['amount' => -50, 'currency' => 'NGN']);
+    $bad->assertStatus(422);
+
+    $ok = $this->postJson('/api/campaign/contribute', [
+        'donor_name' => 'Adaeze Okafor',
+        'donor_email' => 'adaeze@example.com',
+        'amount' => 10000,
+        'currency' => 'NGN',
+    ]);
+    $ok->assertStatus(200);
+    $ok->assertJsonPath('receipt.status', 'Pledge Recorded • Pending Confirmation');
+});
+
+test('admin login rejects wrong password cleanly', function () {
+    $res = $this->postJson('/contacts-login', ['password' => 'wrong-password-123']);
+    $res->assertStatus(422);
+    $res->assertJsonPath('success', false);
+});
+
+test('contact and campaign pages render cleanly without placeholder defects', function () {
+    $home = $this->get('/');
+    $home->assertStatus(200);
+    $home->assertDontSee('Sub-Sharan');
+    $home->assertDontSee('Video Placeholder 2');
+    $home->assertDontSee('manual video grid is ready');
+
+    $this->get('/contact')->assertStatus(200);
+    $this->get('/campaign-2027')->assertStatus(200);
+});

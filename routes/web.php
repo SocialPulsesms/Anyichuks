@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Mention;
@@ -273,7 +274,7 @@ Always answer questions thoroughly, accurately, and persuasively.";
 
     cache([$cacheKey => $reply], 86400);
     return response()->json(['reply' => $reply]);
-});
+})->middleware('throttle:30,1');
 
 // GET /contacts-login: render the secret login screen
 Route::get('/contacts-login', function () {
@@ -283,12 +284,13 @@ Route::get('/contacts-login', function () {
     return view('contacts-login');
 });
 
-// POST /contacts-login: process login credentials
+// POST /contacts-login: process login credentials (timing-safe + throttled)
 Route::post('/contacts-login', function (Request $request) {
-    $password = $request->input('password');
-    $correctPassword = config('services.admin.password');
+    $password = (string) $request->input('password', '');
+    $correctPassword = (string) config('services.admin.password', '');
 
-    if ($password === $correctPassword) {
+    if ($correctPassword !== '' && hash_equals($correctPassword, $password)) {
+        $request->session()->regenerate();
         session(['admin_logged_in' => true]);
         return response()->json(['success' => true]);
     }
@@ -297,7 +299,7 @@ Route::post('/contacts-login', function (Request $request) {
         'success' => false,
         'error' => 'Incorrect administrative password. Access denied.'
     ], 422);
-});
+})->middleware('throttle:10,1');
 
 // POST /contacts-logout: log out the administrator
 Route::post('/contacts-logout', function () {
@@ -332,7 +334,27 @@ Route::get('/contacts-dashboard', function () {
         return strtotime($b['created_at'] ?? 'now') - strtotime($a['created_at'] ?? 'now');
     });
 
-    return view('contacts-dashboard', compact('contacts', 'volunteers'));
+    // Load Live Feed Posts & Active Streams for Admin Moderation
+    $communityPosts = collect();
+    $liveStreams = collect();
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('community_posts')) {
+            $communityPosts = \App\Models\CommunityPost::withCount('comments')
+                ->orderByDesc('is_pinned')
+                ->orderByDesc('created_at')
+                ->take(50)
+                ->get();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('live_streams')) {
+            $liveStreams = \App\Models\LiveStream::where('status', 'LIVE')
+                ->orderByDesc('created_at')
+                ->get();
+        }
+    } catch (\Throwable) {
+        // graceful fallback
+    }
+
+    return view('contacts-dashboard', compact('contacts', 'volunteers', 'communityPosts', 'liveStreams'));
 });
 
 // POST /api/contacts: save a new contact request to server JSON database
@@ -374,7 +396,7 @@ Route::post('/api/contacts', function (Request $request) {
     ];
 
     $contacts[] = $newRecord;
-    file_put_contents($filePath, json_encode($contacts, JSON_PRETTY_PRINT));
+    file_put_contents($filePath, json_encode($contacts, JSON_PRETTY_PRINT), LOCK_EX);
 
     return response()->json([
         'success' => true,
@@ -383,7 +405,7 @@ Route::post('/api/contacts', function (Request $request) {
         'email' => $validated['email'],
         'reason' => $validated['reason']
     ]);
-});
+})->middleware('throttle:15,1');
 
 // DELETE /api/contacts/{id}: remove a contact request from server (Protected)
 Route::delete('/api/contacts/{id}', function ($id) {
@@ -404,7 +426,7 @@ Route::delete('/api/contacts/{id}', function ($id) {
 
     // Reset array keys
     $filtered = array_values($filtered);
-    file_put_contents($filePath, json_encode($filtered, JSON_PRETTY_PRINT));
+    file_put_contents($filePath, json_encode($filtered, JSON_PRETTY_PRINT), LOCK_EX);
 
     return response()->json(['success' => true]);
 });
@@ -455,7 +477,7 @@ Route::post('/api/contacts/{id}/reply', function (Request $request, $id) {
     }
 
     // Save changes back to server database file
-    file_put_contents($filePath, json_encode($contacts, JSON_PRETTY_PRINT));
+    file_put_contents($filePath, json_encode($contacts, JSON_PRETTY_PRINT), LOCK_EX);
 
     // Send email using Laravel's mail client (gracefully logged in dev environment, sent in production)
     if (!empty($clientEmail)) {
@@ -474,11 +496,31 @@ Route::post('/api/contacts/{id}/reply', function (Request $request, $id) {
 });
 
 // --- EXECUTIVE HEADQUARTERS & MEDIA INTELLIGENCE ROUTES ---
+use App\Http\Controllers\CommunityFeedController;
 use App\Http\Controllers\MediaIntelligenceController;
 use App\Http\Controllers\PressController;
 use App\Http\Controllers\ExecutiveSearchController;
 use App\Http\Controllers\ImpactMapController;
 use App\Http\Controllers\SystemHealthController;
+
+// --- COMMUNITY SOCIAL FEED & ELECTION DAY GO-LIVE SITUATION ROOM ---
+Route::get('/live-feed', [CommunityFeedController::class, 'index']);
+Route::get('/api/live-feed/posts', [CommunityFeedController::class, 'listPosts']);
+Route::post('/api/live-feed/upload-chunk', [CommunityFeedController::class, 'uploadChunk'])->middleware('throttle:120,1');
+Route::post('/api/live-feed/posts', [CommunityFeedController::class, 'storePost'])->middleware('throttle:20,1');
+Route::post('/api/live-feed/posts/{id}/like', [CommunityFeedController::class, 'toggleLike'])->middleware('throttle:60,1');
+Route::post('/api/live-feed/posts/{id}/comments', [CommunityFeedController::class, 'storeComment'])->middleware('throttle:30,1');
+Route::post('/api/live-feed/posts/{id}/share', [CommunityFeedController::class, 'recordShare'])->middleware('throttle:60,1');
+
+Route::get('/api/live-streams', [CommunityFeedController::class, 'listStreams']);
+Route::post('/api/live-streams/start', [CommunityFeedController::class, 'startStream'])->middleware('throttle:15,1');
+Route::post('/api/live-streams/{id}/frame', [CommunityFeedController::class, 'pushStreamFrame'])->middleware('throttle:90,1');
+Route::post('/api/live-streams/{id}/end', [CommunityFeedController::class, 'endStream'])->middleware('throttle:30,1');
+
+Route::post('/api/admin/live-feed/posts/{id}/toggle-pin', [CommunityFeedController::class, 'adminTogglePin']);
+Route::post('/api/admin/live-feed/posts/{id}/toggle-verify', [CommunityFeedController::class, 'adminToggleVerify']);
+Route::delete('/api/admin/live-feed/posts/{id}', [CommunityFeedController::class, 'adminDeletePost']);
+Route::delete('/api/admin/live-feed/comments/{id}', [CommunityFeedController::class, 'adminDeleteComment']);
 
 Route::get('/press', [PressController::class, 'index']);
 Route::get('/press/download/{id}', [PressController::class, 'downloadAsset']);
@@ -545,7 +587,7 @@ Route::post('/api/campaign/volunteer', function (Request $request) {
     ];
 
     $volunteers[] = $newVolunteer;
-    file_put_contents($filePath, json_encode($volunteers, JSON_PRETTY_PRINT));
+    file_put_contents($filePath, json_encode($volunteers, JSON_PRETTY_PRINT), LOCK_EX);
 
     return response()->json([
         'success' => true,
@@ -554,7 +596,7 @@ Route::post('/api/campaign/volunteer', function (Request $request) {
         'total_volunteers' => count($volunteers),
         'data' => $newVolunteer
     ]);
-});
+})->middleware('throttle:20,1');
 
 Route::get('/api/campaign/volunteer-stats', function () {
     $filePath = storage_path('app/campaign_volunteers.json');
@@ -584,16 +626,25 @@ Route::get('/campaign-2027', function () {
 
 
 
-// Campaign Contribution & Receipt Generator (Pillar 5)
+// Campaign Contribution Pledge & Receipt Generator (Pillar 5)
 Route::post('/api/campaign/contribute', function (Request $request) {
-    $donorName = trim($request->input('donor_name', 'Anonymous Supporter'));
-    $donorEmail = trim($request->input('donor_email', ''));
-    $amount = floatval($request->input('amount', 50));
-    $currency = strtoupper(trim($request->input('currency', 'USD')));
-    $location = trim($request->input('location', 'Diaspora'));
-    $paymentMethod = trim($request->input('payment_method', 'Paystack'));
+    $validated = $request->validate([
+        'donor_name' => 'nullable|string|max:120',
+        'donor_email' => 'nullable|email|max:255',
+        'amount' => 'required|numeric|min:1|max:50000000',
+        'currency' => 'nullable|string|in:NGN,USD,GBP,EUR',
+        'location' => 'nullable|string|max:120',
+        'payment_method' => 'nullable|string|max:60',
+    ]);
 
-    $receiptId = 'ANYI27-REC-' . rand(100000, 999999);
+    $donorName = trim((string) ($validated['donor_name'] ?? 'Anonymous Supporter')) ?: 'Anonymous Supporter';
+    $donorEmail = trim((string) ($validated['donor_email'] ?? ''));
+    $amount = round((float) $validated['amount'], 2);
+    $currency = strtoupper(trim((string) ($validated['currency'] ?? 'NGN')));
+    $location = trim((string) ($validated['location'] ?? 'Ebonyi / Diaspora'));
+    $paymentMethod = trim((string) ($validated['payment_method'] ?? 'Bank Transfer / Paystack'));
+
+    $receiptId = 'ANYI27-PLG-' . random_int(100000, 999999);
 
     $filePath = storage_path('app/campaign_contributions.json');
     if (!file_exists(dirname($filePath))) {
@@ -613,35 +664,56 @@ Route::post('/api/campaign/contribute', function (Request $request) {
         'currency' => $currency,
         'location' => $location,
         'payment_method' => $paymentMethod,
-        'status' => 'Payment Authenticated & Recorded',
+        'status' => 'Pledge Recorded • Pending Confirmation',
         'timestamp' => now()->toIso8601String()
     ];
 
     $donations[] = $donationRecord;
-    file_put_contents($filePath, json_encode($donations, JSON_PRETTY_PRINT));
+    file_put_contents($filePath, json_encode($donations, JSON_PRETTY_PRINT), LOCK_EX);
 
     return response()->json([
         'success' => true,
-        'message' => "Thank you {$donorName}! Your campaign contribution was successfully verified.",
+        'message' => "Thank you {$donorName}! Your campaign pledge ({$receiptId}) has been recorded by the 2027 Finance Desk.",
         'receipt_id' => $receiptId,
         'receipt' => $donationRecord
     ]);
-});
+})->middleware('throttle:15,1');
 
 // SMS & Voice Rally Notification Signup (Pillar 3)
 Route::post('/api/campaign/sms-signup', function (Request $request) {
-    $phone = trim($request->input('phone', ''));
-    $community = trim($request->input('community', 'Ebonyi State'));
+    $validated = $request->validate([
+        'phone' => 'required|string|min:7|max:30',
+        'community' => 'nullable|string|max:120',
+    ]);
+    $phone = trim($validated['phone']);
+    $community = trim((string) ($validated['community'] ?? 'Ebonyi State')) ?: 'Ebonyi State';
 
-    if (empty($phone)) {
-        return response()->json(['error' => 'Phone number is required.'], 422);
+    $filePath = storage_path('app/sms_subscribers.json');
+    if (!file_exists(dirname($filePath))) {
+        mkdir(dirname($filePath), 0755, true);
+    }
+    $subs = file_exists($filePath) ? (json_decode(file_get_contents($filePath), true) ?: []) : [];
+    $exists = false;
+    foreach ($subs as $s) {
+        if (($s['phone'] ?? '') === $phone) {
+            $exists = true;
+            break;
+        }
+    }
+    if (!$exists) {
+        $subs[] = [
+            'phone' => $phone,
+            'community' => $community,
+            'created_at' => now()->toIso8601String(),
+        ];
+        file_put_contents($filePath, json_encode($subs, JSON_PRETTY_PRINT), LOCK_EX);
     }
 
     return response()->json([
         'success' => true,
         'message' => "You have been enrolled in Anyi Ga Emeya instant rally SMS broadcasts for {$community}."
     ]);
-});
+})->middleware('throttle:20,1');
 
 Route::get('/sitemap.xml', function () {
     $xml = '<?xml version="1.0" encoding="UTF-8"?>';
@@ -649,6 +721,7 @@ Route::get('/sitemap.xml', function () {
     $xml .= '<url><loc>' . config('app.url') . '/</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>1.0</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/campaign-2027</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/contact</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.8</priority></url>';
+    $xml .= '<url><loc>' . config('app.url') . '/live-feed</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/press</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.9</priority></url>';
     $xml .= '</urlset>';
     return response($xml, 200, ['Content-Type' => 'application/xml']);

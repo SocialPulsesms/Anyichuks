@@ -1,0 +1,771 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\CommunityComment;
+use App\Models\CommunityPost;
+use App\Models\CommunityPostLike;
+use App\Models\LiveStream;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class CommunityFeedController extends Controller
+{
+    public const EBONYI_LGAS = [
+        'Abakaliki',
+        'Afikpo North',
+        'Afikpo South (Edda)',
+        'Ebonyi',
+        'Ezza North',
+        'Ezza South',
+        'Ikwo',
+        'Ishielu',
+        'Ivo',
+        'Izzi',
+        'Ohaozara',
+        'Ohaukwu',
+        'Onicha',
+        'Diaspora / Outside Ebonyi',
+    ];
+
+    private const ALLOWED_CATEGORIES = [
+        'ELECTION_UPDATE',
+        'EYEWITNESS_REPORT',
+        'RALLY_MOMENT',
+        'GENERAL',
+    ];
+
+    private const IMAGE_MIMES = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
+        'image/gif' => 'gif',
+    ];
+
+    private const VIDEO_MIMES = [
+        'video/mp4' => 'mp4',
+        'video/webm' => 'webm',
+        'video/quicktime' => 'mov',
+    ];
+
+    /**
+     * Render the public /live-feed Social & Election Situation Room page.
+     */
+    public function index()
+    {
+        $this->expireStaleStreams();
+        $lgas = self::EBONYI_LGAS;
+        $isAdmin = session('admin_logged_in') === true;
+
+        return view('live-feed', compact('lgas', 'isAdmin'));
+    }
+
+    /**
+     * List visible posts with comments, like status, and active live streams.
+     */
+    public function listPosts(Request $request)
+    {
+        $this->expireStaleStreams();
+        $visitorToken = $this->resolveVisitorToken($request);
+
+        $query = CommunityPost::with(['visibleComments'])
+            ->where('is_hidden', false)
+            ->orderByDesc('is_pinned')
+            ->orderByDesc('created_at');
+
+        if ($request->filled('lga') && $request->input('lga') !== 'ALL') {
+            $query->where('lga', trim((string) $request->input('lga')));
+        }
+
+        if ($request->filled('category') && in_array($request->input('category'), self::ALLOWED_CATEGORIES, true)) {
+            $query->where('category', $request->input('category'));
+        }
+
+        if ($request->filled('media_type') && in_array($request->input('media_type'), ['image', 'video', 'live_link'], true)) {
+            $query->where('media_type', $request->input('media_type'));
+        }
+
+        if ($request->filled('q')) {
+            $q = mb_substr(trim((string) $request->input('q')), 0, 100);
+            $like = '%' . addcslashes($q, '%_\\') . '%';
+            $query->where(function ($sub) use ($like) {
+                $sub->where('body', 'like', $like)
+                    ->orWhere('author_name', 'like', $like)
+                    ->orWhere('lga', 'like', $like)
+                    ->orWhere('ward', 'like', $like)
+                    ->orWhere('polling_unit', 'like', $like);
+            });
+        }
+
+        $posts = $query->take(60)->get();
+        $postIds = $posts->pluck('id')->all();
+
+        $likedPostIds = empty($postIds)
+            ? []
+            : CommunityPostLike::where('visitor_token', $visitorToken)
+                ->whereIn('community_post_id', $postIds)
+                ->pluck('community_post_id')
+                ->all();
+
+        $likedLookup = array_flip($likedPostIds);
+
+        $formattedPosts = $posts->map(function (CommunityPost $post) use ($likedLookup) {
+            return $this->serializePost($post, isset($likedLookup[$post->id]));
+        })->values();
+
+        $liveStreams = LiveStream::where('status', 'LIVE')
+            ->orderByDesc('created_at')
+            ->take(12)
+            ->get()
+            ->map(fn (LiveStream $s) => $this->serializeStream($s))
+            ->values();
+
+        return response()->json([
+            'status' => 'ok',
+            'posts' => $formattedPosts,
+            'live_streams' => $liveStreams,
+            'stats' => [
+                'total_posts' => CommunityPost::where('is_hidden', false)->count(),
+                'active_streams' => $liveStreams->count(),
+                'election_reports' => CommunityPost::where('is_hidden', false)
+                    ->whereIn('category', ['ELECTION_UPDATE', 'EYEWITNESS_REPORT'])
+                    ->count(),
+            ],
+        ]);
+    }
+
+    /**
+     * Chunked media uploader so large phone videos (up to 35MB) upload reliably
+     * even on servers where PHP upload_max_filesize is 2MB.
+     */
+    public function uploadChunk(Request $request)
+    {
+        $request->validate([
+            'upload_id' => ['required', 'string', 'regex:/^[a-zA-Z0-9_-]{8,64}$/'],
+            'chunk_index' => 'required|integer|min:0|max:45',
+            'total_chunks' => 'required|integer|min:1|max:45',
+            'chunk' => 'required|file|max:1900', // <= 1.9MB per chunk
+        ]);
+
+        $uploadId = (string) $request->input('upload_id');
+        $chunkIndex = (int) $request->input('chunk_index');
+        $totalChunks = (int) $request->input('total_chunks');
+
+        if ($chunkIndex >= $totalChunks) {
+            return response()->json(['error' => 'Invalid chunk index.'], 422);
+        }
+
+        $tmpDir = storage_path('app/tmp_chunks');
+        if (!is_dir($tmpDir)) {
+            mkdir($tmpDir, 0755, true);
+        }
+
+        $partFile = $tmpDir . DIRECTORY_SEPARATOR . $uploadId . '.part';
+        if ($chunkIndex > 0 && !file_exists($partFile)) {
+            return response()->json(['error' => 'Upload session expired or out of order. Please retry.'], 422);
+        }
+        $chunkContent = file_get_contents($request->file('chunk')->getRealPath());
+        if ($chunkContent === false) {
+            return response()->json(['error' => 'Could not read upload chunk.'], 422);
+        }
+
+        $flags = $chunkIndex === 0 ? LOCK_EX : (FILE_APPEND | LOCK_EX);
+        file_put_contents($partFile, $chunkContent, $flags);
+
+        $currentSize = filesize($partFile) ?: 0;
+        if ($currentSize > 36 * 1024 * 1024) {
+            @unlink($partFile);
+            return response()->json(['error' => 'File exceeds maximum 35MB video/photo limit.'], 422);
+        }
+
+        if ($chunkIndex < $totalChunks - 1) {
+            return response()->json([
+                'complete' => false,
+                'chunk_index' => $chunkIndex,
+                'received_bytes' => $currentSize,
+            ]);
+        }
+
+        // Final chunk received: sniff true MIME type from binary contents
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = (string) ($finfo->file($partFile) ?: '');
+
+        $mediaType = null;
+        $ext = null;
+        if (isset(self::IMAGE_MIMES[$detectedMime])) {
+            $mediaType = 'image';
+            $ext = self::IMAGE_MIMES[$detectedMime];
+        } elseif (isset(self::VIDEO_MIMES[$detectedMime])) {
+            $mediaType = 'video';
+            $ext = self::VIDEO_MIMES[$detectedMime];
+        } else {
+            @unlink($partFile);
+            return response()->json([
+                'error' => 'Unsupported media format. Upload JPG, PNG, WebP, GIF photos or MP4/WebM/MOV videos only.',
+            ], 422);
+        }
+
+        $destDir = public_path('uploads/community');
+        if (!is_dir($destDir)) {
+            mkdir($destDir, 0755, true);
+        }
+
+        $prefix = $mediaType === 'image' ? 'img_' : 'vid_';
+        $filename = $prefix . Str::uuid()->toString() . '.' . $ext;
+        $destPath = $destDir . DIRECTORY_SEPARATOR . $filename;
+
+        if (!@rename($partFile, $destPath)) {
+            copy($partFile, $destPath);
+            @unlink($partFile);
+        }
+
+        return response()->json([
+            'complete' => true,
+            'media_type' => $mediaType,
+            'media_path' => '/uploads/community/' . $filename,
+        ]);
+    }
+
+    /**
+     * Publish a new community post (text, photo, video, or live video link).
+     */
+    public function storePost(Request $request)
+    {
+        $validated = $request->validate([
+            'author_name' => 'required|string|min:2|max:80',
+            'author_phone' => 'nullable|string|max:35',
+            'lga' => 'required|string|max:80',
+            'ward' => 'nullable|string|max:100',
+            'polling_unit' => 'nullable|string|max:120',
+            'category' => 'nullable|string|in:ELECTION_UPDATE,EYEWITNESS_REPORT,RALLY_MOMENT,GENERAL',
+            'body' => 'required|string|min:2|max:2000',
+            'uploaded_media_type' => 'nullable|string|in:none,image,video,live_link',
+            'uploaded_media_path' => 'nullable|string|max:255',
+            'live_embed_url' => 'nullable|string|max:500',
+            'media' => 'nullable|file|max:35840',
+        ]);
+
+        $mediaType = 'none';
+        $mediaPath = null;
+        $liveEmbedUrl = null;
+
+        // Option 1: Pre-uploaded chunked media path (strictly verify path & existence!)
+        if (!empty($validated['uploaded_media_path'])) {
+            $rawPath = trim((string) $validated['uploaded_media_path']);
+            if (
+                preg_match('#^/uploads/community/(img|vid)_[a-f0-9-]+\.(jpg|png|webp|gif|mp4|webm|mov)$#i', $rawPath)
+                && file_exists(public_path(ltrim($rawPath, '/')))
+            ) {
+                $mediaPath = $rawPath;
+                $mediaType = str_starts_with(basename($rawPath), 'vid_') ? 'video' : 'image';
+            } else {
+                return response()->json(['error' => 'Uploaded media file could not be verified.'], 422);
+            }
+        } elseif ($request->hasFile('media')) {
+            // Option 2: Direct multipart file upload
+            $file = $request->file('media');
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = (string) ($finfo->file($file->getRealPath()) ?: '');
+
+            if (isset(self::IMAGE_MIMES[$detectedMime])) {
+                $mediaType = 'image';
+                $ext = self::IMAGE_MIMES[$detectedMime];
+            } elseif (isset(self::VIDEO_MIMES[$detectedMime])) {
+                $mediaType = 'video';
+                $ext = self::VIDEO_MIMES[$detectedMime];
+            } else {
+                return response()->json([
+                    'error' => 'Only JPG, PNG, WebP, GIF photos and MP4, WebM, MOV videos are allowed.',
+                ], 422);
+            }
+
+            $destDir = public_path('uploads/community');
+            if (!is_dir($destDir)) {
+                mkdir($destDir, 0755, true);
+            }
+            $filename = ($mediaType === 'image' ? 'img_' : 'vid_') . Str::uuid()->toString() . '.' . $ext;
+            $file->move($destDir, $filename);
+            $mediaPath = '/uploads/community/' . $filename;
+        } elseif (!empty($validated['live_embed_url'])) {
+            $sanitized = $this->sanitizeExternalLiveUrl($validated['live_embed_url']);
+            if (!$sanitized) {
+                return response()->json([
+                    'error' => 'Please enter a valid YouTube, Facebook, or TikTok live/video URL.',
+                ], 422);
+            }
+            $mediaType = 'live_link';
+            $liveEmbedUrl = $sanitized;
+        }
+
+        $isAdmin = session('admin_logged_in') === true;
+
+        $post = CommunityPost::create([
+            'author_name' => trim($validated['author_name']),
+            'author_phone' => isset($validated['author_phone']) ? trim((string) $validated['author_phone']) : null,
+            'lga' => trim($validated['lga']),
+            'ward' => isset($validated['ward']) && trim((string) $validated['ward']) !== '' ? trim((string) $validated['ward']) : null,
+            'polling_unit' => isset($validated['polling_unit']) && trim((string) $validated['polling_unit']) !== '' ? trim((string) $validated['polling_unit']) : null,
+            'category' => $validated['category'] ?? 'ELECTION_UPDATE',
+            'body' => trim($validated['body']),
+            'media_type' => $mediaType,
+            'media_path' => $mediaPath,
+            'live_embed_url' => $liveEmbedUrl,
+            'is_verified' => $isAdmin,
+            'ip_hash' => $this->hashIp($request),
+        ]);
+
+        $post->load('visibleComments');
+
+        return response()->json([
+            'success' => true,
+            'post' => $this->serializePost($post, false),
+        ], 201);
+    }
+
+    /**
+     * Toggle like/unlike atomically for a visitor on a post.
+     */
+    public function toggleLike(Request $request, int $id)
+    {
+        $post = CommunityPost::where('is_hidden', false)->find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+
+        $visitorToken = $this->resolveVisitorToken($request);
+
+        $result = DB::transaction(function () use ($post, $visitorToken) {
+            $existing = CommunityPostLike::where('community_post_id', $post->id)
+                ->where('visitor_token', $visitorToken)
+                ->first();
+
+            if ($existing) {
+                $existing->delete();
+                $liked = false;
+            } else {
+                CommunityPostLike::create([
+                    'community_post_id' => $post->id,
+                    'visitor_token' => $visitorToken,
+                ]);
+                $liked = true;
+            }
+
+            $count = CommunityPostLike::where('community_post_id', $post->id)->count();
+            $post->likes_count = $count;
+            $post->save();
+
+            return ['liked' => $liked, 'likes_count' => $count];
+        });
+
+        return response()->json([
+            'success' => true,
+            'post_id' => $post->id,
+            'liked' => $result['liked'],
+            'likes_count' => $result['likes_count'],
+        ]);
+    }
+
+    /**
+     * Add a comment to a community post.
+     */
+    public function storeComment(Request $request, int $id)
+    {
+        $post = CommunityPost::where('is_hidden', false)->find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'author_name' => 'required|string|min:2|max:80',
+            'body' => 'required|string|min:1|max:800',
+        ]);
+
+        $comment = CommunityComment::create([
+            'community_post_id' => $post->id,
+            'author_name' => trim($validated['author_name']),
+            'body' => trim($validated['body']),
+            'ip_hash' => $this->hashIp($request),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'comment' => [
+                'id' => $comment->id,
+                'author_name' => $comment->author_name,
+                'body' => $comment->body,
+                'created_at' => $comment->created_at?->toIso8601String(),
+                'time_ago' => $comment->created_at?->diffForHumans() ?? 'Just now',
+            ],
+        ], 201);
+    }
+
+    /**
+     * Increment share counter when a visitor shares a post.
+     */
+    public function recordShare(int $id)
+    {
+        $post = CommunityPost::where('is_hidden', false)->find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+
+        $post->increment('shares_count');
+        $post->refresh();
+
+        return response()->json([
+            'success' => true,
+            'post_id' => $post->id,
+            'shares_count' => $post->shares_count,
+        ]);
+    }
+
+    // =========================================================================
+    // GO LIVE BROADCASTING (CAMERA LIVE STREAM + EXTERNAL LIVE LINK)
+    // =========================================================================
+
+    /**
+     * List currently active live streams.
+     */
+    public function listStreams()
+    {
+        $this->expireStaleStreams();
+
+        $streams = LiveStream::where('status', 'LIVE')
+            ->orderByDesc('created_at')
+            ->take(12)
+            ->get()
+            ->map(fn (LiveStream $s) => $this->serializeStream($s))
+            ->values();
+
+        return response()->json([
+            'status' => 'ok',
+            'streams' => $streams,
+        ]);
+    }
+
+    /**
+     * Start a new live broadcast (either in-browser camera live or external YouTube/Facebook Live link).
+     */
+    public function startStream(Request $request)
+    {
+        $validated = $request->validate([
+            'broadcaster_name' => 'required|string|min:2|max:80',
+            'lga' => 'required|string|max:80',
+            'ward' => 'nullable|string|max:100',
+            'polling_unit' => 'nullable|string|max:120',
+            'title' => 'required|string|min:3|max:150',
+            'stream_mode' => 'required|string|in:CAMERA_LIVE,EXTERNAL_LIVE',
+            'embed_url' => 'nullable|string|max:500',
+        ]);
+
+        $embedUrl = null;
+        if ($validated['stream_mode'] === 'EXTERNAL_LIVE') {
+            $embedUrl = $this->sanitizeExternalLiveUrl((string) ($validated['embed_url'] ?? ''));
+            if (!$embedUrl) {
+                return response()->json([
+                    'error' => 'Enter a valid YouTube Live, Facebook Live, or TikTok Live URL.',
+                ], 422);
+            }
+        }
+
+        $streamKey = bin2hex(random_bytes(24));
+
+        $stream = LiveStream::create([
+            'stream_key' => $streamKey,
+            'broadcaster_name' => trim($validated['broadcaster_name']),
+            'lga' => trim($validated['lga']),
+            'ward' => isset($validated['ward']) && trim((string) $validated['ward']) !== '' ? trim((string) $validated['ward']) : null,
+            'polling_unit' => isset($validated['polling_unit']) && trim((string) $validated['polling_unit']) !== '' ? trim((string) $validated['polling_unit']) : null,
+            'title' => trim($validated['title']),
+            'stream_mode' => $validated['stream_mode'],
+            'embed_url' => $embedUrl,
+            'status' => 'LIVE',
+            'viewers_count' => 1,
+            'last_heartbeat_at' => now(),
+            'ip_hash' => $this->hashIp($request),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'stream' => $this->serializeStream($stream),
+            'stream_key' => $streamKey, // Revealed once to broadcaster only
+        ], 201);
+    }
+
+    /**
+     * Push a live camera frame + heartbeat for an active CAMERA_LIVE stream.
+     */
+    public function pushStreamFrame(Request $request, int $id)
+    {
+        $stream = LiveStream::where('id', $id)->where('status', 'LIVE')->first();
+        if (!$stream) {
+            return response()->json(['error' => 'Active stream not found.'], 404);
+        }
+
+        $providedKey = (string) $request->input('stream_key', '');
+        if ($providedKey === '' || !hash_equals($stream->stream_key, $providedKey)) {
+            return response()->json(['error' => 'Invalid broadcast key.'], 403);
+        }
+
+        $request->validate([
+            'frame' => 'required|file|max:1200', // <= 1.2MB compressed JPEG/WebP live frame
+        ]);
+
+        $file = $request->file('frame');
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $mime = (string) ($finfo->file($file->getRealPath()) ?: '');
+        if (!in_array($mime, ['image/jpeg', 'image/webp', 'image/png'], true)) {
+            return response()->json(['error' => 'Invalid live frame image.'], 422);
+        }
+
+        $liveDir = public_path('uploads/live');
+        if (!is_dir($liveDir)) {
+            mkdir($liveDir, 0755, true);
+        }
+
+        $ext = $mime === 'image/webp' ? 'webp' : ($mime === 'image/png' ? 'png' : 'jpg');
+        $finalName = 'stream_' . $stream->id . '.' . $ext;
+        $tmpTarget = $liveDir . DIRECTORY_SEPARATOR . $finalName . '.tmp';
+        $finalTarget = $liveDir . DIRECTORY_SEPARATOR . $finalName;
+
+        $bytes = file_get_contents($file->getRealPath());
+        if ($bytes !== false) {
+            file_put_contents($tmpTarget, $bytes, LOCK_EX);
+            @rename($tmpTarget, $finalTarget);
+        }
+
+        $stream->latest_frame_path = '/uploads/live/' . $finalName;
+        $stream->last_heartbeat_at = now();
+        $stream->save();
+
+        return response()->json([
+            'success' => true,
+            'frame_url' => $stream->latest_frame_path . '?t=' . time(),
+            'viewers_count' => $stream->viewers_count,
+        ]);
+    }
+
+    /**
+     * End a live broadcast (optionally saving a recorded replay clip onto the main feed).
+     */
+    public function endStream(Request $request, int $id)
+    {
+        $stream = LiveStream::find($id);
+        if (!$stream) {
+            return response()->json(['error' => 'Stream not found.'], 404);
+        }
+
+        $isAdmin = session('admin_logged_in') === true;
+        $providedKey = (string) $request->input('stream_key', '');
+        if (!$isAdmin && ($providedKey === '' || !hash_equals($stream->stream_key, $providedKey))) {
+            return response()->json(['error' => 'Unauthorized to stop this broadcast.'], 403);
+        }
+
+        $stream->status = 'ENDED';
+        $stream->ended_at = now();
+        $stream->save();
+
+        $savedPost = null;
+        $replayPath = trim((string) $request->input('replay_media_path', ''));
+        if (
+            $replayPath !== ''
+            && preg_match('#^/uploads/community/vid_[a-f0-9-]+\.(mp4|webm|mov)$#i', $replayPath)
+            && file_exists(public_path(ltrim($replayPath, '/')))
+        ) {
+            $post = CommunityPost::create([
+                'author_name' => $stream->broadcaster_name,
+                'lga' => $stream->lga,
+                'ward' => $stream->ward,
+                'polling_unit' => $stream->polling_unit,
+                'category' => 'ELECTION_UPDATE',
+                'body' => "🔴 LIVE REPLAY: {$stream->title}",
+                'media_type' => 'video',
+                'media_path' => $replayPath,
+                'is_verified' => $isAdmin,
+                'ip_hash' => $this->hashIp($request),
+            ]);
+            $post->load('visibleComments');
+            $savedPost = $this->serializePost($post, false);
+        }
+
+        return response()->json([
+            'success' => true,
+            'stream_id' => $stream->id,
+            'saved_post' => $savedPost,
+        ]);
+    }
+
+    // =========================================================================
+    // ADMIN MODERATION ENDPOINTS (PROTECTED BY ADMIN SESSION)
+    // =========================================================================
+
+    public function adminTogglePin(int $id)
+    {
+        if (session('admin_logged_in') !== true) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $post = CommunityPost::find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+        $post->is_pinned = !$post->is_pinned;
+        $post->save();
+
+        return response()->json(['success' => true, 'is_pinned' => $post->is_pinned]);
+    }
+
+    public function adminToggleVerify(int $id)
+    {
+        if (session('admin_logged_in') !== true) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $post = CommunityPost::find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+        $post->is_verified = !$post->is_verified;
+        $post->save();
+
+        return response()->json(['success' => true, 'is_verified' => $post->is_verified]);
+    }
+
+    public function adminDeletePost(int $id)
+    {
+        if (session('admin_logged_in') !== true) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $post = CommunityPost::find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+        if ($post->media_path && str_starts_with($post->media_path, '/uploads/community/')) {
+            $full = public_path(ltrim($post->media_path, '/'));
+            if (file_exists($full)) {
+                @unlink($full);
+            }
+        }
+        $post->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+    public function adminDeleteComment(int $id)
+    {
+        if (session('admin_logged_in') !== true) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $comment = CommunityComment::find($id);
+        if (!$comment) {
+            return response()->json(['error' => 'Comment not found.'], 404);
+        }
+        $comment->delete();
+
+        return response()->json(['success' => true]);
+    }
+
+    // =========================================================================
+    // INTERNAL HELPERS
+    // =========================================================================
+
+    private function expireStaleStreams(): void
+    {
+        try {
+            LiveStream::where('status', 'LIVE')
+                ->where('stream_mode', 'CAMERA_LIVE')
+                ->where('last_heartbeat_at', '<', now()->subSeconds(90))
+                ->update(['status' => 'ENDED', 'ended_at' => now()]);
+
+            LiveStream::where('status', 'LIVE')
+                ->where('stream_mode', 'EXTERNAL_LIVE')
+                ->where('created_at', '<', now()->subHours(6))
+                ->update(['status' => 'ENDED', 'ended_at' => now()]);
+        } catch (\Throwable) {
+            // Do not crash page render if table isn't migrated yet
+        }
+    }
+
+    private function resolveVisitorToken(Request $request): string
+    {
+        $clientToken = trim((string) $request->header('X-Visitor-Token', $request->input('visitor_token', '')));
+        if (preg_match('/^[a-zA-Z0-9_-]{12,64}$/', $clientToken)) {
+            return hash('sha256', 'vt:' . $clientToken);
+        }
+        return hash('sha256', 'ip:' . ($request->ip() ?? '0.0.0.0') . '|' . substr((string) $request->userAgent(), 0, 80));
+    }
+
+    private function hashIp(Request $request): string
+    {
+        return hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0'));
+    }
+
+    private function sanitizeExternalLiveUrl(string $rawUrl): ?string
+    {
+        $url = trim($rawUrl);
+        if (!str_starts_with($url, 'https://') && !str_starts_with($url, 'http://')) {
+            return null;
+        }
+        $parsed = parse_url($url);
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        $allowedHosts = [
+            'youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be',
+            'facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'fb.watch',
+            'tiktok.com', 'www.tiktok.com', 'vm.tiktok.com',
+        ];
+        if (!in_array($host, $allowedHosts, true)) {
+            return null;
+        }
+        return mb_substr($url, 0, 500);
+    }
+
+    private function serializePost(CommunityPost $post, bool $likedByMe): array
+    {
+        return [
+            'id' => $post->id,
+            'author_name' => $post->author_name,
+            'lga' => $post->lga,
+            'ward' => $post->ward,
+            'polling_unit' => $post->polling_unit,
+            'category' => $post->category,
+            'body' => $post->body,
+            'media_type' => $post->media_type,
+            'media_path' => $post->media_path,
+            'live_embed_url' => $post->live_embed_url,
+            'likes_count' => $post->likes_count,
+            'shares_count' => $post->shares_count,
+            'liked_by_me' => $likedByMe,
+            'is_pinned' => $post->is_pinned,
+            'is_verified' => $post->is_verified,
+            'created_at' => $post->created_at?->toIso8601String(),
+            'time_ago' => $post->created_at?->diffForHumans() ?? 'Just now',
+            'comments_count' => $post->visibleComments->count(),
+            'comments' => $post->visibleComments->map(fn (CommunityComment $c) => [
+                'id' => $c->id,
+                'author_name' => $c->author_name,
+                'body' => $c->body,
+                'created_at' => $c->created_at?->toIso8601String(),
+                'time_ago' => $c->created_at?->diffForHumans() ?? 'Just now',
+            ])->values()->all(),
+        ];
+    }
+
+    private function serializeStream(LiveStream $s): array
+    {
+        return [
+            'id' => $s->id,
+            'broadcaster_name' => $s->broadcaster_name,
+            'lga' => $s->lga,
+            'ward' => $s->ward,
+            'polling_unit' => $s->polling_unit,
+            'title' => $s->title,
+            'stream_mode' => $s->stream_mode,
+            'embed_url' => $s->embed_url,
+            'frame_url' => $s->latest_frame_path
+                ? $s->latest_frame_path . '?t=' . ($s->last_heartbeat_at?->timestamp ?? time())
+                : null,
+            'status' => $s->status,
+            'viewers_count' => $s->viewers_count,
+            'started_ago' => $s->created_at?->diffForHumans() ?? 'Just now',
+        ];
+    }
+}

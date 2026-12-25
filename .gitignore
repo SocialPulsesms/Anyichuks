@@ -1,6 +1,9 @@
 /node_modules
 /public/hot
 /public/storage
+/public/uploads
+/storage/pail
+/storage/app/tmp_chunks
 /storage/*.key
 /vendor
 .env

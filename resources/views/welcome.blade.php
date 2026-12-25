@@ -12,8 +12,14 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
-        body {
+        html, body {
             font-family: 'Inter', sans-serif;
+            background-color: #0A0C10;
+            color: #ffffff;
+            overflow-x: clip;
+        }
+        img, svg {
+            max-width: 100%;
         }
 
         /* Analog Clock Styling */
@@ -127,9 +133,9 @@
             list-style: none !important;
         }
 
-        /* Smooth scroll snapping */
+        /* Smooth natural scrolling (no mandatory scroll-snap yanking/flipping on refresh!) */
         html {
-            scroll-snap-type: y mandatory;
+            scroll-snap-type: none;
             scroll-behavior: smooth;
             scroll-padding-top: 104px;
         }
@@ -140,8 +146,6 @@
 
         summary,
         .dropdown-content-panel {
-            scroll-snap-align: start;
-            scroll-snap-stop: always;
             scroll-margin-top: 104px;
         }
 
@@ -167,27 +171,22 @@
         }
 
         .word-span {
-            display: inline-block;
-            opacity: 0;
-            transform: translateY(-25px);
-            filter: blur(6px);
-            transition: opacity 0.5s ease-out, transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.5s ease-out;
-            transition-delay: inherit;
-            will-change: opacity, transform, filter;
+            display: inline;
+            opacity: 1;
+            transform: none;
+            filter: none;
         }
 
         .word-span.assemble {
             opacity: 1;
-            transform: translateY(0);
-            filter: blur(0);
+            transform: none;
+            filter: none;
         }
 
         .word-span.fade-out {
-            opacity: 0;
-            transform: translateY(15px);
-            filter: blur(6px);
-            transition: opacity 0.4s ease-in, transform 0.4s ease-in, filter 0.4s ease-in;
-            transition-delay: 0ms !important;
+            opacity: 1;
+            transform: none;
+            filter: none;
         }
 
         /* Smooth camera panning transition for boardroom interactive pan */
@@ -210,6 +209,11 @@
                 line-height: 1.65 !important;
                 overflow-x: hidden !important;
                 background-color: #080A10 !important;
+            }
+            input:not([type='checkbox']):not([type='radio']),
+            textarea,
+            select {
+                font-size: 16px !important;
             }
 
             /* On mobile, desktop full-bleed fixed background is hidden; the dedicated uncropped 16:9 boardroom showcase card is featured in Section Home */
@@ -392,6 +396,11 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
                         2027 Campaign
                     </a>
+                    <a href="/live-feed"
+                        class="hover:text-rose-300 text-rose-400 font-semibold transition-colors py-2 text-sm flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
+                        Live Feed
+                    </a>
                     <a href="javascript:void(0);" onclick="window.openAboutModal(event);"
                         class="hover:text-amber-400 transition-colors py-2 text-sm font-medium">About</a>
                     <a href="/contact" class="hover:text-amber-400 transition-colors py-2 text-sm font-medium">Contact</a>
@@ -568,6 +577,15 @@
                     <span>• 2027 Campaign (War Room)</span>
                 </span>
                 <span class="px-2 py-0.5 rounded-md bg-amber-400 text-black text-[10px] font-black uppercase">Active</span>
+            </a>
+
+            <!-- Live Community Feed & Go Live -->
+            <a href="/live-feed" class="flex items-center justify-between p-3.5 rounded-xl bg-gradient-to-r from-rose-500/20 to-rose-600/10 border border-rose-400/50 text-rose-300 font-bold transition-all shadow-lg shadow-rose-500/10">
+                <span class="flex items-center gap-3">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
+                    <span>Live Feed &amp; Go Live</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE</span>
             </a>
 
             <!-- About -->
@@ -826,7 +844,7 @@
                             Properties, and Ultimus Global Integrated (owners of The Classroom by Ultimus, Viarmor
                             Healthcare Ltd.) With investment portfolios that cut across sectors like – manufacturing,
                             logistics, construction, real estate, healthcare, trade, and services, Dr. Ifeanyi has
-                            successfully grown these businesses outside the shores of Nigeria to Sub-Sharan Africa.
+                            successfully grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
                         </p>
                         <div class="flex items-start gap-4">
                             <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
@@ -931,7 +949,7 @@
                                 
                                 <!-- Tab Image Container (Half-width on desktop) -->
                                 <div class="w-full md:w-5/12 h-64 md:h-auto rounded-2xl overflow-hidden relative border border-white/10 shrink-0 shadow-lg">
-                                    <img id="tab-showcase-image" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Dr. Ifeanyi Chukwuma Odii"
+                                    <img id="tab-showcase-image" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Dr. Ifeanyi Chukwuma Odii"
                                         class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300">
                                     <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
                                     
@@ -1144,8 +1162,8 @@
                                     Featured <span class="font-bold text-amber-400">Broadcasts</span>
                                 </h2>
                                 <p class="text-gray-300 text-sm md:text-base leading-relaxed">
-                                    Our manual video grid is ready! Please paste the links to your favorite Facebook
-                                    videos in the chat, and I will instantly plug them into these slots.
+                                    Watch official speeches, town hall engagements, and foundation outreach broadcasts
+                                    from Dr. Ifeanyi Chukwuma Odii across Ebonyi State and beyond.
                                 </p>
                             </div>
 
@@ -1173,7 +1191,7 @@
                                         scrolling="no" frameborder="0" allowfullscreen="true"
                                         allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"></iframe>
                                 </div>
-                                <!-- Placeholder 2 -->
+                                <!-- Broadcast Slot 2 -->
                                 <div
                                     class="w-full aspect-video bg-white/5 border border-white/10 rounded-2xl overflow-hidden flex flex-col items-center justify-center relative group hover:border-amber-400 transition-colors duration-500 shadow-2xl">
                                     <svg class="w-12 h-12 text-white/20 group-hover:text-amber-400 group-hover:scale-110 transition-all duration-500 mb-4"
@@ -1181,10 +1199,10 @@
                                         <path d="M8 5v14l11-7z" />
                                     </svg>
                                     <span
-                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Video
-                                        Placeholder 2</span>
+                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Broadcast
+                                        Archive</span>
                                 </div>
-                                <!-- Placeholder 3 -->
+                                <!-- Broadcast Slot 3 -->
                                 <div
                                     class="w-full aspect-video bg-white/5 border border-white/10 rounded-2xl overflow-hidden flex flex-col items-center justify-center relative group hover:border-amber-400 transition-colors duration-500 shadow-2xl">
                                     <svg class="w-12 h-12 text-white/20 group-hover:text-amber-400 group-hover:scale-110 transition-all duration-500 mb-4"
@@ -1192,10 +1210,10 @@
                                         <path d="M8 5v14l11-7z" />
                                     </svg>
                                     <span
-                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Video
-                                        Placeholder 3</span>
+                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Town
+                                        Hall Highlights</span>
                                 </div>
-                                <!-- Placeholder 4 -->
+                                <!-- Broadcast Slot 4 -->
                                 <div
                                     class="w-full aspect-video bg-white/5 border border-white/10 rounded-2xl overflow-hidden flex flex-col items-center justify-center relative group hover:border-amber-400 transition-colors duration-500 shadow-2xl">
                                     <svg class="w-12 h-12 text-white/20 group-hover:text-amber-400 group-hover:scale-110 transition-all duration-500 mb-4"
@@ -1203,10 +1221,10 @@
                                         <path d="M8 5v14l11-7z" />
                                     </svg>
                                     <span
-                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Video
-                                        Placeholder 4</span>
+                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Foundation
+                                        Outreach</span>
                                 </div>
-                                <!-- Placeholder 5 -->
+                                <!-- Broadcast Slot 5 -->
                                 <div
                                     class="w-full aspect-video bg-white/5 border border-white/10 rounded-2xl overflow-hidden flex flex-col items-center justify-center relative group hover:border-amber-400 transition-colors duration-500 shadow-2xl">
                                     <svg class="w-12 h-12 text-white/20 group-hover:text-amber-400 group-hover:scale-110 transition-all duration-500 mb-4"
@@ -1214,10 +1232,10 @@
                                         <path d="M8 5v14l11-7z" />
                                     </svg>
                                     <span
-                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Video
-                                        Placeholder 5</span>
+                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">2027
+                                        Campaign Media</span>
                                 </div>
-                                <!-- Placeholder 6 -->
+                                <!-- Broadcast Slot 6 -->
                                 <div
                                     class="w-full aspect-video bg-white/5 border border-white/10 rounded-2xl overflow-hidden flex flex-col items-center justify-center relative group hover:border-amber-400 transition-colors duration-500 shadow-2xl">
                                     <svg class="w-12 h-12 text-white/20 group-hover:text-amber-400 group-hover:scale-110 transition-all duration-500 mb-4"
@@ -1225,8 +1243,8 @@
                                         <path d="M8 5v14l11-7z" />
                                     </svg>
                                     <span
-                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Video
-                                        Placeholder 6</span>
+                                        class="text-white/50 text-xs md:text-sm font-medium tracking-widest uppercase">Executive
+                                        Interviews</span>
                                 </div>
                             </div>
 
@@ -1353,7 +1371,7 @@
                             Properties, and Ultimus Global Integrated (owners of The Classroom by Ultimus, Viarmor
                             Healthcare Ltd.) With investment portfolios that cut across sectors like – manufacturing,
                             logistics, construction, real estate, healthcare, trade, and services, Dr. Ifeanyi has
-                            successfully grown these businesses outside the shores of Nigeria to Sub-Sharan Africa.
+                            successfully grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
                         </p>
                         <div class="flex items-start gap-4">
                             <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
@@ -1386,7 +1404,7 @@
                             Properties, and Ultimus Global Integrated (owners of The Classroom by Ultimus, Viarmor
                             Healthcare Ltd.) With investment portfolios that cut across sectors like – manufacturing,
                             logistics, construction, real estate, healthcare, trade, and services, Dr. Ifeanyi has
-                            successfully grown these businesses outside the shores of Nigeria to Sub-Sharan Africa.
+                            successfully grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
                         </p>
                         <a href="javascript:void(0);" onclick="window.openAboutModal(event);" id="open-about-btn"
                             class="inline-flex items-center gap-3 px-8 py-4 bg-red-600 hover:bg-red-700 text-white font-bold tracking-widest rounded-full transition-all uppercase text-xs md:text-sm shadow-2xl hover:scale-105 active:scale-95">
@@ -1439,45 +1457,10 @@
             });
         });
 
-        // Typewriter word-assembly animation for Home Vision Statement (Desktop Only to ensure instant, stable mobile UX)
-        if (window.innerWidth > 768) {
-            document.querySelectorAll('.stylish-reveal-text').forEach((textContainer) => {
-                const text = textContainer.textContent.trim();
-                const words = text.split(/\s+/);
-
-                // Re-render text wrapped in custom inline-block spans with transition delays
-                textContainer.innerHTML = words.map((word, index) => {
-                    return `<span class="word-span" style="animation-delay: ${index * 80}ms; transition-delay: ${index * 80}ms;">${word}</span>`;
-                }).join(' ');
-
-                function playCycle() {
-                    const spans = textContainer.querySelectorAll('.word-span');
-
-                    // 1. Staggered reveal bounce entry
-                    spans.forEach(span => {
-                        span.classList.remove('fade-out');
-                        span.classList.add('assemble');
-                    });
-
-                    // 2. Stable display of full statement for 4 seconds after assembly is fully complete
-                    const totalStaggerMs = words.length * 80;
-                    setTimeout(() => {
-                        // 3. Simultaneous smooth blurred fade-out
-                        spans.forEach(span => {
-                            span.classList.remove('assemble');
-                            span.classList.add('fade-out');
-                        });
-                    }, totalStaggerMs + 4000);
-                }
-
-                // Run initial loop
-                playCycle();
-
-                // Loop forever: Assembly Stagger time + 4s stable time + 500ms fadeout + 500ms pause
-                const totalIntervalMs = (words.length * 80) + 5000;
-                setInterval(playCycle, totalIntervalMs);
-            });
-        }
+        // Keep Home Vision Statement calm, sharp, and rock-solid (no looping vertical text jumps on desktop or mobile)
+        document.querySelectorAll('.stylish-reveal-text').forEach((textContainer) => {
+            textContainer.style.opacity = '1';
+        });
 
         // Philanthropy Modal Trigger Logic
         document.addEventListener('DOMContentLoaded', () => {
@@ -2006,7 +1989,7 @@
                         <p class="text-gray-400 leading-relaxed font-light text-sm text-left">
                             With investment portfolios that cut across sectors like – manufacturing, logistics,
                             construction, real estate, healthcare, trade, and services, Dr. Ifeanyi has successfully
-                            grown these businesses outside the shores of Nigeria to Sub-Sharan Africa.
+                            grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
                         </p>
                     </div>
                     <div class="lg:col-span-5">
@@ -2027,7 +2010,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
                     <div class="lg:col-span-5 order-last lg:order-first">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 shadow-lg">
-                            <img src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Ifeanyi Odii Family"
+                            <img src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Ifeanyi Odii Family"
                                 class="w-full h-72 object-cover group-hover:scale-105 transition-transform duration-500">
                             <div
                                 class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60">
@@ -2463,15 +2446,16 @@
                             card.rel = 'noopener noreferrer';
                             card.className = "flex flex-col gap-4 p-6 bg-white/5 border border-white/10 hover:border-amber-400 rounded-2xl transition-all duration-300 hover:bg-white/10 group cursor-pointer shadow-lg";
 
+                            const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
                             card.innerHTML = `
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2 text-amber-400 font-medium text-xs md:text-sm uppercase tracking-widest">
-                                        <span>${newsItem.source}</span>
+                                        <span>${esc(newsItem.source)}</span>
                                     </div>
-                                    <span class="text-xs text-gray-400 font-medium bg-black/40 px-2 py-1 rounded-md">${timeStr}</span>
+                                    <span class="text-xs text-gray-400 font-medium bg-black/40 px-2 py-1 rounded-md">${esc(timeStr)}</span>
                                 </div>
                                 <h3 class="text-lg md:text-xl font-semibold text-white leading-snug line-clamp-3 group-hover:text-amber-400 transition-colors">
-                                    ${newsItem.title}
+                                    ${esc(newsItem.title)}
                                 </h3>
                                 <div class="mt-auto pt-4 flex items-center text-xs font-bold tracking-widest text-gray-400 uppercase group-hover:text-white transition-colors">
                                     Read Article 
@@ -2523,24 +2507,12 @@
                 }
             }
 
-            // On toggle: update hash when a section is opened and auto-scroll
+            // On toggle: update URL hash cleanly without double-scrolling against the click handler
             accordions.forEach(acc => {
-                acc.addEventListener('toggle', (e) => {
+                acc.addEventListener('toggle', () => {
                     if (acc.open && acc.id) {
-                        // Use replaceState to avoid jumping behavior usually caused by standard hash setting
                         history.replaceState(null, null, '#' + acc.id);
-
-                        // If opened via nav click, skip standard summary smooth scroll
-                        if (acc.dataset.navClick === "true") {
-                            return;
-                        }
-
-                        // Smoothly scroll to the opened section so the user can immediately see the content
-                        setTimeout(() => {
-                            acc.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                        }, 50);
                     } else if (!acc.open && acc.id && window.location.hash === '#' + acc.id) {
-                        // If the active section is closed, clear the hash
                         history.replaceState(null, null, window.location.pathname);
                     }
                 });
@@ -3066,17 +3038,19 @@
                             const track = document.getElementById('breaking-news-track');
                             if (!track) return;
                             let html = '';
+                            const escTicker = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
                             for (let loop = 0; loop < 2; loop++) {
                                 data.items.forEach(item => {
-                                    const url = item.url && !item.url.startsWith('javascript') ? item.url : 'javascript:void(0);';
+                                    const rawUrl = String(item.url || '').trim();
+                                    const url = (rawUrl.startsWith('/') || rawUrl.startsWith('#') || rawUrl.startsWith('https://') || rawUrl.startsWith('http://')) ? rawUrl : 'javascript:void(0);';
                                     const target = url !== 'javascript:void(0);' ? '_blank' : '_self';
-                                    const importance = item.importance ? item.importance.toLowerCase() : '';
+                                    const importance = item.importance ? String(item.importance).toLowerCase() : '';
                                     const importanceBadge = ['breaking', 'high'].includes(importance)
-                                        ? `<span class="ml-2 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${importance === 'breaking' ? 'bg-black/40 text-amber-300 border border-amber-300/40' : 'bg-red-900/60 text-white/90'}">${item.importance}</span>`
+                                        ? `<span class="ml-2 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider ${importance === 'breaking' ? 'bg-black/40 text-amber-300 border border-amber-300/40' : 'bg-red-900/60 text-white/90'}">${escTicker(item.importance)}</span>`
                                         : '';
-                                    html += `<a href="${url}" target="${target}" rel="noopener noreferrer" class="inline-flex items-center text-white hover:text-amber-200 font-medium text-xs sm:text-sm px-4 sm:px-6 transition-colors group cursor-pointer">
+                                    html += `<a href="${escTicker(url)}" target="${target}" rel="noopener noreferrer" class="inline-flex items-center text-white hover:text-amber-200 font-medium text-xs sm:text-sm px-4 sm:px-6 transition-colors group cursor-pointer">
                                         <span class="text-amber-300 font-bold mr-2 text-xs">●</span>
-                                        <span class="group-hover:underline tracking-tight">${item.title}</span>
+                                        <span class="group-hover:underline tracking-tight">${escTicker(item.title)}</span>
                                         ${importanceBadge}
                                     </a>`;
                                 });

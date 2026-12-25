@@ -57,10 +57,10 @@ class PressController extends Controller
                     'title' => 'PDP Flagship Rally Portrait',
                     'category' => 'High-Res Photography',
                     'format' => 'JPG',
-                    'file_size' => '913 KB',
+                    'file_size' => '592 KB',
                     'file_type' => 'JPG (High-Res)',
                     'description' => 'Official photograph of Dr. Ifeanyi Chukwuma Odii raising the PDP Banner in Ebonyi State Capital.',
-                    'download_url' => asset('images/anyichuks_pdp_banner_ebonyi.jpg')
+                    'download_url' => asset('images/pdp_ebonyi_rally_authentic_press.jpg')
                 ],
                 (object)[
                     'id' => 3,
@@ -131,15 +131,29 @@ class PressController extends Controller
     }
 
     /**
-     * Download or view a specific press asset.
+     * Download or view a specific press asset safely (local assets only).
      */
     public function downloadAsset($id)
     {
-        if ($id == 1) {
+        if (class_exists(\App\Models\PressAsset::class)) {
+            try {
+                $asset = \App\Models\PressAsset::where('is_public', true)->find($id);
+                if ($asset && is_string($asset->download_url) && str_starts_with($asset->download_url, '/images/')) {
+                    $cleanPath = ltrim($asset->download_url, '/');
+                    if (file_exists(public_path($cleanPath))) {
+                        return redirect('/' . $cleanPath);
+                    }
+                }
+            } catch (\Throwable) {
+                // Fallback below
+            }
+        }
+
+        if ((string) $id === '1') {
             return redirect('/images/landing-profile.png');
         }
-        if ($id == 2) {
-            return redirect('/images/anyichuks_pdp_banner_ebonyi.jpg');
+        if ((string) $id === '2') {
+            return redirect('/images/pdp_ebonyi_rally_authentic_press.jpg');
         }
         return redirect('/images/philanthropy_housing.png');
     }

@@ -14,7 +14,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
     <style>
         body {
-            font-family: 'Inter', sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #060B09;
+            overflow-x: clip;
+        }
+        @media (max-width: 767px) {
+            input, textarea, select { font-size: 16px !important; }
         }
 
         /* Custom Scrollbar for premium feel */
@@ -49,44 +54,44 @@
     </style>
 </head>
 
-<body class="antialiased text-white min-h-screen relative flex flex-col justify-between"
-    style="background-image: url('{{ asset('images/landing-profile.png') }}'); background-size: cover; background-position: center; background-attachment: fixed;">
+<body class="antialiased text-white min-h-screen relative flex flex-col justify-between bg-[#060B09]">
 
-    <!-- Dark Overlay to ensure readability and high-end feel -->
-    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm z-0"></div>
+    <!-- Subtle Obsidian-Emerald Atmosphere -->
+    <div class="fixed inset-0 pointer-events-none z-0" style="background: radial-gradient(60% 50% at 75% 20%, rgba(34,229,122,0.12) 0%, rgba(6,11,9,0) 70%), #060B09;"></div>
 
     <!-- Navigation Header -->
-    <header class="relative z-10 w-full bg-black/40 border-b border-white/10 px-6 lg:px-12 py-4">
-        <div class="max-w-7xl mx-auto flex justify-between items-center">
+    <header class="sticky top-0 z-30 w-full bg-[#060B09]/90 backdrop-blur-xl border-b border-white/10 px-4 sm:px-6 lg:px-12 py-3.5">
+        <div class="max-w-7xl mx-auto flex justify-between items-center gap-2">
             <!-- Back Button -->
-            <a href="/" class="flex items-center gap-2 group text-gray-300 hover:text-amber-400 font-semibold text-sm transition-all duration-200">
+            <a href="/" class="flex items-center gap-1.5 group text-zinc-300 hover:text-[#22E57A] font-bold text-xs sm:text-sm transition-all duration-200 shrink-0">
                 <svg class="w-4 h-4 transform group-hover:-translate-x-1 transition-transform" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
-                Back to Home
+                Home
             </a>
 
             <!-- Logo -->
-            <a href="/" class="text-lg md:text-xl font-bold tracking-wider text-white uppercase select-none hidden sm:inline-block">
-                ANYI GA EMEYA <span class="text-amber-400">2027</span>
+            <a href="/" class="text-sm sm:text-lg font-extrabold tracking-tight text-white uppercase select-none truncate">
+                ANYI GA EMEYA <span class="text-[#22E57A]">2027</span>
             </a>
 
             <!-- Admin Panel Button -->
-            <a href="/contacts-login" class="flex items-center gap-1.5 px-4.5 py-2 rounded-xl bg-white/5 border border-white/10 hover:border-amber-400/40 hover:bg-amber-400/10 text-gray-300 hover:text-amber-400 font-semibold text-xs transition-all duration-300 active:scale-95">
-                <svg class="w-3.5 h-3.5 text-amber-400/90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <a href="/contacts-login" class="flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-white/5 border border-white/10 hover:border-[#22E57A]/50 hover:bg-[#22E57A]/10 text-zinc-300 hover:text-[#22E57A] font-bold text-xs transition-all duration-300 shrink-0">
+                <svg class="w-3.5 h-3.5 text-[#22E57A]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                 </svg>
-                Admin Console
+                <span class="hidden sm:inline">Admin Console</span>
+                <span class="sm:hidden">Admin</span>
             </a>
         </div>
     </header>
 
     <!-- Main Content Grid -->
-    <main class="relative z-10 flex-grow w-full max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-8 lg:py-16 flex items-center">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 w-full items-stretch">
+    <main class="relative z-10 flex-grow w-full max-w-7xl mx-auto px-4 md:px-8 lg:px-12 py-6 lg:py-12 flex items-center">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 w-full items-stretch">
             
             <!-- Left Side: Interactive AI Assistant Console (lg:col-span-7) -->
-            <div class="lg:col-span-7 flex flex-col bg-black/40 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl transition-all hover:border-white/15 h-[580px] lg:h-[640px]">
+            <div class="lg:col-span-7 flex flex-col bg-[#0B1410]/95 backdrop-blur-xl border border-[#22E57A]/20 rounded-3xl overflow-hidden shadow-2xl h-[490px] sm:h-[580px] lg:h-[640px]">
                 <!-- AI Console Header -->
                 <div class="bg-white/5 border-b border-white/10 px-6 py-4 flex items-center justify-between">
                     <div class="flex items-center gap-3">
@@ -128,14 +133,14 @@
                 </div>
 
                 <!-- Message Input Area -->
-                <form id="ai-chat-form" class="bg-black/35 border-t border-white/10 px-6 py-4 flex gap-3 shrink-0">
-                    <input type="text" id="ai-chat-input" placeholder="Type your inquiry about Dr. Ifeanyi Chukwuma Odii..."
-                        class="flex-grow bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-amber-400/50 transition-colors focus:ring-1 focus:ring-amber-400/30"
+                <form id="ai-chat-form" class="bg-black/35 border-t border-white/10 px-4 sm:px-6 py-3.5 flex gap-2.5 shrink-0">
+                    <input type="text" id="ai-chat-input" placeholder="Ask about Dr. Ifeanyi Odii..."
+                        class="flex-grow min-w-0 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-[#22E57A]/60 transition-colors"
                         autocomplete="off" required>
                     <button type="submit"
-                        class="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-black font-semibold rounded-xl text-sm transition-all active:scale-95 flex items-center gap-1.5 shrink-0">
+                        class="px-4 sm:px-5 py-2.5 bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold rounded-xl text-xs sm:text-sm transition-all active:scale-95 flex items-center gap-1.5 shrink-0 cursor-pointer">
                         <span>Ask AI</span>
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3" />
                         </svg>
                     </button>
@@ -143,7 +148,7 @@
             </div>
 
             <!-- Right Side: Contact Form Card (lg:col-span-5) -->
-            <div class="lg:col-span-5 flex flex-col bg-black/45 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl p-6 md:p-8 justify-between min-h-[580px] lg:min-h-[640px] relative">
+            <div class="lg:col-span-5 flex flex-col bg-[#0B1410]/95 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl p-5 sm:p-7 justify-between min-h-[540px] lg:min-h-[640px] relative">
                 
                 <!-- Standard Form Content -->
                 <div id="contact-form-container" class="flex flex-col h-full justify-between">
@@ -207,9 +212,10 @@
                     </div>
 
                     <!-- Submit Area -->
-                    <div class="mt-6 pt-4 border-t border-white/5">
+                    <div class="mt-6 pt-4 border-t border-white/5 space-y-2.5">
+                        <div id="contact-inline-error" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs font-bold"></div>
                         <button type="button" id="submit-contact-btn"
-                            class="w-full py-4 bg-amber-400 hover:bg-amber-300 text-black font-bold tracking-wider uppercase rounded-xl text-xs shadow-2xl hover:scale-[1.01] active:scale-[0.99] transition-all flex items-center justify-center gap-2">
+                            class="w-full py-3.5 bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold tracking-wider uppercase rounded-xl text-xs shadow-xl shadow-[#22E57A]/20 transition-all flex items-center justify-center gap-2 cursor-pointer">
                             <span>Submit Inquiry</span>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -475,12 +481,20 @@
                         // Show success container
                         successContainer.classList.remove('hidden');
                     } else {
-                        alert('Unable to process inquiry. Please ensure all fields are correctly formatted and try again.');
+                        const errBox = document.getElementById('contact-inline-error');
+                        if (errBox) {
+                            errBox.textContent = 'Unable to process inquiry. Please ensure all fields are correctly formatted and try again.';
+                            errBox.classList.remove('hidden');
+                        }
                     }
 
                 } catch (error) {
                     sendingContainer.classList.add('hidden');
-                    alert('A connection error occurred. Please ensure your internet is active and try again.');
+                    const errBox = document.getElementById('contact-inline-error');
+                    if (errBox) {
+                        errBox.textContent = 'A connection error occurred. Please check your internet connection and try again.';
+                        errBox.classList.remove('hidden');
+                    }
                 }
             });
 

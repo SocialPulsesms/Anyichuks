@@ -41,11 +41,18 @@
     </script>
 
     <style>
-        body {
-            background-color: #0A0C10;
+        html, body {
+            background-color: #060B09;
             color: #F3F4F6;
             font-family: 'Plus Jakarta Sans', sans-serif;
-            overflow-x: hidden;
+            overflow-x: clip;
+        }
+        @media (max-width: 767px) {
+            input:not([type='checkbox']):not([type='radio']),
+            textarea,
+            select {
+                font-size: 16px !important;
+            }
         }
 
         .gold-gradient-text {
@@ -207,21 +214,19 @@
     </div>
 
     <!-- Main Navigation Header -->
-    <header class="sticky top-0 z-40 bg-[#0A0C10]/90 backdrop-blur-xl border-b border-white/10">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+    <header class="sticky top-0 z-40 bg-[#060B09]/92 backdrop-blur-xl border-b border-white/10">
+        <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
             <!-- Brand Logo -->
-            <a href="/campaign-2027" class="flex items-center gap-3 group">
-                <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 p-0.5 shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
-                    <div class="w-full h-full bg-black rounded-[10px] flex items-center justify-center">
-                        <span class="font-serif font-black text-amber-400 text-lg tracking-tighter">AG</span>
-                    </div>
+            <a href="/campaign-2027" class="flex items-center gap-2.5 group min-w-0">
+                <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-full sm:rounded-xl bg-black border-2 border-[#22E57A] flex items-center justify-center shrink-0 shadow-lg shadow-[#22E57A]/20 group-hover:scale-105 transition-transform">
+                    <span class="font-extrabold text-white text-sm sm:text-base tracking-tighter">A</span>
                 </div>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="font-black text-lg tracking-tight text-white group-hover:text-amber-400 transition-colors">ANYI GA EMEYA</span>
-                        <span class="px-2 py-0.5 bg-amber-400/20 border border-amber-400/50 rounded-md text-amber-400 text-[10px] font-extrabold tracking-widest">2027</span>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-black text-sm sm:text-lg tracking-tight text-white group-hover:text-[#22E57A] transition-colors truncate">ANYI GA EMEYA</span>
+                        <span class="px-1.5 sm:px-2 py-0.5 bg-[#22E57A]/15 border border-[#22E57A]/40 rounded-md text-[#22E57A] text-[9px] sm:text-[10px] font-extrabold tracking-widest shrink-0">2027</span>
                     </div>
-                    <p class="text-[10px] font-medium text-gray-400 tracking-wider">DR. IFEANYI CHUKWUMA ODII • CAMPAIGN WAR ROOM</p>
+                    <p class="text-[10px] font-medium text-gray-400 tracking-wider hidden sm:block">DR. IFEANYI CHUKWUMA ODII • CAMPAIGN WAR ROOM</p>
                 </div>
             </a>
 
@@ -238,6 +243,9 @@
                 </a>
                 <a href="#pillar-ambassadors" class="hover:text-amber-400 transition-colors flex items-center gap-1.5">
                     <span class="text-amber-400 font-mono">04.</span> Ambassadors
+                </a>
+                <a href="/live-feed" class="text-rose-400 hover:text-rose-300 transition-colors flex items-center gap-1.5 font-extrabold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> Live Feed
                 </a>
             </nav>
 
@@ -1288,13 +1296,21 @@
                 const loadEl = document.getElementById(loadingId);
                 if (loadEl) loadEl.remove();
 
+                const safeReply = String(reply)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white">$1</strong>')
+                    .replace(/\n/g, '<br>');
+
                 chatWindow.innerHTML += `
                     <div class="flex items-start gap-3">
                         <div class="w-8 h-8 rounded-full bg-amber-400/20 text-amber-400 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
                             Odii
                         </div>
                         <div class="bg-white/5 border border-white/10 p-4 rounded-2xl rounded-tl-none text-gray-200 text-xs sm:text-sm leading-relaxed max-w-full sm:max-w-xl space-y-2 break-words select-text shadow-lg">
-                            ${reply.replace(/\n/g, '<br>')}
+                            ${safeReply}
                         </div>
                     </div>
                 `;

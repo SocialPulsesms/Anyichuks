@@ -1,0 +1,171 @@
+<?php
+
+use App\Models\CommunityPost;
+use App\Models\LiveStream;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+
+uses(RefreshDatabase::class);
+
+test('live feed page renders successfully', function () {
+    $res = $this->get('/live-feed');
+    $res->assertStatus(200);
+    $res->assertSee('Share Live Photos, Videos');
+    $res->assertSee('Go Live');
+});
+
+test('visitors can publish posts, like/unlike, comment, share, and filter by LGA', function () {
+    // 1. Create post
+    $create = $this->postJson('/api/live-feed/posts', [
+        'author_name' => 'Chinedu Eze',
+        'lga' => 'Abakaliki',
+        'polling_unit' => 'PU 004, Central School',
+        'category' => 'ELECTION_UPDATE',
+        'body' => 'Accreditation started smoothly at PU 004 with massive turnout!',
+    ]);
+    $create->assertStatus(201);
+    $postId = $create->json('post.id');
+    expect($postId)->toBeInt();
+
+    // 2. Like toggle ON then OFF using consistent visitor token
+    $likeOn = $this->withHeaders(['X-Visitor-Token' => 'vt_test_visitor_123456'])
+        ->postJson("/api/live-feed/posts/{$postId}/like");
+    $likeOn->assertStatus(200)
+        ->assertJsonPath('liked', true)
+        ->assertJsonPath('likes_count', 1);
+
+    $likeOff = $this->withHeaders(['X-Visitor-Token' => 'vt_test_visitor_123456'])
+        ->postJson("/api/live-feed/posts/{$postId}/like");
+    $likeOff->assertStatus(200)
+        ->assertJsonPath('liked', false)
+        ->assertJsonPath('likes_count', 0);
+
+    // 3. Comment
+    $cmt = $this->postJson("/api/live-feed/posts/{$postId}/comments", [
+        'author_name' => 'Ngozi Okafor',
+        'body' => 'God bless Ebonyi! Keep the updates coming!',
+    ]);
+    $cmt->assertStatus(201)->assertJsonPath('comment.author_name', 'Ngozi Okafor');
+
+    // 4. Share counter
+    $share = $this->postJson("/api/live-feed/posts/{$postId}/share");
+    $share->assertStatus(200)->assertJsonPath('shares_count', 1);
+
+    // 5. Filter by LGA
+    $matching = $this->getJson('/api/live-feed/posts?lga=Abakaliki');
+    $matching->assertStatus(200);
+    expect(count($matching->json('posts')))->toBe(1);
+    expect($matching->json('posts.0.comments_count'))->toBe(1);
+
+    $otherLga = $this->getJson('/api/live-feed/posts?lga=Afikpo%20North');
+    $otherLga->assertStatus(200);
+    expect(count($otherLga->json('posts')))->toBe(0);
+});
+
+test('chunked uploader accepts valid image bytes and blocks malicious php/svg files', function () {
+    // 1. Block PHP/HTML disguised as jpg
+    $badFile = UploadedFile::fake()->createWithContent('evil.jpg', '<?php system($_GET["c"]); ?>');
+    $badRes = $this->post('/api/live-feed/upload-chunk', [
+        'upload_id' => 'bad_upload_001',
+        'chunk_index' => 0,
+        'total_chunks' => 1,
+        'chunk' => $badFile,
+    ], ['Accept' => 'application/json']);
+    $badRes->assertStatus(422);
+
+    // 2. Accept genuine 1x1 PNG image bytes
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=');
+    $goodFile = UploadedFile::fake()->createWithContent('photo.png', $pngBytes);
+    $goodRes = $this->post('/api/live-feed/upload-chunk', [
+        'upload_id' => 'good_upload_001',
+        'chunk_index' => 0,
+        'total_chunks' => 1,
+        'chunk' => $goodFile,
+    ], ['Accept' => 'application/json']);
+    $goodRes->assertStatus(200)
+        ->assertJsonPath('complete', true)
+        ->assertJsonPath('media_type', 'image');
+
+    $savedPath = $goodRes->json('media_path');
+    expect($savedPath)->toStartWith('/uploads/community/img_');
+    expect(file_exists(public_path(ltrim($savedPath, '/'))))->toBeTrue();
+
+    // Cleanup uploaded test file
+    @unlink(public_path(ltrim($savedPath, '/')));
+});
+
+test('go live camera broadcast enforces stream key auth and external URL allowlist', function () {
+    // Reject untrusted external URL
+    $badExt = $this->postJson('/api/live-streams/start', [
+        'broadcaster_name' => 'Observer 1',
+        'lga' => 'Ikwo',
+        'title' => 'Test Bad Link',
+        'stream_mode' => 'EXTERNAL_LIVE',
+        'embed_url' => 'javascript:alert(1)',
+    ]);
+    $badExt->assertStatus(422);
+
+    // Start genuine camera live broadcast
+    $start = $this->postJson('/api/live-streams/start', [
+        'broadcaster_name' => 'Polling Agent Ikwo',
+        'lga' => 'Ikwo',
+        'polling_unit' => 'PU 011',
+        'title' => 'Live Counting at Ikwo PU 011',
+        'stream_mode' => 'CAMERA_LIVE',
+    ]);
+    $start->assertStatus(201);
+    $streamId = $start->json('stream.id');
+    $streamKey = $start->json('stream_key');
+    expect($streamKey)->not->toBeEmpty();
+
+    // Wrong key cannot push frames
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=');
+    $frameFile = UploadedFile::fake()->createWithContent('frame.png', $pngBytes);
+    $badFrame = $this->post("/api/live-streams/{$streamId}/frame", [
+        'stream_key' => 'wrong-key',
+        'frame' => $frameFile,
+    ], ['Accept' => 'application/json']);
+    $badFrame->assertStatus(403);
+
+    // Valid key pushes live frame
+    $goodFrame = $this->post("/api/live-streams/{$streamId}/frame", [
+        'stream_key' => $streamKey,
+        'frame' => UploadedFile::fake()->createWithContent('frame.png', $pngBytes),
+    ], ['Accept' => 'application/json']);
+    $goodFrame->assertStatus(200)->assertJsonPath('success', true);
+
+    // Unauthorized guest cannot end stream
+    $this->postJson("/api/live-streams/{$streamId}/end", ['stream_key' => 'invalid'])
+        ->assertStatus(403);
+
+    // Broadcaster with valid key ends stream cleanly
+    $this->postJson("/api/live-streams/{$streamId}/end", ['stream_key' => $streamKey])
+        ->assertStatus(200)->assertJsonPath('success', true);
+
+    expect(LiveStream::find($streamId)->status)->toBe('ENDED');
+    @unlink(public_path("uploads/live/stream_{$streamId}.png"));
+});
+
+test('admin moderation endpoints enforce authentication and allow pin/verify/delete', function () {
+    $post = CommunityPost::create([
+        'author_name' => 'Citizen Reporter',
+        'lga' => 'Onicha',
+        'body' => 'Peaceful voting ongoing in Isu Onicha!',
+        'category' => 'ELECTION_UPDATE',
+    ]);
+
+    // Guest blocked
+    $this->postJson("/api/admin/live-feed/posts/{$post->id}/toggle-pin")->assertStatus(403);
+    $this->deleteJson("/api/admin/live-feed/posts/{$post->id}")->assertStatus(403);
+
+    // Logged-in admin allowed
+    session(['admin_logged_in' => true]);
+    $this->postJson("/api/admin/live-feed/posts/{$post->id}/toggle-pin")
+        ->assertStatus(200)->assertJsonPath('is_pinned', true);
+    $this->postJson("/api/admin/live-feed/posts/{$post->id}/toggle-verify")
+        ->assertStatus(200)->assertJsonPath('is_verified', true);
+    $this->deleteJson("/api/admin/live-feed/posts/{$post->id}")
+        ->assertStatus(200)->assertJsonPath('success', true);
+
+    expect(CommunityPost::find($post->id))->toBeNull();
+});
