@@ -47,7 +47,10 @@ class CommunityFeedController extends Controller
 
     private const VIDEO_MIMES = [
         'video/mp4' => 'mp4',
+        'video/x-m4v' => 'mp4',
         'video/webm' => 'webm',
+        'video/x-matroska' => 'webm',
+        'audio/webm' => 'webm',
         'video/quicktime' => 'mov',
     ];
 
@@ -189,19 +192,9 @@ class CommunityFeedController extends Controller
             ]);
         }
 
-        // Final chunk received: sniff true MIME type from binary contents
-        $finfo = new \finfo(FILEINFO_MIME_TYPE);
-        $detectedMime = (string) ($finfo->file($partFile) ?: '');
-
-        $mediaType = null;
-        $ext = null;
-        if (isset(self::IMAGE_MIMES[$detectedMime])) {
-            $mediaType = 'image';
-            $ext = self::IMAGE_MIMES[$detectedMime];
-        } elseif (isset(self::VIDEO_MIMES[$detectedMime])) {
-            $mediaType = 'video';
-            $ext = self::VIDEO_MIMES[$detectedMime];
-        } else {
+        // Final chunk received: sniff true MIME type from binary contents (+ magic bytes fallback for MediaRecorder)
+        [$mediaType, $ext] = $this->detectSafeMediaType($partFile);
+        if (!$mediaType || !$ext) {
             @unlink($partFile);
             return response()->json([
                 'error' => 'Unsupported media format. Upload JPG, PNG, WebP, GIF photos or MP4/WebM/MOV videos only.',
@@ -267,16 +260,9 @@ class CommunityFeedController extends Controller
         } elseif ($request->hasFile('media')) {
             // Option 2: Direct multipart file upload
             $file = $request->file('media');
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $detectedMime = (string) ($finfo->file($file->getRealPath()) ?: '');
+            [$mediaType, $ext] = $this->detectSafeMediaType($file->getRealPath());
 
-            if (isset(self::IMAGE_MIMES[$detectedMime])) {
-                $mediaType = 'image';
-                $ext = self::IMAGE_MIMES[$detectedMime];
-            } elseif (isset(self::VIDEO_MIMES[$detectedMime])) {
-                $mediaType = 'video';
-                $ext = self::VIDEO_MIMES[$detectedMime];
-            } else {
+            if (!$mediaType || !$ext) {
                 return response()->json([
                     'error' => 'Only JPG, PNG, WebP, GIF photos and MP4, WebM, MOV videos are allowed.',
                 ], 422);
@@ -575,20 +561,30 @@ class CommunityFeedController extends Controller
             && preg_match('#^/uploads/community/vid_[a-f0-9-]+\.(mp4|webm|mov)$#i', $replayPath)
             && file_exists(public_path(ltrim($replayPath, '/')))
         ) {
-            $post = CommunityPost::create([
-                'author_name' => $stream->broadcaster_name,
-                'lga' => $stream->lga,
-                'ward' => $stream->ward,
-                'polling_unit' => $stream->polling_unit,
-                'category' => 'ELECTION_UPDATE',
-                'body' => "🔴 LIVE REPLAY: {$stream->title}",
-                'media_type' => 'video',
-                'media_path' => $replayPath,
-                'is_verified' => $isAdmin,
-                'ip_hash' => $this->hashIp($request),
-            ]);
-            $post->load('visibleComments');
-            $savedPost = $this->serializePost($post, false);
+            // Idempotent guard: avoid duplicate posts if client retries /end with same replay file
+            $existingPost = CommunityPost::where('media_path', $replayPath)->first();
+            if ($existingPost) {
+                $existingPost->load('visibleComments');
+                $savedPost = $this->serializePost($existingPost, false);
+            } else {
+                $post = CommunityPost::create([
+                    'author_name' => $stream->broadcaster_name,
+                    'lga' => $stream->lga,
+                    'ward' => $stream->ward,
+                    'polling_unit' => $stream->polling_unit,
+                    'category' => 'ELECTION_UPDATE',
+                    'body' => "🔴 LIVE REPLAY: {$stream->title}",
+                    'media_type' => 'video',
+                    'media_path' => $replayPath,
+                    'is_verified' => $isAdmin,
+                    'ip_hash' => $this->hashIp($request),
+                ]);
+                if ($isAdmin) {
+                    Cache::forget(LiveNewsTickerService::CACHE_KEY);
+                }
+                $post->load('visibleComments');
+                $savedPost = $this->serializePost($post, false);
+            }
         }
 
         return response()->json([
@@ -672,6 +668,37 @@ class CommunityFeedController extends Controller
     // =========================================================================
     // INTERNAL HELPERS
     // =========================================================================
+
+    private function detectSafeMediaType(string $filePath): array
+    {
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = (string) ($finfo->file($filePath) ?: '');
+
+        if (isset(self::IMAGE_MIMES[$detectedMime])) {
+            return ['image', self::IMAGE_MIMES[$detectedMime]];
+        }
+        if (isset(self::VIDEO_MIMES[$detectedMime])) {
+            return ['video', self::VIDEO_MIMES[$detectedMime]];
+        }
+
+        // Fallback magic-byte sniffing for browser MediaRecorder blobs that finfo marks as application/octet-stream
+        $fp = @fopen($filePath, 'rb');
+        if ($fp) {
+            $head = fread($fp, 16) ?: '';
+            fclose($fp);
+            // WebM / Matroska EBML header: 1A 45 DF A3
+            if (strlen($head) >= 4 && substr($head, 0, 4) === "\x1A\x45\xDF\xA3") {
+                return ['video', 'webm'];
+            }
+            // ISO BMFF (MP4 / MOV): 'ftyp' at bytes 4..7
+            if (strlen($head) >= 12 && substr($head, 4, 4) === 'ftyp') {
+                $brand = substr($head, 8, 4);
+                return ['video', str_starts_with($brand, 'qt') ? 'mov' : 'mp4'];
+            }
+        }
+
+        return [null, null];
+    }
 
     private function expireStaleStreams(): void
     {

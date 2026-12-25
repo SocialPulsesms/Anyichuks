@@ -143,6 +143,35 @@ test('go live camera broadcast enforces stream key auth and external URL allowli
         ->assertStatus(200)->assertJsonPath('success', true);
 
     expect(LiveStream::find($streamId)->status)->toBe('ENDED');
+
+    // Upload a WebM EBML video replay chunk & attach it idempotently to the ended stream
+    $webmHeader = "\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08\x42\x82\x84webm";
+    $webmFile = UploadedFile::fake()->createWithContent('replay.webm', $webmHeader . str_repeat("\x00", 256));
+    $upReplay = $this->post('/api/live-feed/upload-chunk', [
+        'upload_id' => 'replay_up_001',
+        'chunk_index' => 0,
+        'total_chunks' => 1,
+        'chunk' => $webmFile,
+    ], ['Accept' => 'application/json']);
+    $upReplay->assertStatus(200)->assertJsonPath('complete', true)->assertJsonPath('media_type', 'video');
+    $replayPath = $upReplay->json('media_path');
+
+    // First attach creates 1 replay post
+    $attach1 = $this->postJson("/api/live-streams/{$streamId}/end", [
+        'stream_key' => $streamKey,
+        'replay_media_path' => $replayPath,
+    ]);
+    $attach1->assertStatus(200)->assertJsonPath('saved_post.media_path', $replayPath);
+
+    // Retry with same replay_media_path is idempotent (no duplicate post created)
+    $attach2 = $this->postJson("/api/live-streams/{$streamId}/end", [
+        'stream_key' => $streamKey,
+        'replay_media_path' => $replayPath,
+    ]);
+    $attach2->assertStatus(200)->assertJsonPath('saved_post.id', $attach1->json('saved_post.id'));
+    expect(CommunityPost::where('media_path', $replayPath)->count())->toBe(1);
+
+    @unlink(public_path(ltrim($replayPath, '/')));
     @unlink(public_path("uploads/live/stream_{$streamId}.png"));
 });
 

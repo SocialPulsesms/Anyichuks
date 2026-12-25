@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\LiveNewsTickerService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class SyncLiveNewsTicker extends Command
 {
@@ -13,9 +14,20 @@ class SyncLiveNewsTicker extends Command
 
     public function handle(LiveNewsTickerService $service): int
     {
-        $inserted = $service->syncLiveGoogleNewsToDatabase();
-        $headlines = $service->getHeadlines(18, true);
-        $this->info("Live news sync complete. New articles saved: {$inserted}. Active ticker headlines: " . count($headlines));
+        $lock = Cache::lock('news_sync_live_lock', 540);
+        if (!$lock->get()) {
+            $this->info('Live news sync already running in another worker; skipping.');
+            return self::SUCCESS;
+        }
+
+        try {
+            $inserted = $service->syncLiveGoogleNewsToDatabase();
+            $headlines = $service->getHeadlines(18, true);
+            $this->info("Live news sync complete. New articles saved: {$inserted}. Active ticker headlines: " . count($headlines));
+        } finally {
+            $lock->release();
+        }
+
         return self::SUCCESS;
     }
 }

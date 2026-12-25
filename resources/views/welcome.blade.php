@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Ifeanyi Chukwuma Odii</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="image" fetchpriority="high" href="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}">
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
@@ -201,22 +204,26 @@
         }
 
         .word-span {
-            display: inline;
-            opacity: 1;
-            transform: none;
-            filter: none;
+            display: inline-block;
+            opacity: 0;
+            transform: translateY(-16px);
+            filter: blur(4px);
+            transition: opacity 0.48s ease-out, transform 0.55s cubic-bezier(0.175, 0.885, 0.32, 1.275), filter 0.48s ease-out;
+            transition-delay: inherit;
         }
 
         .word-span.assemble {
             opacity: 1;
-            transform: none;
-            filter: none;
+            transform: translateY(0);
+            filter: blur(0);
         }
 
         .word-span.fade-out {
-            opacity: 1;
-            transform: none;
-            filter: none;
+            opacity: 0;
+            transform: translateY(10px);
+            filter: blur(4px);
+            transition: opacity 0.4s ease-in, transform 0.4s ease-in, filter 0.4s ease-in;
+            transition-delay: 0ms !important;
         }
 
         /* Smooth camera panning transition for boardroom interactive pan */
@@ -323,16 +330,24 @@
                 filter: none !important;
             }
 
-            /* Disable blurred fading word cycling on mobile so text is immediately readable and never disappears */
-            .word-span,
-            .word-span.assemble,
-            .word-span.fade-out {
-                opacity: 1 !important;
-                transform: none !important;
+            /* Lightweight smooth fade/appear cycle on mobile (no blur cost, zero vertical shift) */
+            .word-span {
+                display: inline-block !important;
                 filter: none !important;
-                display: inline !important;
-                transition: none !important;
-                animation: none !important;
+                transform: translateY(-6px);
+                transition: opacity 0.4s ease-out, transform 0.45s ease-out !important;
+            }
+            .word-span.assemble {
+                opacity: 1 !important;
+                transform: translateY(0) !important;
+                filter: none !important;
+            }
+            .word-span.fade-out {
+                opacity: 0 !important;
+                transform: translateY(4px) !important;
+                filter: none !important;
+                transition: opacity 0.35s ease-in, transform 0.35s ease-in !important;
+                transition-delay: 0ms !important;
             }
 
             .hero-chevron-arrow {
@@ -395,6 +410,7 @@
         <img id="site-bg-image"
              src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
              alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
+             fetchpriority="high" decoding="async"
              class="w-full h-full object-cover transform-gpu"
              style="image-rendering: -webkit-optimize-contrast; object-position: center 25%;">
     </div>
@@ -860,7 +876,7 @@
                     <!-- Mobile Dedicated 16:9 Boardroom Showcase Card (Mobile Only: 100% Uncropped Boardroom View) -->
                     <div class="md:hidden w-full mb-4">
                         <div class="w-full aspect-video rounded-xl sm:rounded-2xl overflow-hidden relative border border-amber-400/40 shadow-2xl bg-black">
-                            <img id="mobile-boardroom-card-img"
+                            <img fetchpriority="high" decoding="async" id="mobile-boardroom-card-img"
                                  src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
                                  alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
                                  class="w-full h-full object-cover transition-all duration-300 select-none">
@@ -889,7 +905,7 @@
                             successfully grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
                         </p>
                         <div class="flex items-start gap-4">
-                            <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 md:h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
@@ -991,7 +1007,7 @@
                                 
                                 <!-- Tab Image Container (Half-width on desktop) -->
                                 <div class="w-full md:w-5/12 h-64 md:h-auto rounded-2xl overflow-hidden relative border border-white/10 shrink-0 shadow-lg">
-                                    <img id="tab-showcase-image" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Dr. Ifeanyi Chukwuma Odii"
+                                    <img loading="lazy" decoding="async" id="tab-showcase-image" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Dr. Ifeanyi Chukwuma Odii"
                                         class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300">
                                     <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
                                     
@@ -1061,7 +1077,7 @@
                             free tutorials and the provision of scholarship for university education for students.
                         </p>
                         <div class="flex items-start gap-4">
-                            <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
@@ -1108,7 +1124,7 @@
                             Africa, and the World.
                         </p>
                         <div class="flex items-start gap-4">
-                            <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
@@ -1174,7 +1190,7 @@
                             Explore our latest media broadcasts, entertainment showcases, and exclusive video coverage.
                         </p>
                         <div class="flex items-start gap-4">
-                            <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
@@ -1338,7 +1354,7 @@
                             where prosperity belongs to everyone.
                         </p>
                         <div class="flex items-start gap-4">
-                            <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
@@ -1416,7 +1432,7 @@
                             successfully grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
                         </p>
                         <div class="flex items-start gap-4">
-                            <img src="{{ asset('images/pointer.png') }}" alt="Pointer"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
@@ -1499,10 +1515,87 @@
             });
         });
 
-        // Keep Home Vision Statement calm, sharp, and rock-solid (no looping vertical text jumps on desktop or mobile)
-        document.querySelectorAll('.stylish-reveal-text').forEach((textContainer) => {
-            textContainer.style.opacity = '1';
-        });
+        // Signature Front-Page Word-Assembly Reveal & Fade-Back Cycle
+        // Optimized with IntersectionObserver so ONLY the currently visible section animates (fast & battery-friendly!)
+        (function () {
+            const revealBlocks = document.querySelectorAll('.stylish-reveal-text');
+            if (!revealBlocks.length) return;
+
+            const escWord = (w) => String(w).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const controllers = new WeakMap();
+
+            revealBlocks.forEach((textContainer) => {
+                const rawText = textContainer.textContent.trim();
+                const words = rawText.split(/\s+/).filter(Boolean);
+                if (!words.length) return;
+
+                // Faster stagger so long paragraphs finish assembling smoothly without feeling sluggish
+                const stepMs = words.length > 60 ? 38 : 65;
+                textContainer.innerHTML = words.map((word, index) =>
+                    `<span class="word-span assemble" style="transition-delay: ${index * stepMs}ms;">${escWord(word)}</span>`
+                ).join(' ');
+
+                const spans = Array.from(textContainer.querySelectorAll('.word-span'));
+                let cycleTimer = null;
+                let fadeTimer = null;
+                let running = false;
+
+                function runCycle() {
+                    if (!running) return;
+                    spans.forEach((span) => {
+                        span.classList.remove('fade-out');
+                        span.classList.add('assemble');
+                    });
+
+                    const totalStaggerMs = words.length * stepMs;
+                    fadeTimer = setTimeout(() => {
+                        if (!running) return;
+                        spans.forEach((span) => {
+                            span.classList.remove('assemble');
+                            span.classList.add('fade-out');
+                        });
+                    }, totalStaggerMs + 4200);
+                }
+
+                function start() {
+                    if (running) return;
+                    running = true;
+                    // First fade out briefly then assemble cleanly on next tick
+                    spans.forEach((span) => {
+                        span.classList.remove('assemble');
+                        span.classList.remove('fade-out');
+                    });
+                    requestAnimationFrame(() => requestAnimationFrame(runCycle));
+                    const intervalMs = (words.length * stepMs) + 5200;
+                    cycleTimer = setInterval(runCycle, intervalMs);
+                }
+
+                function stop() {
+                    running = false;
+                    clearInterval(cycleTimer);
+                    clearTimeout(fadeTimer);
+                    cycleTimer = null;
+                    fadeTimer = null;
+                }
+
+                controllers.set(textContainer, { start, stop });
+            });
+
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        const ctrl = controllers.get(entry.target);
+                        if (!ctrl) return;
+                        if (entry.isIntersecting) ctrl.start();
+                        else ctrl.stop();
+                    });
+                }, { threshold: 0.15 });
+
+                revealBlocks.forEach((el) => observer.observe(el));
+            } else {
+                revealBlocks.forEach((el) => controllers.get(el)?.start());
+            }
+        })();
 
         // Philanthropy Modal Trigger Logic
         document.addEventListener('DOMContentLoaded', () => {
@@ -1609,7 +1702,7 @@
                     </div>
                     <div class="lg:col-span-5">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 shadow-lg">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-1.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-1.jpg"
                                 alt="Dr. Ifeanyi Chukwuma Odii"
                                 class="w-full h-72 object-cover group-hover:scale-105 transition-transform duration-500">
                             <div
@@ -1625,7 +1718,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
                     <div class="lg:col-span-5 order-last lg:order-first">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 shadow-lg">
-                            <img src="https://ifeanyiodii.com/file/2018/03/IMG_0320-scaled.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/IMG_0320-scaled.jpg"
                                 alt="Empowerment and Education building donation"
                                 class="w-full h-72 object-cover group-hover:scale-105 transition-transform duration-500">
                             <div
@@ -1662,7 +1755,7 @@
                     <div
                         class="bg-black/20 border border-white/5 rounded-2xl p-6 md:p-8 space-y-4 hover:border-amber-400/20 transition-colors">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 mb-4">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-3.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-3.jpg"
                                 alt="Shelter and Road construction project"
                                 class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                         </div>
@@ -1683,7 +1776,7 @@
                     <div
                         class="bg-black/20 border border-white/5 rounded-2xl p-6 md:p-8 space-y-4 hover:border-amber-400/20 transition-colors">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 mb-4">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-6.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-6.jpg"
                                 alt="Anyichuks Unity Cup sports empowerment"
                                 class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-500">
                         </div>
@@ -1715,188 +1808,188 @@
                     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-1.jpg" alt="Ifeanyi Odii 1"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-1.jpg" alt="Ifeanyi Odii 1"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-2.jpg" alt="Ifeanyi Odii 2"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-2.jpg" alt="Ifeanyi Odii 2"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-3.jpg" alt="Ifeanyi Odii 3"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-3.jpg" alt="Ifeanyi Odii 3"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-4.jpg" alt="Ifeanyi Odii 4"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-4.jpg" alt="Ifeanyi Odii 4"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-5.jpg" alt="Ifeanyi Odii 5"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-5.jpg" alt="Ifeanyi Odii 5"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-6.jpg" alt="Ifeanyi Odii 6"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-6.jpg" alt="Ifeanyi Odii 6"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-7.jpg" alt="Ifeanyi Odii 7"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-7.jpg" alt="Ifeanyi Odii 7"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-8.jpg" alt="Ifeanyi Odii 8"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-8.jpg" alt="Ifeanyi Odii 8"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-23.jpg" alt="Ifeanyi Odii 23"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-23.jpg" alt="Ifeanyi Odii 23"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-24.jpg" alt="Ifeanyi Odii 24"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-24.jpg" alt="Ifeanyi Odii 24"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-25.jpg" alt="Ifeanyi Odii 25"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-25.jpg" alt="Ifeanyi Odii 25"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-26.jpg" alt="Ifeanyi Odii 26"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-26.jpg" alt="Ifeanyi Odii 26"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-27.jpg" alt="Ifeanyi Odii 27"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-27.jpg" alt="Ifeanyi Odii 27"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-28.jpg" alt="Ifeanyi Odii 28"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-28.jpg" alt="Ifeanyi Odii 28"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-28-1.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-28-1.jpg"
                                 alt="Ifeanyi Odii 28-1"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-29.jpg" alt="Ifeanyi Odii 29"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-29.jpg" alt="Ifeanyi Odii 29"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-30.jpg" alt="Ifeanyi Odii 30"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/Ifeanyi-Odii-30.jpg" alt="Ifeanyi Odii 30"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/IMG_0320-scaled.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/IMG_0320-scaled.jpg"
                                 alt="Isu Achara School block"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/IMG_0321-scaled.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/IMG_0321-scaled.jpg"
                                 alt="Direct Vehicle Distribution"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/IMG_0323-scaled.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/IMG_0323-scaled.jpg"
                                 alt="Beneficiaries receiving medications"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/IMG_0324-scaled.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/IMG_0324-scaled.jpg"
                                 alt="Mobile screening services"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/03/IMG_0327-scaled.jpg" alt="ICT Infrastructure"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/03/IMG_0327-scaled.jpg" alt="ICT Infrastructure"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28166693_819914608217259_5582102007634195081_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28166693_819914608217259_5582102007634195081_n.jpg"
                                 alt="Grinding machines supply"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28166995_819914671550586_5175300950526025156_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28166995_819914671550586_5175300950526025156_n.jpg"
                                 alt="Annual empowerment bags of rice"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28276267_819915271550526_8042039464802161591_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28276267_819915271550526_8042039464802161591_n.jpg"
                                 alt="Distribution queues"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28277037_819915034883883_4266600533786877126_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28277037_819915034883883_4266600533786877126_n.jpg"
                                 alt="Indigent housing keys presentation"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28277292_409855879456970_944742122323849710_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28277292_409855879456970_944742122323849710_n.jpg"
                                 alt="Empowerment projects"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28279042_821924321349621_4615326624423497449_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28279042_821924321349621_4615326624423497449_n.jpg"
                                 alt="Medical testing prescriptions"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28279450_820642218144498_7537192261926882544_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28279450_820642218144498_7537192261926882544_n.jpg"
                                 alt="Motorbike empowerment supply"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28280050_820642264811160_769552814138877959_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28280050_820642264811160_769552814138877959_n.jpg"
                                 alt="Indigent houses constructed"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/28378516_409855802790311_5990637257241877744_n.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/28378516_409855802790311_5990637257241877744_n.jpg"
                                 alt="Youth empowerment sports"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/IMG_0004-1.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/IMG_0004-1.jpg"
                                 alt="Empowerment events Ebonyi"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/IMG_0005-1.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/IMG_0005-1.jpg"
                                 alt="Scholarship announcements"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                         <div
                             class="group overflow-hidden rounded-lg border border-white/5 bg-black/20 relative aspect-video sm:aspect-square cursor-pointer">
-                            <img src="https://ifeanyiodii.com/file/2018/05/IMG_0012-1.jpg" alt="Churches construction"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2018/05/IMG_0012-1.jpg" alt="Churches construction"
                                 class="gallery-img w-full h-full object-cover group-hover:scale-105 transition-all duration-300">
                         </div>
                     </div>
@@ -1922,7 +2015,7 @@
             </svg>
         </button>
         <div class="relative max-w-5xl max-h-[85vh] p-4 flex flex-col items-center justify-center">
-            <img id="lightbox-img" src="" alt="Enlarged Preview"
+            <img loading="lazy" decoding="async" id="lightbox-img" src="" alt="Enlarged Preview"
                 class="max-w-full max-h-[80vh] object-contain rounded-lg shadow-2xl transform scale-95 transition-all duration-300 border border-white/10">
             <p id="lightbox-caption" class="text-gray-300 text-sm mt-4 tracking-wider uppercase font-medium"></p>
         </div>
@@ -2036,7 +2129,7 @@
                     </div>
                     <div class="lg:col-span-5">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 shadow-lg">
-                            <img src="https://ifeanyiodii.com/file/2020/11/Ifeanyi-Chukwuma-Odii-1.jpg"
+                            <img loading="lazy" decoding="async" src="https://ifeanyiodii.com/file/2020/11/Ifeanyi-Chukwuma-Odii-1.jpg"
                                 alt="Dr. Ifeanyi Chukwuma Odii"
                                 class="w-full h-auto object-cover group-hover:scale-105 transition-transform duration-500">
                             <div
@@ -2052,7 +2145,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
                     <div class="lg:col-span-5 order-last lg:order-first">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 shadow-lg">
-                            <img src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Ifeanyi Odii Family"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Ifeanyi Odii Family"
                                 class="w-full h-72 object-cover group-hover:scale-105 transition-transform duration-500">
                             <div
                                 class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60">
@@ -2521,9 +2614,31 @@
                 }
             }
 
-            // Start fetching both feeds
-            loadNewsFeeds(generalNewsFeeds, 'live-news-grid', 'Unable to load latest updates at this moment.');
-            loadNewsFeeds(politicsNewsFeeds, 'politics-news-grid', 'Unable to load political updates at this moment.');
+            // Lazy-load external News & Politics feeds ONLY when their section is opened (eliminates 6 blocking network calls on page load!)
+            let generalLoaded = false;
+            let politicsLoaded = false;
+            const newsSec = document.getElementById('section-news');
+            const polSec = document.getElementById('section-politics');
+
+            function ensureGeneralNews() {
+                if (generalLoaded) return;
+                generalLoaded = true;
+                loadNewsFeeds(generalNewsFeeds, 'live-news-grid', 'Unable to load latest updates at this moment.');
+            }
+            function ensurePoliticsNews() {
+                if (politicsLoaded) return;
+                politicsLoaded = true;
+                loadNewsFeeds(politicsNewsFeeds, 'politics-news-grid', 'Unable to load political updates at this moment.');
+            }
+
+            if (newsSec) {
+                if (newsSec.open) ensureGeneralNews();
+                newsSec.addEventListener('toggle', () => { if (newsSec.open) ensureGeneralNews(); });
+            }
+            if (polSec) {
+                if (polSec.open) ensurePoliticsNews();
+                polSec.addEventListener('toggle', () => { if (polSec.open) ensurePoliticsNews(); });
+            }
         });
     </script>
 
@@ -3132,7 +3247,7 @@
         <!-- Main Panorama Interactive Canvas -->
         <div class="relative flex-grow flex items-center justify-center overflow-hidden p-2 sm:p-4">
             <div class="relative max-w-6xl w-full aspect-video rounded-2xl overflow-hidden border border-amber-400/40 shadow-[0_0_80px_rgba(245,158,11,0.25)] group bg-black">
-                <img src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
+                <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
                      alt="Dr. Ifeanyi Chukwuma Odii Executive Office"
                      class="w-full h-full object-cover select-none">
                 

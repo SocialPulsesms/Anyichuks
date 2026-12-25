@@ -214,7 +214,7 @@
 
     <!-- Dedicated Fixed Crisp Background (Hardware Accelerated, 100% Mobile Compatible, Zero Scaling Blur) -->
     <div id="site-fixed-bg" class="fixed inset-0 w-full h-full -z-50 pointer-events-none overflow-hidden select-none" aria-hidden="true">
-        <img id="site-bg-image-campaign"
+        <img loading="lazy" decoding="async" id="site-bg-image-campaign"
              src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
              alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
              class="w-full h-full object-cover transform-gpu"
@@ -531,7 +531,7 @@
                 <div class="lg:col-span-5">
                     <div class="relative rounded-3xl overflow-hidden glass-card p-2 border-2 border-amber-400/30 shadow-2xl">
                         <div class="relative rounded-2xl overflow-hidden bg-gradient-to-t from-black via-zinc-900 to-zinc-950">
-                            <img src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
                                 alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
                                 class="w-full h-[480px] object-cover object-top opacity-100 hover:scale-105 transition-transform duration-700">
 

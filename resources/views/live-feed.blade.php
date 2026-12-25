@@ -382,12 +382,31 @@
 
                 <!-- Active Broadcast Controls -->
                 <div id="active-broadcast-controls" class="hidden space-y-2.5">
-                    <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 font-bold text-center">
+                    <div id="live-status-banner" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 font-bold text-center">
                         You are LIVE! Visitors on Ebonyi Live Feed are watching your broadcast right now.
                     </div>
-                    <button type="button" id="stop-live-btn" onclick="window.stopCameraBroadcast()"
-                        class="w-full py-3.5 rounded-xl bg-white text-black hover:bg-zinc-200 text-sm font-extrabold uppercase tracking-wider cursor-pointer transition-colors">
-                        ⏹ Stop Broadcast &amp; Save Video Replay to Feed
+                    <div id="live-replay-progress-wrap" class="hidden space-y-1.5">
+                        <div class="flex items-center justify-between text-[11px] font-bold">
+                            <span id="live-replay-status" class="text-[#22E57A]">Saving video replay to feed...</span>
+                            <span id="live-replay-pct" class="font-mono-num text-white">0%</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                            <div id="live-replay-progress-bar" class="h-full bg-[#22E57A] transition-all duration-200" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button type="button" id="stop-live-btn" onclick="window.stopCameraBroadcast(true)"
+                            class="w-full py-3 px-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] disabled:opacity-50 text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer transition-colors">
+                            💾 Stop &amp; Save Video
+                        </button>
+                        <button type="button" id="cancel-live-btn" onclick="window.cancelCameraBroadcast()"
+                            class="w-full py-3 px-3 rounded-xl bg-white/10 hover:bg-rose-600/80 border border-white/15 text-white text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer transition-colors">
+                            ✕ Cancel Live
+                        </button>
+                    </div>
+                    <button type="button" id="retry-save-replay-btn" onclick="window.retrySaveReplay()"
+                        class="hidden w-full py-3 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold uppercase tracking-wider cursor-pointer transition-colors">
+                        ↻ Retry Saving Video Replay to Feed
                     </button>
                 </div>
             </div>
@@ -548,32 +567,51 @@
                 });
             }
 
-            async function uploadFileInChunks(file, onProgress) {
-                const chunkSize = 900 * 1024; // 900KB chunks (works even on 2MB PHP upload limits!)
+            async function uploadFileInChunks(file, onProgress, signal) {
+                const chunkSize = 750 * 1024; // 750KB chunks (fast & reliable on mobile + 2MB PHP upload limits)
                 const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
                 const uploadId = 'up_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
 
                 let finalResult = null;
                 for (let idx = 0; idx < totalChunks; idx++) {
+                    if (signal && signal.aborted) {
+                        throw new DOMException('Upload cancelled.', 'AbortError');
+                    }
                     const start = idx * chunkSize;
                     const end = Math.min(file.size, start + chunkSize);
                     const slice = file.slice(start, end);
 
-                    const fd = new FormData();
-                    fd.append('upload_id', uploadId);
-                    fd.append('chunk_index', String(idx));
-                    fd.append('total_chunks', String(totalChunks));
-                    fd.append('chunk', slice, `chunk_${idx}`);
+                    let res = null;
+                    let data = {};
+                    let lastErr = null;
+                    for (let attempt = 0; attempt < 2; attempt++) {
+                        try {
+                            const fd = new FormData();
+                            fd.append('upload_id', uploadId);
+                            fd.append('chunk_index', String(idx));
+                            fd.append('total_chunks', String(totalChunks));
+                            fd.append('chunk', slice, `chunk_${idx}`);
 
-                    const res = await fetch('/api/live-feed/upload-chunk', {
-                        method: 'POST',
-                        headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                        body: fd,
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok) {
-                        throw new Error(data.error || data.message || 'Media upload failed.');
+                            res = await fetch('/api/live-feed/upload-chunk', {
+                                method: 'POST',
+                                headers: { 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                                body: fd,
+                                signal,
+                            });
+                            data = await res.json().catch(() => ({}));
+                            if (res.ok) {
+                                lastErr = null;
+                                break;
+                            }
+                            lastErr = new Error(data.error || data.message || `Upload failed (HTTP ${res.status}).`);
+                            if (res.status >= 400 && res.status < 500) break; // validation error, don't retry
+                        } catch (err) {
+                            if (err && err.name === 'AbortError') throw err;
+                            lastErr = err;
+                        }
                     }
+                    if (lastErr) throw lastErr;
+
                     if (onProgress) onProgress(Math.round(((idx + 1) / totalChunks) * 100));
                     if (data.complete) finalResult = data;
                 }
@@ -760,11 +798,18 @@
                             </div>
                         `;
                     } else if (p.media_type === 'video' && p.media_path) {
+                        const lowerPath = String(p.media_path).toLowerCase();
+                        const videoMime = lowerPath.endsWith('.mp4') ? 'video/mp4' : (lowerPath.endsWith('.mov') ? 'video/quicktime' : 'video/webm');
                         mediaBlock = `
                             <div class="rounded-2xl overflow-hidden border border-white/10 bg-black">
-                                <video controls playsinline preload="metadata" class="w-full max-h-[460px] bg-black">
+                                <video controls playsinline webkit-playsinline preload="metadata" class="w-full max-h-[460px] bg-black">
+                                    <source src="${escapeHtml(p.media_path)}" type="${videoMime}">
                                     <source src="${escapeHtml(p.media_path)}">
                                 </video>
+                                <div class="px-3 py-1.5 bg-white/[0.03] border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400">
+                                    <span>Tap play to watch replay</span>
+                                    <a href="${escapeHtml(p.media_path)}" target="_blank" rel="noopener noreferrer" download class="text-[#22E57A] hover:underline font-bold">Open / Download &darr;</a>
+                                </div>
                             </div>
                         `;
                     } else if (p.media_type === 'live_link' && p.live_embed_url) {
@@ -872,7 +917,9 @@
                 }).join('');
             }
 
-            window.loadFeed = async function () {
+            let lastPostsFingerprint = '';
+
+            window.loadFeed = async function (forceRender = false) {
                 const qs = new URLSearchParams();
                 const lgaVal = document.getElementById('filter-lga')?.value || 'ALL';
                 if (lgaVal !== 'ALL') qs.set('lga', lgaVal);
@@ -891,7 +938,17 @@
                         document.getElementById('stat-election-reports').textContent = data.stats.election_reports ?? 0;
                     }
                     renderLiveStreams(data.live_streams || []);
-                    renderPosts(data.posts || []);
+
+                    // Do not disrupt active video playback or comment typing during background auto-refresh
+                    const container = document.getElementById('feed-posts-container');
+                    const isWatchingVideo = container && Array.from(container.querySelectorAll('video')).some(v => !v.paused && !v.ended);
+                    const isTypingComment = container && container.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT';
+                    const nextFingerprint = JSON.stringify((data.posts || []).map(p => [p.id, p.likes_count, p.comments_count, p.shares_count, p.is_pinned, p.is_verified, p.media_path]));
+
+                    if (forceRender || (!isWatchingVideo && !isTypingComment && nextFingerprint !== lastPostsFingerprint)) {
+                        lastPostsFingerprint = nextFingerprint;
+                        renderPosts(data.posts || []);
+                    }
                 } catch {
                     // keep current DOM on transient blip
                 }
@@ -1045,26 +1102,80 @@
             let localStream = null;
             let mediaRecorder = null;
             let recordedChunks = [];
+            let recordedMimeType = 'video/mp4';
+            let pendingReplayFile = null;
             let activeStreamId = null;
             let activeStreamKey = null;
             let frameInterval = null;
             let timerInterval = null;
             let liveSeconds = 0;
             let facingMode = 'environment'; // Rear camera default for polling unit filming!
+            let isFinalizingLive = false;
+            let activeUploadController = null;
             window.__isBroadcasting = false;
 
+            function cleanupCameraAndTimers() {
+                clearInterval(frameInterval);
+                clearInterval(timerInterval);
+                frameInterval = null;
+                timerInterval = null;
+                if (localStream) {
+                    localStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
+                    localStream = null;
+                }
+                const vid = document.getElementById('local-camera-video');
+                if (vid) {
+                    vid.srcObject = null;
+                    vid.classList.add('hidden');
+                }
+            }
+
+            function resetGoLiveModalUI() {
+                activeStreamId = null;
+                activeStreamKey = null;
+                pendingReplayFile = null;
+                recordedChunks = [];
+                mediaRecorder = null;
+                isFinalizingLive = false;
+                activeUploadController = null;
+                window.__isBroadcasting = false;
+
+                document.getElementById('camera-placeholder')?.classList.remove('hidden');
+                document.getElementById('flip-camera-btn')?.classList.add('hidden');
+                document.getElementById('live-on-air-badge')?.classList.add('hidden');
+                document.getElementById('active-broadcast-controls')?.classList.add('hidden');
+                document.getElementById('live-replay-progress-wrap')?.classList.add('hidden');
+                document.getElementById('retry-save-replay-btn')?.classList.add('hidden');
+                document.getElementById('go-live-form')?.classList.remove('hidden');
+                document.getElementById('live-mode-tabs')?.classList.remove('hidden');
+                const stopBtn = document.getElementById('stop-live-btn');
+                if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = '💾 Stop & Save Video'; }
+                const cancelBtn = document.getElementById('cancel-live-btn');
+                if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.textContent = '✕ Cancel Live'; }
+            }
+
             window.openGoLiveModal = function () {
+                document.getElementById('live-modal-alert')?.classList.add('hidden');
                 const m = document.getElementById('go-live-modal');
                 m.classList.remove('hidden');
                 m.classList.add('flex');
             };
 
             window.closeGoLiveModal = function () {
-                if (window.__isBroadcasting) {
-                    if (!confirm('Stop your active live broadcast?')) return;
-                    window.stopCameraBroadcast();
+                if (isFinalizingLive) {
+                    if (confirm('Cancel saving video replay and close?')) {
+                        window.cancelCameraBroadcast();
+                    }
                     return;
                 }
+                if (window.__isBroadcasting) {
+                    if (confirm('Cancel and end your live broadcast without saving the video replay?')) {
+                        window.cancelCameraBroadcast();
+                    }
+                    return;
+                }
+                cleanupCameraAndTimers();
+                resetGoLiveModalUI();
                 const m = document.getElementById('go-live-modal');
                 m.classList.add('hidden');
                 m.classList.remove('flex');
@@ -1202,18 +1313,32 @@
                     document.getElementById('active-broadcast-controls').classList.remove('hidden');
                     document.getElementById('live-on-air-badge').classList.remove('hidden');
 
-                    // Record full video locally to auto-publish as permanent feed replay when ended
+                    // Record video locally to auto-publish as permanent feed replay when ended
+                    // Prefer universal MP4 first (works on iPhone/Safari + Android + Chrome), capped at ~750kbps for fast uploads!
                     recordedChunks = [];
+                    pendingReplayFile = null;
                     if (typeof MediaRecorder !== 'undefined' && localStream) {
                         try {
-                            const mimeOpt = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus')
-                                ? { mimeType: 'video/webm;codecs=vp8,opus' }
-                                : (MediaRecorder.isTypeSupported('video/mp4') ? { mimeType: 'video/mp4' } : {});
-                            mediaRecorder = new MediaRecorder(localStream, mimeOpt);
+                            const candidates = [
+                                'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+                                'video/mp4',
+                                'video/webm;codecs=vp8,opus',
+                                'video/webm',
+                            ];
+                            const picked = candidates.find(t => {
+                                try { return MediaRecorder.isTypeSupported(t); } catch { return false; }
+                            });
+                            const recOpts = {
+                                videoBitsPerSecond: 750000,
+                                audioBitsPerSecond: 64000,
+                            };
+                            if (picked) recOpts.mimeType = picked;
+                            mediaRecorder = new MediaRecorder(localStream, recOpts);
+                            recordedMimeType = (mediaRecorder.mimeType || picked || 'video/webm').split(';')[0];
                             mediaRecorder.ondataavailable = (ev) => {
                                 if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
                             };
-                            mediaRecorder.start(2000);
+                            mediaRecorder.start(1500);
                         } catch {}
                     }
 
@@ -1242,64 +1367,172 @@
                 }
             });
 
-            window.stopCameraBroadcast = async function () {
-                const stopBtn = document.getElementById('stop-live-btn');
-                if (stopBtn) { stopBtn.disabled = true; stopBtn.textContent = 'Saving Replay to Feed...'; }
+            // Instant Cancel / End Live Without Saving Replay (<300ms, aborts any upload & shuts down camera immediately)
+            window.cancelCameraBroadcast = async function () {
+                if (activeUploadController) {
+                    try { activeUploadController.abort(); } catch {}
+                    activeUploadController = null;
+                }
+                if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                    try { mediaRecorder.ondataavailable = null; mediaRecorder.onstop = null; mediaRecorder.stop(); } catch {}
+                }
+                cleanupCameraAndTimers();
 
+                const sid = activeStreamId;
+                const skey = activeStreamKey;
+                resetGoLiveModalUI();
+
+                const m = document.getElementById('go-live-modal');
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+
+                if (sid && skey) {
+                    fetch(`/api/live-streams/${sid}/end`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        body: JSON.stringify({ stream_key: skey }),
+                        keepalive: true,
+                    }).catch(() => {}).finally(() => window.loadFeed(true));
+                } else {
+                    window.loadFeed(true);
+                }
+            };
+
+            async function finalizeAndUploadReplay(fileToUpload, sid, skey) {
+                const pWrap = document.getElementById('live-replay-progress-wrap');
+                const pBar = document.getElementById('live-replay-progress-bar');
+                const pPct = document.getElementById('live-replay-pct');
+                const pStatus = document.getElementById('live-replay-status');
+                const retryBtn = document.getElementById('retry-save-replay-btn');
+                const stopBtn = document.getElementById('stop-live-btn');
+
+                retryBtn?.classList.add('hidden');
+                pWrap?.classList.remove('hidden');
+                if (pBar) pBar.style.width = '5%';
+                if (pPct) pPct.textContent = '5%';
+                if (pStatus) pStatus.textContent = `Uploading video replay (${(fileToUpload.size / (1024 * 1024)).toFixed(1)} MB)...`;
+
+                activeUploadController = new AbortController();
+                const up = await uploadFileInChunks(fileToUpload, (pct) => {
+                    if (pBar) pBar.style.width = pct + '%';
+                    if (pPct) pPct.textContent = pct + '%';
+                    if (pStatus) pStatus.textContent = pct < 100 ? `Uploading video replay...` : 'Publishing replay to Live Feed...';
+                }, activeUploadController.signal);
+
+                const replayPath = up.media_path || '';
+                if (!replayPath) {
+                    throw new Error('Replay file uploaded, but server did not return a valid media path.');
+                }
+
+                const endRes = await fetch(`/api/live-streams/${sid}/end`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                    body: JSON.stringify({
+                        stream_key: skey,
+                        replay_media_path: replayPath,
+                    }),
+                    signal: activeUploadController.signal,
+                });
+                const endData = await endRes.json().catch(() => ({}));
+                if (!endRes.ok || !endData.success) {
+                    throw new Error(endData.error || endData.message || 'Could not publish video replay to feed.');
+                }
+
+                if (stopBtn) stopBtn.textContent = '✓ Saved to Live Feed!';
+                showLiveAlert('ok', 'Broadcast ended & video replay published to the Ebonyi Live Feed!');
+                setTimeout(async () => {
+                    resetGoLiveModalUI();
+                    const m = document.getElementById('go-live-modal');
+                    m.classList.add('hidden');
+                    m.classList.remove('flex');
+                    await window.loadFeed(true);
+                }, 700);
+            }
+
+            window.retrySaveReplay = async function () {
+                if (!pendingReplayFile || !activeStreamId || !activeStreamKey || isFinalizingLive) return;
+                isFinalizingLive = true;
+                document.getElementById('live-modal-alert')?.classList.add('hidden');
+                try {
+                    await finalizeAndUploadReplay(pendingReplayFile, activeStreamId, activeStreamKey);
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                    isFinalizingLive = false;
+                    showLiveAlert('err', (err && err.message) ? err.message : 'Replay upload failed. Tap Retry or Cancel.');
+                    document.getElementById('retry-save-replay-btn')?.classList.remove('hidden');
+                }
+            };
+
+            window.stopCameraBroadcast = async function (saveReplay = true) {
+                if (isFinalizingLive) return;
+                isFinalizingLive = true;
+
+                const stopBtn = document.getElementById('stop-live-btn');
+                if (stopBtn) { stopBtn.disabled = true; stopBtn.textContent = 'Stopping Camera...'; }
+
+                // Stop live frame pushes immediately
                 clearInterval(frameInterval);
                 clearInterval(timerInterval);
                 frameInterval = null;
                 timerInterval = null;
 
-                let replayPath = '';
+                // Stop MediaRecorder with a 2.5s safety timeout so it can NEVER hang forever
                 if (mediaRecorder && mediaRecorder.state !== 'inactive') {
                     await new Promise((resolve) => {
-                        mediaRecorder.onstop = resolve;
-                        try { mediaRecorder.stop(); } catch { resolve(); }
+                        let settled = false;
+                        const done = () => { if (!settled) { settled = true; resolve(); } };
+                        const t = setTimeout(done, 2500);
+                        mediaRecorder.onstop = () => { clearTimeout(t); done(); };
+                        try { mediaRecorder.requestData(); } catch {}
+                        try { mediaRecorder.stop(); } catch { clearTimeout(t); done(); }
                     });
                 }
 
-                if (localStream) {
-                    localStream.getTracks().forEach(t => t.stop());
-                    localStream = null;
+                cleanupCameraAndTimers();
+
+                const sid = activeStreamId;
+                const skey = activeStreamKey;
+
+                // Mark live stream ENDED immediately on server so visitors don't see a frozen live card while replay uploads
+                if (sid && skey) {
+                    fetch(`/api/live-streams/${sid}/end`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        body: JSON.stringify({ stream_key: skey }),
+                    }).catch(() => {});
                 }
 
-                if (recordedChunks.length > 0) {
-                    try {
-                        const blob = new Blob(recordedChunks, { type: recordedChunks[0].type || 'video/webm' });
-                        if (blob.size > 5000 && blob.size <= 35 * 1024 * 1024) {
-                            const file = new File([blob], 'live-replay.webm', { type: blob.type });
-                            const up = await uploadFileInChunks(file);
-                            replayPath = up.media_path || '';
+                if (saveReplay && recordedChunks.length > 0 && sid && skey) {
+                    const mime = recordedMimeType || (recordedChunks[0].type || 'video/webm').split(';')[0];
+                    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+                    const blob = new Blob(recordedChunks, { type: mime });
+
+                    if (blob.size > 35 * 1024 * 1024) {
+                        isFinalizingLive = false;
+                        showLiveAlert('err', `Video replay is ${(blob.size / (1024 * 1024)).toFixed(1)} MB (max 35 MB). Live stream has ended.`);
+                        if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = '💾 Stop & Save Video'; }
+                        return;
+                    }
+
+                    if (blob.size > 2000) {
+                        pendingReplayFile = new File([blob], `live-replay.${ext}`, { type: mime });
+                        if (stopBtn) stopBtn.textContent = 'Saving Replay...';
+                        try {
+                            await finalizeAndUploadReplay(pendingReplayFile, sid, skey);
+                            return;
+                        } catch (err) {
+                            if (err && err.name === 'AbortError') return;
+                            isFinalizingLive = false;
+                            showLiveAlert('err', (err && err.message) ? err.message : 'Could not save replay video to feed. Tap Retry or Cancel.');
+                            document.getElementById('retry-save-replay-btn')?.classList.remove('hidden');
+                            if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = '💾 Stop & Save Video'; }
+                            return;
                         }
-                    } catch {}
+                    }
                 }
 
-                if (activeStreamId && activeStreamKey) {
-                    try {
-                        await fetch(`/api/live-streams/${activeStreamId}/end`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
-                            body: JSON.stringify({
-                                stream_key: activeStreamKey,
-                                replay_media_path: replayPath || undefined,
-                            }),
-                        });
-                    } catch {}
-                }
-
-                activeStreamId = null;
-                activeStreamKey = null;
-                window.__isBroadcasting = false;
-                document.getElementById('local-camera-video')?.classList.add('hidden');
-                document.getElementById('camera-placeholder')?.classList.remove('hidden');
-                document.getElementById('flip-camera-btn')?.classList.add('hidden');
-                document.getElementById('live-on-air-badge')?.classList.add('hidden');
-                document.getElementById('active-broadcast-controls')?.classList.add('hidden');
-                document.getElementById('go-live-form')?.classList.remove('hidden');
-                document.getElementById('live-mode-tabs')?.classList.remove('hidden');
-                if (stopBtn) { stopBtn.disabled = false; stopBtn.textContent = '⏹ Stop Broadcast & Save Video Replay to Feed'; }
-
+                // No replay captured (e.g., <2s broadcast or unsupported browser recorder)
+                resetGoLiveModalUI();
                 const m = document.getElementById('go-live-modal');
                 m.classList.add('hidden');
                 m.classList.remove('flex');
