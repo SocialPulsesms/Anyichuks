@@ -38,7 +38,7 @@
             background: linear-gradient(160deg, rgba(35, 11, 16, 0.92) 0%, rgba(12, 14, 16, 0.98) 100%);
             border: 1px solid rgba(244, 63, 94, 0.35);
         }
-        /* KreatorPay Electric Lightning Rail & Live News Strip */
+        /* Smooth, Easy-to-Read Live News Strip */
         @keyframes ticker-landscape {
             0% { transform: translate3d(-50%, 0, 0); }
             100% { transform: translate3d(0, 0, 0); }
@@ -46,37 +46,12 @@
         .breaking-news-track {
             display: inline-flex;
             width: max-content;
-            animation: ticker-landscape 95s linear infinite;
+            animation: ticker-landscape 220s linear infinite;
             will-change: transform;
         }
         .breaking-news-track:hover, .breaking-news-track:active {
             animation-play-state: paused;
         }
-        @keyframes kpLightningSweep {
-            0% { transform: translateX(-120%); opacity: 0.25; }
-            45% { opacity: 1; }
-            100% { transform: translateX(460%); opacity: 0.2; }
-        }
-        .kp-lightning-rail {
-            position: absolute;
-            left: 0;
-            right: 0;
-            height: 2px;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 30;
-        }
-        .kp-lightning-rail-top { top: 0; }
-        .kp-lightning-rail-bottom { bottom: 0; }
-        .kp-lightning-bolt {
-            display: block;
-            width: 24%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent 0%, #22E57A 45%, #FDE68A 70%, transparent 100%);
-            box-shadow: 0 0 14px rgba(34, 229, 122, 0.9);
-            animation: kpLightningSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-        }
-        .kp-lightning-bolt-bottom { animation-delay: 1.6s; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
@@ -125,10 +100,8 @@
             </div>
         </div>
 
-        <!-- Electric Lightning Live News Strip -->
+        <!-- Live News Strip -->
         <div class="w-full bg-[#08130F]/95 border-t border-[#22E57A]/20 overflow-hidden relative flex items-center h-8 sm:h-9">
-            <div class="kp-lightning-rail kp-lightning-rail-top" aria-hidden="true"><span class="kp-lightning-bolt"></span></div>
-            <div class="kp-lightning-rail kp-lightning-rail-bottom" aria-hidden="true"><span class="kp-lightning-bolt kp-lightning-bolt-bottom"></span></div>
             <div class="shrink-0 bg-[#060E0B] border-r border-[#22E57A]/25 px-2.5 sm:px-3.5 h-full flex items-center gap-1.5 z-20">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] animate-pulse"></span>
                 <span class="text-[9px] sm:text-[10px] font-black tracking-widest uppercase text-[#22E57A]">LIVE NEWS</span>

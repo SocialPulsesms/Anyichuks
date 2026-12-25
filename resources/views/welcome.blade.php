@@ -151,7 +151,7 @@
             scroll-margin-top: 104px;
         }
 
-        /* KreatorPay-Style Electric Lightning News Rail (Top & Bottom Flashing Bolts + Smooth Rightward Glide) */
+        /* Smooth, Easy-to-Read Live News Ticker */
         @keyframes ticker-landscape {
             0% {
                 transform: translate3d(-50%, 0, 0);
@@ -164,43 +164,13 @@
         .breaking-news-track {
             display: inline-flex;
             width: max-content;
-            animation: ticker-landscape 95s linear infinite;
+            animation: ticker-landscape 220s linear infinite;
             will-change: transform;
         }
 
         .breaking-news-track:hover,
         .breaking-news-track:active {
             animation-play-state: paused;
-        }
-
-        @keyframes kpLightningSweep {
-            0% { transform: translateX(-120%); opacity: 0.25; }
-            45% { opacity: 1; }
-            100% { transform: translateX(460%); opacity: 0.2; }
-        }
-
-        .kp-lightning-rail {
-            position: absolute;
-            left: 0;
-            right: 0;
-            height: 2px;
-            overflow: hidden;
-            pointer-events: none;
-            z-index: 30;
-        }
-        .kp-lightning-rail-top { top: 0; }
-        .kp-lightning-rail-bottom { bottom: 0; }
-
-        .kp-lightning-bolt {
-            display: block;
-            width: 24%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent 0%, #22E57A 45%, #FDE68A 70%, transparent 100%);
-            box-shadow: 0 0 14px rgba(34, 229, 122, 0.9);
-            animation: kpLightningSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-        }
-        .kp-lightning-bolt-bottom {
-            animation-delay: 1.6s;
         }
 
         .word-span {
@@ -517,12 +487,9 @@
             </div>
         </div>
 
-        <!-- KreatorPay-Style Live News Platform Line (Obsidian Glass + Top/Bottom Electric Lightning Bolts) -->
+        <!-- Live News Platform Line -->
         <div id="breaking-news-line"
             class="w-full bg-[#08130F]/95 backdrop-blur-xl border-t border-b border-[#22E57A]/25 text-white shadow-[0_8px_28px_rgba(0,0,0,0.55)] flex items-center h-10 sm:h-11 overflow-hidden relative select-none">
-            <!-- Electric Emerald/Gold Lightning Flashing Along Top & Bottom Edges -->
-            <div aria-hidden="true" class="kp-lightning-rail kp-lightning-rail-top"><span class="kp-lightning-bolt"></span></div>
-            <div aria-hidden="true" class="kp-lightning-rail kp-lightning-rail-bottom"><span class="kp-lightning-bolt kp-lightning-bolt-bottom"></span></div>
 
             <!-- Sleek Emerald Live News Badge on Left -->
             <div class="flex items-center gap-1.5 sm:gap-2 bg-[#050C09]/95 px-3 sm:px-4 h-full shrink-0 z-20 border-r border-[#22E57A]/25">
