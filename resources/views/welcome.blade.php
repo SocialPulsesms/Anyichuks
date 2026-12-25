@@ -705,54 +705,50 @@
         </div>
     </div>
 
-    <!-- World Clock Panel (Right Side, Fixed globally matching desktop view, Hidden on mobile) -->
+    <!-- World Clock Panel (Left Sidebar on Home — unobstructed view of Dr. Odii & PDP Banner, Hidden on mobile) -->
     <div id="world-clocks-panel"
-        class="hidden md:flex fixed right-6 md:right-12 lg:right-12 z-[30] flex-col gap-4 p-5 bg-transparent w-[280px] transition-all"
+        class="hidden md:flex fixed left-4 lg:left-6 z-[30] flex-col gap-2.5 p-3.5 bg-black/45 backdrop-blur-md border border-white/10 rounded-2xl w-[235px] shadow-2xl transition-opacity duration-300"
         style="top: 108px;">
-        <div class="flex items-center justify-between pb-3 mb-1">
-            <h3 class="text-[11px] font-extrabold tracking-widest text-white/60 uppercase">WORLD CLOCK</h3>
+        <div class="flex items-center justify-between pb-1.5 border-b border-white/10">
+            <h3 class="text-[10px] font-extrabold tracking-widest text-white/75 uppercase">WORLD CLOCK</h3>
             <span class="flex h-2 w-2 relative">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
             </span>
         </div>
 
-        <div class="flex flex-col gap-4" id="world-clocks-container">
+        <div class="flex flex-col gap-2.5" id="world-clocks-container">
             <!-- Nigeria (Lagos) - Primary Home/Local Dial -->
-            <div class="flex items-center justify-between gap-3 group" id="row-nigeria">
+            <div class="flex items-center justify-between gap-2.5 group" id="row-nigeria">
                 <div class="relative flex-shrink-0">
-                    <svg id="analog-nigeria" class="w-16 h-16 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
+                    <svg id="analog-nigeria" class="w-11 h-11 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="48" class="clock-face-bg" stroke-width="1.5" />
-                        <!-- Hour ticks (12) and minutes (60) generated via JS -->
                         <g class="clock-ticks" stroke-width="1.5" stroke-linecap="round"></g>
-                        <!-- Numbers generated via JS -->
                         <g class="clock-numbers" font-size="10" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central"></g>
-                        <!-- Hands -->
                         <line id="hand-hour-nigeria" x1="50" y1="50" x2="50" y2="28" stroke-width="3" stroke-linecap="round" class="clock-hand-hour" />
                         <line id="hand-minute-nigeria" x1="50" y1="50" x2="50" y2="18" stroke-width="1.8" stroke-linecap="round" class="clock-hand-minute" />
                         <line id="hand-second-nigeria" x1="50" y1="50" x2="50" y2="12" stroke-width="0.8" stroke-linecap="round" stroke="#f97316" />
-                        <!-- Center Peg -->
                         <circle cx="50" cy="50" r="3" fill="#f97316" />
                         <circle cx="50" cy="50" r="1.2" fill="#fff" />
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-xs font-bold tracking-wide text-white/90 group-hover:text-amber-400 transition-colors truncate block">Abakaliki / Lagos</span>
-                    <div class="text-[9px] text-white/50 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white/95 group-hover:text-amber-400 transition-colors truncate block">Abakaliki / Lagos</span>
+                    <div class="text-[9px] text-white/60 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-nigeria">Today</span>
                         <span>•</span>
                         <span id="offset-nigeria">Home</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-xs font-bold text-white/95" id="digital-nigeria">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white" id="digital-nigeria">
                     --:--
                 </div>
             </div>
 
             <!-- Cupertino -->
-            <div class="flex items-center justify-between gap-3 group" id="row-cupertino">
+            <div class="flex items-center justify-between gap-2.5 group" id="row-cupertino">
                 <div class="relative flex-shrink-0">
-                    <svg id="analog-cupertino" class="w-16 h-16 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
+                    <svg id="analog-cupertino" class="w-11 h-11 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="48" class="clock-face-bg" stroke-width="1.5" />
                         <g class="clock-ticks" stroke-width="1.5" stroke-linecap="round"></g>
                         <g class="clock-numbers" font-size="10" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central"></g>
@@ -764,22 +760,22 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-xs font-bold tracking-wide text-white/80 group-hover:text-white transition-colors truncate block">Cupertino</span>
-                    <div class="text-[9px] text-white/40 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Cupertino</span>
+                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-cupertino">Today</span>
                         <span>•</span>
                         <span id="offset-cupertino">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-xs font-bold text-white/80" id="digital-cupertino">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-cupertino">
                     --:--
                 </div>
             </div>
 
             <!-- Tokyo -->
-            <div class="flex items-center justify-between gap-3 group" id="row-tokyo">
+            <div class="flex items-center justify-between gap-2.5 group" id="row-tokyo">
                 <div class="relative flex-shrink-0">
-                    <svg id="analog-tokyo" class="w-16 h-16 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
+                    <svg id="analog-tokyo" class="w-11 h-11 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="48" class="clock-face-bg" stroke-width="1.5" />
                         <g class="clock-ticks" stroke-width="1.5" stroke-linecap="round"></g>
                         <g class="clock-numbers" font-size="10" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central"></g>
@@ -791,22 +787,22 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-xs font-bold tracking-wide text-white/80 group-hover:text-white transition-colors truncate block">Tokyo</span>
-                    <div class="text-[9px] text-white/40 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Tokyo</span>
+                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-tokyo">Today</span>
                         <span>•</span>
                         <span id="offset-tokyo">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-xs font-bold text-white/80" id="digital-tokyo">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-tokyo">
                     --:--
                 </div>
             </div>
 
             <!-- Sydney -->
-            <div class="flex items-center justify-between gap-3 group" id="row-sydney">
+            <div class="flex items-center justify-between gap-2.5 group" id="row-sydney">
                 <div class="relative flex-shrink-0">
-                    <svg id="analog-sydney" class="w-16 h-16 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
+                    <svg id="analog-sydney" class="w-11 h-11 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="48" class="clock-face-bg" stroke-width="1.5" />
                         <g class="clock-ticks" stroke-width="1.5" stroke-linecap="round"></g>
                         <g class="clock-numbers" font-size="10" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central"></g>
@@ -818,22 +814,22 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-xs font-bold tracking-wide text-white/80 group-hover:text-white transition-colors truncate block">Sydney</span>
-                    <div class="text-[9px] text-white/40 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Sydney</span>
+                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-sydney">Today</span>
                         <span>•</span>
                         <span id="offset-sydney">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-xs font-bold text-white/80" id="digital-sydney">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-sydney">
                     --:--
                 </div>
             </div>
 
             <!-- Paris -->
-            <div class="flex items-center justify-between gap-3 group" id="row-paris">
+            <div class="flex items-center justify-between gap-2.5 group" id="row-paris">
                 <div class="relative flex-shrink-0">
-                    <svg id="analog-paris" class="w-16 h-16 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
+                    <svg id="analog-paris" class="w-11 h-11 rounded-full shadow-lg transition-transform group-hover:scale-105" viewBox="0 0 100 100">
                         <circle cx="50" cy="50" r="48" class="clock-face-bg" stroke-width="1.5" />
                         <g class="clock-ticks" stroke-width="1.5" stroke-linecap="round"></g>
                         <g class="clock-numbers" font-size="10" font-family="Inter, sans-serif" font-weight="700" text-anchor="middle" dominant-baseline="central"></g>
@@ -845,14 +841,14 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-xs font-bold tracking-wide text-white/80 group-hover:text-white transition-colors truncate block">Paris</span>
-                    <div class="text-[9px] text-white/40 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Paris</span>
+                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-paris">Today</span>
                         <span>•</span>
                         <span id="offset-paris">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-xs font-bold text-white/80" id="digital-paris">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-paris">
                     --:--
                 </div>
             </div>
@@ -3210,6 +3206,31 @@
                     .catch(() => {});
             }
             setInterval(refreshBreakingNews, 60000);
+        })();
+
+        // Keep left-sidebar World Clock visible cleanly on Home & smoothly hide when scrolled down over lower left-aligned sections or when Home drawer opens
+        (function() {
+            const clockPanel = document.getElementById('world-clocks-panel');
+            const homeDetails = document.getElementById('section-home');
+            const homeSummary = homeDetails ? homeDetails.querySelector('summary') : null;
+            if (!clockPanel || !homeDetails || !homeSummary) return;
+
+            let isHomeSummaryVisible = true;
+            function syncClockVisibility() {
+                const shouldShow = isHomeSummaryVisible && !homeDetails.open;
+                clockPanel.style.opacity = shouldShow ? '1' : '0';
+                clockPanel.style.pointerEvents = shouldShow ? 'auto' : 'none';
+            }
+
+            if ('IntersectionObserver' in window) {
+                const obs = new IntersectionObserver((entries) => {
+                    isHomeSummaryVisible = Boolean(entries[0] && entries[0].isIntersecting);
+                    syncClockVisibility();
+                }, { threshold: 0.45 });
+                obs.observe(homeSummary);
+            }
+            homeDetails.addEventListener('toggle', syncClockVisibility);
+            syncClockVisibility();
         })();
     </script>
 
