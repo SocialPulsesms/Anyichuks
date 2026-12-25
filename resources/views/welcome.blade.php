@@ -705,15 +705,15 @@
         </div>
     </div>
 
-    <!-- World Clock Panel (Left Sidebar on Home — unobstructed view of Dr. Odii & PDP Banner, Hidden on mobile) -->
+    <!-- World Clock Panel (Left Sidebar on Home — Thick Dark Emerald Card, Crisp White Text, Hidden on mobile) -->
     <div id="world-clocks-panel"
-        class="hidden md:flex fixed left-4 lg:left-6 z-[30] flex-col gap-2.5 p-3.5 bg-black/45 backdrop-blur-md border border-white/10 rounded-2xl w-[235px] shadow-2xl transition-opacity duration-300"
+        class="hidden md:flex fixed left-4 lg:left-6 z-[30] flex-col gap-2.5 p-4 bg-[#042316]/95 backdrop-blur-md border-2 border-[#22E57A]/45 rounded-2xl w-[240px] shadow-[0_18px_45px_rgba(0,0,0,0.7)] text-white transition-opacity duration-300"
         style="top: 108px;">
-        <div class="flex items-center justify-between pb-1.5 border-b border-white/10">
-            <h3 class="text-[10px] font-extrabold tracking-widest text-white/75 uppercase">WORLD CLOCK</h3>
+        <div class="flex items-center justify-between pb-2 border-b border-emerald-400/25">
+            <h3 class="text-[11px] font-extrabold tracking-widest text-white uppercase">WORLD CLOCK</h3>
             <span class="flex h-2 w-2 relative">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22E57A] opacity-75"></span>
+                <span class="relative inline-flex rounded-full h-2 w-2 bg-[#22E57A]"></span>
             </span>
         </div>
 
@@ -733,8 +733,8 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-[11px] font-bold tracking-wide text-white/95 group-hover:text-amber-400 transition-colors truncate block">Abakaliki / Lagos</span>
-                    <div class="text-[9px] text-white/60 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white group-hover:text-[#22E57A] transition-colors truncate block">Abakaliki / Lagos</span>
+                    <div class="text-[9px] text-white/85 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-nigeria">Today</span>
                         <span>•</span>
                         <span id="offset-nigeria">Home</span>
@@ -760,14 +760,14 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Cupertino</span>
-                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white group-hover:text-[#22E57A] transition-colors truncate block">Cupertino</span>
+                    <div class="text-[9px] text-white/85 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-cupertino">Today</span>
                         <span>•</span>
                         <span id="offset-cupertino">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-cupertino">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white" id="digital-cupertino">
                     --:--
                 </div>
             </div>
@@ -787,14 +787,14 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Tokyo</span>
-                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white group-hover:text-[#22E57A] transition-colors truncate block">Tokyo</span>
+                    <div class="text-[9px] text-white/85 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-tokyo">Today</span>
                         <span>•</span>
                         <span id="offset-tokyo">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-tokyo">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white" id="digital-tokyo">
                     --:--
                 </div>
             </div>
@@ -814,14 +814,14 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Sydney</span>
-                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white group-hover:text-[#22E57A] transition-colors truncate block">Sydney</span>
+                    <div class="text-[9px] text-white/85 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-sydney">Today</span>
                         <span>•</span>
                         <span id="offset-sydney">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-sydney">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white" id="digital-sydney">
                     --:--
                 </div>
             </div>
@@ -841,14 +841,14 @@
                     </svg>
                 </div>
                 <div class="flex-grow min-w-0">
-                    <span class="text-[11px] font-bold tracking-wide text-white/85 group-hover:text-white transition-colors truncate block">Paris</span>
-                    <div class="text-[9px] text-white/55 font-semibold tracking-wide flex gap-1 items-center">
+                    <span class="text-[11px] font-bold tracking-wide text-white group-hover:text-[#22E57A] transition-colors truncate block">Paris</span>
+                    <div class="text-[9px] text-white/85 font-semibold tracking-wide flex gap-1 items-center">
                         <span id="day-paris">Today</span>
                         <span>•</span>
                         <span id="offset-paris">--HRS</span>
                     </div>
                 </div>
-                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white/90" id="digital-paris">
+                <div class="text-right flex-shrink-0 font-mono text-[11px] font-bold text-white" id="digital-paris">
                     --:--
                 </div>
             </div>
