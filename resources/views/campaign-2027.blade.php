@@ -41,11 +41,14 @@
     </script>
 
     <style>
-        html, body {
-            background-color: #060B09;
+        html {
+            background-color: #0A0C10;
+        }
+        body {
+            background-color: transparent;
             color: #F3F4F6;
             font-family: 'Plus Jakarta Sans', sans-serif;
-            overflow-x: clip;
+            overflow-x: hidden;
         }
         @media (max-width: 767px) {
             input:not([type='checkbox']):not([type='radio']),
@@ -180,7 +183,7 @@
     </style>
 </head>
 
-<body class="antialiased selection:bg-amber-400 selection:text-black min-h-screen relative flex flex-col justify-between bg-[#0A0C10]">
+<body class="antialiased selection:bg-amber-400 selection:text-black min-h-screen relative flex flex-col justify-between bg-transparent">
 
     <!-- Dedicated Fixed Crisp Background (Hardware Accelerated, 100% Mobile Compatible, Zero Scaling Blur) -->
     <div id="site-fixed-bg" class="fixed inset-0 w-full h-full -z-50 pointer-events-none overflow-hidden select-none" aria-hidden="true">

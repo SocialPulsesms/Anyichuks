@@ -12,14 +12,13 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
     <style>
-        html, body {
-            font-family: 'Inter', sans-serif;
+        html {
             background-color: #0A0C10;
-            color: #ffffff;
-            overflow-x: clip;
         }
-        img, svg {
-            max-width: 100%;
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: transparent;
+            color: #ffffff;
         }
 
         /* Analog Clock Styling */
@@ -358,7 +357,7 @@
     </style>
 </head>
 
-<body class="antialiased text-white min-h-screen relative flex flex-col justify-between bg-[#0A0C10]">
+<body class="antialiased text-white min-h-screen relative flex flex-col justify-between bg-transparent">
 
     <!-- Dedicated Fixed Crisp Background (Hardware Accelerated, 100% Mobile Compatible, Zero Scaling Blur) -->
     <div id="site-fixed-bg" class="fixed inset-0 w-full h-full -z-50 pointer-events-none overflow-hidden select-none" aria-hidden="true">
