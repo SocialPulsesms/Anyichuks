@@ -138,6 +138,21 @@
                 <span>📡 Live Feed Moderation</span>
                 <span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-extrabold">{{ isset($communityPosts) ? count($communityPosts) : 0 }}</span>
             </button>
+            <button type="button" onclick="switchDashboardTab('broadcasters')" id="tab-btn-broadcasters"
+                class="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer">
+                <span>🎥 Accredited Broadcasters</span>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold">{{ isset($movementMembers) ? count($movementMembers) : 0 }}</span>
+            </button>
+            <button type="button" onclick="switchDashboardTab('ec8a')" id="tab-btn-ec8a"
+                class="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer">
+                <span>📄 Form EC8A Desk</span>
+                <span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-extrabold">{{ isset($ec8aResults) ? count($ec8aResults) : 0 }}</span>
+            </button>
+            <button type="button" onclick="switchDashboardTab('sos')" id="tab-btn-sos"
+                class="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer">
+                <span>🚨 Election SOS Desk</span>
+                <span class="px-2 py-0.5 rounded-full bg-red-500/30 text-red-200 text-[10px] font-extrabold">{{ isset($electionIncidents) ? $electionIncidents->where('status', 'OPEN')->count() : 0 }}</span>
+            </button>
         </div>
 
         <!-- TAB 1: 2027 CAMPAIGN VOLUNTEERS VIEW -->
@@ -423,6 +438,166 @@
             @endif
         </div> <!-- /view-livefeed -->
 
+        <!-- TAB 4: ACCREDITED BROADCASTERS & BAN/MUTE CONTROL -->
+        <div id="view-broadcasters" class="hidden space-y-6">
+            <div class="bg-black/40 backdrop-blur-xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+                <div class="p-5 sm:p-6 border-b border-white/10">
+                    <h3 class="text-lg font-bold text-white">🎥 Registered Go-Live Broadcasters &amp; Polling Agents</h3>
+                    <p class="text-xs text-gray-400">Accredit trusted Polling Unit Agents (adds ✓ Accredited Agent badge) or Ban/Mute abusive accounts (instantly stops any active live stream).</p>
+                </div>
+                @if(!isset($movementMembers) || count($movementMembers) === 0)
+                    <div class="p-10 text-center text-xs text-gray-400">No registered broadcasters yet. Members who register on Home or /live-feed appear here automatically.</div>
+                @else
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-white/10 bg-white/5 text-gray-400 font-semibold uppercase tracking-wider">
+                                    <th class="p-4">Reg ID</th>
+                                    <th class="p-4">Member</th>
+                                    <th class="p-4">LGA / Ward</th>
+                                    <th class="p-4">Status</th>
+                                    <th class="p-4 text-right">Broadcast Controls</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5 text-gray-300">
+                                @foreach($movementMembers as $mem)
+                                    <tr class="hover:bg-white/5">
+                                        <td class="p-4 font-mono font-bold text-amber-400 whitespace-nowrap">{{ $mem->registration_id }}</td>
+                                        <td class="p-4">
+                                            <div class="font-bold text-white">{{ $mem->name }}</div>
+                                            <div class="text-[11px] text-gray-400 font-mono">{{ $mem->phone }} {{ $mem->email ? '• ' . $mem->email : '' }}</div>
+                                        </td>
+                                        <td class="p-4">
+                                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-white font-semibold">{{ $mem->lga }}</span>
+                                            @if($mem->ward)<div class="text-[10px] text-gray-400 mt-0.5">{{ $mem->ward }}</div>@endif
+                                        </td>
+                                        <td class="p-4 space-x-1 whitespace-nowrap">
+                                            @if($mem->is_accredited)
+                                                <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[10px] font-black uppercase">✓ Accredited</span>
+                                            @else
+                                                <span class="px-2 py-0.5 rounded-full bg-white/10 text-gray-300 text-[10px] font-bold">Registered</span>
+                                            @endif
+                                            @if($mem->is_banned)
+                                                <span class="px-2 py-0.5 rounded-full bg-red-600/30 text-red-200 border border-red-500/50 text-[10px] font-black uppercase">🚫 Banned</span>
+                                            @endif
+                                        </td>
+                                        <td class="p-4 text-right space-x-1.5 whitespace-nowrap">
+                                            <button type="button" onclick="adminMemberAction({{ $mem->id }}, 'toggle-accredit')"
+                                                class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 hover:text-black text-emerald-300 font-bold text-[11px] cursor-pointer">
+                                                {{ $mem->is_accredited ? 'Revoke Badge' : '✓ Accredit Agent' }}
+                                            </button>
+                                            <button type="button" onclick="adminMemberAction({{ $mem->id }}, 'toggle-ban')"
+                                                class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-600 text-red-200 hover:text-white font-bold text-[11px] cursor-pointer">
+                                                {{ $mem->is_banned ? 'Unban' : '🚫 Ban / Mute' }}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <!-- TAB 5: FORM EC8A RESULT SHEET VERIFICATION DESK -->
+        <div id="view-ec8a" class="hidden space-y-6">
+            <div class="bg-black/40 backdrop-blur-xl border border-white/10 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
+                <div>
+                    <h3 class="text-lg font-bold text-white">📄 Form EC8A Verification Desk</h3>
+                    <p class="text-xs text-gray-400">Inspect uploaded polling unit result sheets before approving them into the public Citizen Collation Tally.</p>
+                </div>
+                @if(!isset($ec8aResults) || count($ec8aResults) === 0)
+                    <div class="p-10 text-center text-xs text-gray-400">No Form EC8A sheets uploaded yet.</div>
+                @else
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        @foreach($ec8aResults as $ec)
+                            <div id="ec8a-card-{{ $ec->id }}" class="rounded-2xl bg-white/[0.04] border {{ $ec->is_verified ? 'border-emerald-400/50' : 'border-amber-400/40' }} overflow-hidden flex flex-col justify-between">
+                                <a href="{{ $ec->sheet_image_path }}" target="_blank" rel="noopener noreferrer" class="block bg-black">
+                                    <img src="{{ $ec->sheet_image_path }}" loading="lazy" alt="Form EC8A" class="w-full h-44 object-cover hover:opacity-90">
+                                </a>
+                                <div class="p-4 space-y-2 text-xs">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-white">{{ $ec->lga }} • {{ $ec->ward }}</span>
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $ec->is_verified ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/20 text-amber-300' }}">
+                                            {{ $ec->is_verified ? '✓ VERIFIED' : 'PENDING' }}
+                                        </span>
+                                    </div>
+                                    <div class="text-gray-300 font-semibold">{{ $ec->polling_unit }}</div>
+                                    <div class="text-[11px] text-gray-400">By {{ $ec->submitter_name }} {{ $ec->submitter_phone ? '(' . $ec->submitter_phone . ')' : '' }}</div>
+                                    <div class="grid grid-cols-4 gap-1.5 pt-1 text-center font-mono text-[11px]">
+                                        <div class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-extrabold">PDP<br>{{ $ec->pdp_votes }}</div>
+                                        <div class="p-1.5 rounded-lg bg-sky-500/15 text-sky-300 font-bold">APC<br>{{ $ec->apc_votes }}</div>
+                                        <div class="p-1.5 rounded-lg bg-amber-500/15 text-amber-300 font-bold">LP<br>{{ $ec->lp_votes }}</div>
+                                        <div class="p-1.5 rounded-lg bg-white/10 text-gray-300 font-bold">OTH<br>{{ $ec->other_votes }}</div>
+                                    </div>
+                                    @if($ec->notes)<p class="text-[11px] text-gray-400 italic">{{ $ec->notes }}</p>@endif
+                                    <div class="flex items-center gap-2 pt-2 border-t border-white/10">
+                                        <button type="button" onclick="adminEc8aVerify({{ $ec->id }})"
+                                            class="flex-1 py-2 rounded-xl {{ $ec->is_verified ? 'bg-white/10 text-gray-200' : 'bg-emerald-500 text-black' }} font-extrabold text-[11px] cursor-pointer">
+                                            {{ $ec->is_verified ? 'Unverify' : '✓ Verify Into Tally' }}
+                                        </button>
+                                        <button type="button" onclick="adminEc8aDelete({{ $ec->id }})"
+                                            class="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-600 text-red-200 font-bold text-[11px] cursor-pointer">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
+        <!-- TAB 6: ELECTION SOS / INCIDENT RAPID-RESPONSE DESK -->
+        <div id="view-sos" class="hidden space-y-6">
+            <div class="bg-black/40 backdrop-blur-xl border border-red-500/30 rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl">
+                <div>
+                    <h3 class="text-lg font-bold text-red-200">🚨 Election SOS Rapid-Response Desk</h3>
+                    <p class="text-xs text-gray-400">Urgent polling unit alerts reported by agents and voters across Ebonyi State.</p>
+                </div>
+                @if(!isset($electionIncidents) || count($electionIncidents) === 0)
+                    <div class="p-10 text-center text-xs text-gray-400">No SOS incidents reported.</div>
+                @else
+                    <div class="space-y-3">
+                        @foreach($electionIncidents as $inc)
+                            <div id="sos-card-{{ $inc->id }}" class="p-4 rounded-2xl border {{ $inc->status === 'OPEN' ? 'bg-red-950/35 border-red-500/50' : ($inc->status === 'DISPATCHED' ? 'bg-amber-950/25 border-amber-400/40' : 'bg-white/[0.03] border-white/10') }} space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                                        <span class="px-2.5 py-0.5 rounded-full font-black uppercase text-[10px] {{ $inc->status === 'OPEN' ? 'bg-red-600 text-white' : ($inc->status === 'DISPATCHED' ? 'bg-amber-400 text-black' : 'bg-emerald-500/20 text-emerald-300') }}">{{ $inc->status }}</span>
+                                        <span class="font-extrabold text-white">{{ str_replace('_', ' ', $inc->incident_type) }}</span>
+                                        <span class="text-amber-300 font-bold">📍 {{ $inc->lga }} {{ $inc->ward ? '• ' . $inc->ward : '' }} {{ $inc->polling_unit ? '• ' . $inc->polling_unit : '' }}</span>
+                                    </div>
+                                    <span class="text-[11px] text-gray-400">{{ $inc->created_at?->diffForHumans() }}</span>
+                                </div>
+                                <p class="text-xs text-gray-200 leading-relaxed">{{ $inc->description }}</p>
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px]">
+                                    <div class="flex flex-wrap items-center gap-3 text-gray-300">
+                                        <span>Reporter: <strong>{{ $inc->reporter_name }}</strong></span>
+                                        @if($inc->reporter_phone)
+                                            <a href="tel:{{ $inc->reporter_phone }}" class="text-emerald-300 font-mono hover:underline">📞 {{ $inc->reporter_phone }}</a>
+                                        @endif
+                                        @if($inc->latitude && $inc->longitude)
+                                            <a href="https://maps.google.com/?q={{ $inc->latitude }},{{ $inc->longitude }}" target="_blank" rel="noopener noreferrer" class="text-cyan-300 hover:underline">🗺 Open GPS Pin</a>
+                                        @endif
+                                        @if($inc->evidence_path)
+                                            <a href="{{ $inc->evidence_path }}" target="_blank" rel="noopener noreferrer" class="text-amber-300 hover:underline">📎 View Evidence</a>
+                                        @endif
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        <button type="button" onclick="adminSosStatus({{ $inc->id }}, 'DISPATCHED')" class="px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400 hover:text-black text-amber-300 font-bold cursor-pointer">Dispatch</button>
+                                        <button type="button" onclick="adminSosStatus({{ $inc->id }}, 'RESOLVED')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 hover:text-black text-emerald-300 font-bold cursor-pointer">Resolve</button>
+                                        <button type="button" onclick="adminSosDelete({{ $inc->id }})" class="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-600 text-red-200 font-bold cursor-pointer">Delete</button>
+                                    </div>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+
     </main>
 
     <!-- Reply Modal Overlay (Hidden by default) -->
@@ -637,6 +812,9 @@
                 volunteers: { view: document.getElementById('view-volunteers'), btn: document.getElementById('tab-btn-volunteers') },
                 contacts: { view: document.getElementById('view-contacts'), btn: document.getElementById('tab-btn-contacts') },
                 livefeed: { view: document.getElementById('view-livefeed'), btn: document.getElementById('tab-btn-livefeed') },
+                broadcasters: { view: document.getElementById('view-broadcasters'), btn: document.getElementById('tab-btn-broadcasters') },
+                ec8a: { view: document.getElementById('view-ec8a'), btn: document.getElementById('tab-btn-ec8a') },
+                sos: { view: document.getElementById('view-sos'), btn: document.getElementById('tab-btn-sos') },
             };
             Object.entries(tabs).forEach(([key, pair]) => {
                 const active = key === tab;
@@ -647,6 +825,46 @@
                         : 'px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all bg-white/5 text-gray-400 hover:text-white hover:bg-white/10 flex items-center gap-2 cursor-pointer';
                 }
             });
+        }
+
+        async function adminMemberAction(id, action) {
+            if (action === 'toggle-ban' && !confirm('Toggle Go-Live ban/mute for this member? Banning immediately ends any active broadcast.')) return;
+            const r = await fetch(`/api/admin/members/${id}/${action}`, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) window.location.reload();
+        }
+        async function adminEc8aVerify(id) {
+            const r = await fetch(`/api/admin/election/ec8a/${id}/toggle-verify`, {
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) window.location.reload();
+        }
+        async function adminEc8aDelete(id) {
+            if (!confirm('Permanently delete this Form EC8A upload?')) return;
+            const r = await fetch(`/api/admin/election/ec8a/${id}`, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) document.getElementById(`ec8a-card-${id}`)?.remove();
+        }
+        async function adminSosStatus(id, status) {
+            const r = await fetch(`/api/admin/election/incidents/${id}/status`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            if (r.ok) window.location.reload();
+        }
+        async function adminSosDelete(id) {
+            if (!confirm('Permanently delete this SOS incident alert?')) return;
+            const r = await fetch(`/api/admin/election/incidents/${id}`, {
+                method: 'DELETE',
+                headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}', 'Accept': 'application/json' }
+            });
+            if (r.ok) document.getElementById(`sos-card-${id}`)?.remove();
         }
 
         async function adminModPost(id, action) {

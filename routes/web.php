@@ -269,10 +269,20 @@ Route::get('/contacts-dashboard', function () {
         return strtotime($b['created_at'] ?? 'now') - strtotime($a['created_at'] ?? 'now');
     });
 
-    // Load Live Feed Posts & Active Streams for Admin Moderation
+    // Load Live Feed Posts, Active Streams, Members, Form EC8A Sheets & SOS Incidents for Admin
     $communityPosts = collect();
     $liveStreams = collect();
+    $movementMembers = collect();
+    $ec8aResults = collect();
+    $electionIncidents = collect();
     try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('movement_members')) {
+            app(\App\Services\MovementMemberService::class)->syncFromVolunteerJson(true);
+            $movementMembers = \App\Models\MovementMember::orderByDesc('is_accredited')
+                ->orderByDesc('created_at')
+                ->take(200)
+                ->get();
+        }
         if (\Illuminate\Support\Facades\Schema::hasTable('community_posts')) {
             $communityPosts = \App\Models\CommunityPost::withCount('comments')
                 ->orderByDesc('is_pinned')
@@ -283,13 +293,34 @@ Route::get('/contacts-dashboard', function () {
         if (\Illuminate\Support\Facades\Schema::hasTable('live_streams')) {
             $liveStreams = \App\Models\LiveStream::where('status', 'LIVE')
                 ->orderByDesc('created_at')
+                ->take(30)
+                ->get();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('election_results')) {
+            $ec8aResults = \App\Models\ElectionResult::orderBy('is_verified')
+                ->orderByDesc('created_at')
+                ->take(80)
+                ->get();
+        }
+        if (\Illuminate\Support\Facades\Schema::hasTable('election_incidents')) {
+            $electionIncidents = \App\Models\ElectionIncident::orderByRaw("CASE status WHEN 'OPEN' THEN 0 WHEN 'DISPATCHED' THEN 1 ELSE 2 END")
+                ->orderByDesc('created_at')
+                ->take(80)
                 ->get();
         }
     } catch (\Throwable) {
         // graceful fallback
     }
 
-    return view('contacts-dashboard', compact('contacts', 'volunteers', 'communityPosts', 'liveStreams'));
+    return view('contacts-dashboard', compact(
+        'contacts',
+        'volunteers',
+        'communityPosts',
+        'liveStreams',
+        'movementMembers',
+        'ec8aResults',
+        'electionIncidents'
+    ));
 });
 
 // POST /api/contacts: save a new contact request to server JSON database
@@ -432,6 +463,7 @@ Route::post('/api/contacts/{id}/reply', function (Request $request, $id) {
 
 // --- EXECUTIVE HEADQUARTERS & MEDIA INTELLIGENCE ROUTES ---
 use App\Http\Controllers\CommunityFeedController;
+use App\Http\Controllers\ElectionWarRoomController;
 use App\Http\Controllers\MediaIntelligenceController;
 use App\Http\Controllers\PressController;
 use App\Http\Controllers\ExecutiveSearchController;
@@ -441,22 +473,40 @@ use App\Http\Controllers\SystemHealthController;
 // --- COMMUNITY SOCIAL FEED & ELECTION DAY GO-LIVE SITUATION ROOM ---
 Route::get('/live-feed', [CommunityFeedController::class, 'index']);
 Route::get('/api/live-feed/posts', [CommunityFeedController::class, 'listPosts']);
-Route::post('/api/live-feed/upload-chunk', [CommunityFeedController::class, 'uploadChunk'])->middleware('throttle:120,1');
-Route::post('/api/live-feed/posts', [CommunityFeedController::class, 'storePost'])->middleware('throttle:20,1');
-Route::delete('/api/live-feed/posts/{id}', [CommunityFeedController::class, 'destroyOwnPost'])->middleware('throttle:20,1');
-Route::post('/api/live-feed/posts/{id}/like', [CommunityFeedController::class, 'toggleLike'])->middleware('throttle:60,1');
-Route::post('/api/live-feed/posts/{id}/comments', [CommunityFeedController::class, 'storeComment'])->middleware('throttle:30,1');
-Route::post('/api/live-feed/posts/{id}/share', [CommunityFeedController::class, 'recordShare'])->middleware('throttle:60,1');
+Route::post('/api/live-feed/upload-chunk', [CommunityFeedController::class, 'uploadChunk'])->middleware('throttle:240,1');
+Route::post('/api/live-feed/posts', [CommunityFeedController::class, 'storePost'])->middleware('throttle:30,1');
+Route::delete('/api/live-feed/posts/{id}', [CommunityFeedController::class, 'destroyOwnPost'])->middleware('throttle:30,1');
+Route::post('/api/live-feed/posts/{id}/like', [CommunityFeedController::class, 'toggleLike'])->middleware('throttle:120,1');
+Route::post('/api/live-feed/posts/{id}/comments', [CommunityFeedController::class, 'storeComment'])->middleware('throttle:40,1');
+Route::post('/api/live-feed/posts/{id}/share', [CommunityFeedController::class, 'recordShare'])->middleware('throttle:120,1');
 
+// Option A: Registered Member Verification & 15-Second Signup for Go Live
+Route::post('/api/live-feed/member-verify', [ElectionWarRoomController::class, 'verifyMember'])->middleware('throttle:30,1');
+Route::post('/api/live-feed/member-register', [ElectionWarRoomController::class, 'registerMember'])->middleware('throttle:25,1');
+
+// Live Streams (NAT-safe high-capacity frame push for 100+ simultaneous mobile broadcasters)
 Route::get('/api/live-streams', [CommunityFeedController::class, 'listStreams']);
-Route::post('/api/live-streams/start', [CommunityFeedController::class, 'startStream'])->middleware('throttle:15,1');
-Route::post('/api/live-streams/{id}/frame', [CommunityFeedController::class, 'pushStreamFrame'])->middleware('throttle:90,1');
-Route::post('/api/live-streams/{id}/end', [CommunityFeedController::class, 'endStream'])->middleware('throttle:30,1');
+Route::post('/api/live-streams/start', [CommunityFeedController::class, 'startStream'])->middleware('throttle:30,1');
+Route::post('/api/live-streams/{id}/frame', [CommunityFeedController::class, 'pushStreamFrame'])->middleware('throttle:600,1');
+Route::post('/api/live-streams/{id}/end', [CommunityFeedController::class, 'endStream'])->middleware('throttle:60,1');
 
+// Election Day War Room: 13-LGA Pulse, Form EC8A Collation Portal & SOS Incident Desk
+Route::get('/api/election/lga-pulse', [ElectionWarRoomController::class, 'lgaPulse']);
+Route::get('/api/election/ec8a', [ElectionWarRoomController::class, 'listEc8a']);
+Route::post('/api/election/ec8a', [ElectionWarRoomController::class, 'storeEc8a'])->middleware('throttle:30,1');
+Route::post('/api/election/incidents', [ElectionWarRoomController::class, 'storeIncident'])->middleware('throttle:30,1');
+
+// Admin Moderation & Election Desk Controls
 Route::post('/api/admin/live-feed/posts/{id}/toggle-pin', [CommunityFeedController::class, 'adminTogglePin']);
 Route::post('/api/admin/live-feed/posts/{id}/toggle-verify', [CommunityFeedController::class, 'adminToggleVerify']);
 Route::delete('/api/admin/live-feed/posts/{id}', [CommunityFeedController::class, 'adminDeletePost']);
 Route::delete('/api/admin/live-feed/comments/{id}', [CommunityFeedController::class, 'adminDeleteComment']);
+Route::post('/api/admin/members/{id}/toggle-accredit', [ElectionWarRoomController::class, 'adminToggleMemberAccredit']);
+Route::post('/api/admin/members/{id}/toggle-ban', [ElectionWarRoomController::class, 'adminToggleMemberBan']);
+Route::post('/api/admin/election/ec8a/{id}/toggle-verify', [ElectionWarRoomController::class, 'adminToggleVerifyEc8a']);
+Route::delete('/api/admin/election/ec8a/{id}', [ElectionWarRoomController::class, 'adminDeleteEc8a']);
+Route::post('/api/admin/election/incidents/{id}/status', [ElectionWarRoomController::class, 'adminUpdateIncidentStatus']);
+Route::delete('/api/admin/election/incidents/{id}', [ElectionWarRoomController::class, 'adminDeleteIncident']);
 
 Route::get('/press', [PressController::class, 'index']);
 Route::get('/press/download/{id}', [PressController::class, 'downloadAsset']);
@@ -524,6 +574,29 @@ Route::post('/api/campaign/volunteer', function (Request $request) {
 
     $volunteers[] = $newVolunteer;
     file_put_contents($filePath, json_encode($volunteers, JSON_PRETTY_PRINT), LOCK_EX);
+
+    // Also mirror into movement_members DB so newly registered homepage volunteers can Go Live instantly!
+    try {
+        if (\Illuminate\Support\Facades\Schema::hasTable('movement_members')) {
+            $normPhone = \App\Models\MovementMember::normalizePhone($phone);
+            if (strlen($normPhone) >= 7) {
+                \App\Models\MovementMember::firstOrCreate(
+                    ['phone_normalized' => $normPhone],
+                    [
+                        'registration_id' => $registrationId,
+                        'name' => mb_substr($name, 0, 120),
+                        'phone' => mb_substr($phone, 0, 40),
+                        'email' => $email !== '' ? mb_substr(strtolower($email), 0, 160) : null,
+                        'lga' => mb_substr($lga, 0, 80),
+                        'ward' => $ward !== '' ? mb_substr($ward, 0, 100) : null,
+                        'role' => mb_substr($role, 0, 100),
+                    ]
+                );
+            }
+        }
+    } catch (\Throwable) {
+        // non-blocking mirror
+    }
 
     return response()->json([
         'success' => true,

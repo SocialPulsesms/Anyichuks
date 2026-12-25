@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class LiveStream extends Model
 {
     protected $fillable = [
+        'movement_member_id',
         'stream_key',
         'broadcaster_name',
         'lga',
@@ -17,6 +18,7 @@ class LiveStream extends Model
         'embed_url',
         'latest_frame_path',
         'status',
+        'is_accredited',
         'viewers_count',
         'last_heartbeat_at',
         'ended_at',
@@ -29,6 +31,7 @@ class LiveStream extends Model
     ];
 
     protected $casts = [
+        'is_accredited' => 'boolean',
         'viewers_count' => 'integer',
         'last_heartbeat_at' => 'datetime',
         'ended_at' => 'datetime',

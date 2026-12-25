@@ -10,7 +10,9 @@ uses(RefreshDatabase::class);
 test('live feed page renders successfully', function () {
     $res = $this->get('/live-feed');
     $res->assertStatus(200);
-    $res->assertSee('Share Live Photos, Videos');
+    $res->assertSee('Ebonyi Live Feed, Go-Live');
+    $res->assertSee('13-LGA Ebonyi Live Pulse Board');
+    $res->assertSee('Form EC8A Verified Citizen Collation');
     $res->assertSee('Go Live');
 });
 
@@ -94,25 +96,53 @@ test('chunked uploader accepts valid image bytes and blocks malicious php/svg fi
     @unlink(public_path(ltrim($savedPath, '/')));
 });
 
-test('go live camera broadcast enforces stream key auth and external URL allowlist', function () {
-    // Reject untrusted external URL
+test('go live camera broadcast enforces Option A member registration, stream key auth and external URL allowlist', function () {
+    // 1. Unregistered visitor is blocked from Going Live (Option A)
+    $this->postJson('/api/live-streams/start', [
+        'broadcaster_name' => 'Random Unregistered Guest',
+        'lga' => 'Ikwo',
+        'title' => 'Unauthorized Stream',
+        'stream_mode' => 'CAMERA_LIVE',
+    ])->assertStatus(403)->assertJsonPath('requires_registration', true);
+
+    // 2. Register member in 15s -> unlocks broadcaster_token (and phone normalization works across 080 / +234)
+    $reg = $this->postJson('/api/live-feed/member-register', [
+        'name' => 'Polling Agent Ikwo',
+        'phone' => '08031112233',
+        'email' => 'agent.ikwo@example.com',
+        'lga' => 'Ikwo',
+        'ward' => 'Ward 3',
+    ]);
+    $reg->assertStatus(201)->assertJsonPath('success', true);
+    $memberId = $reg->json('member.id');
+    $broadcasterToken = $reg->json('broadcaster_token');
+    expect($broadcasterToken)->not->toBeEmpty();
+
+    // Verify phone normalization (+2348031112233 matches 08031112233)
+    $verify = $this->postJson('/api/live-feed/member-verify', [
+        'identifier' => '+2348031112233',
+    ]);
+    $verify->assertStatus(200)->assertJsonPath('member.id', $memberId);
+    $broadcasterToken = $verify->json('broadcaster_token');
+
+    // 3. Reject untrusted external URL even for registered member
     $badExt = $this->postJson('/api/live-streams/start', [
-        'broadcaster_name' => 'Observer 1',
+        'broadcaster_name' => 'Polling Agent Ikwo',
         'lga' => 'Ikwo',
         'title' => 'Test Bad Link',
         'stream_mode' => 'EXTERNAL_LIVE',
         'embed_url' => 'javascript:alert(1)',
-    ]);
+    ], ['X-Broadcaster-Token' => $broadcasterToken]);
     $badExt->assertStatus(422);
 
-    // Start genuine camera live broadcast
+    // 4. Start genuine camera live broadcast with valid registered token
     $start = $this->postJson('/api/live-streams/start', [
         'broadcaster_name' => 'Polling Agent Ikwo',
         'lga' => 'Ikwo',
         'polling_unit' => 'PU 011',
         'title' => 'Live Counting at Ikwo PU 011',
         'stream_mode' => 'CAMERA_LIVE',
-    ]);
+    ], ['X-Broadcaster-Token' => $broadcasterToken]);
     $start->assertStatus(201);
     $streamId = $start->json('stream.id');
     $streamKey = $start->json('stream_key');
@@ -221,6 +251,125 @@ test('original poster can delete their own post via owner token while strangers 
         'X-Post-Owner-Token' => $ownerToken,
     ])->assertStatus(200)->assertJsonPath('success', true);
     expect(CommunityPost::find($postId))->toBeNull();
+});
+
+test('admin can accredit and ban broadcasters, immediately terminating active streams', function () {
+    $reg = $this->postJson('/api/live-feed/member-register', [
+        'name' => 'Onicha Field Agent',
+        'phone' => '08095556677',
+        'lga' => 'Onicha',
+    ])->assertStatus(201);
+    $memberId = $reg->json('member.id');
+    $tok = $reg->json('broadcaster_token');
+
+    // Guest cannot accredit or ban
+    $this->postJson("/api/admin/members/{$memberId}/toggle-accredit")->assertStatus(403);
+    $this->postJson("/api/admin/members/{$memberId}/toggle-ban")->assertStatus(403);
+
+    // Admin accredits member
+    $this->withSession(['admin_logged_in' => true])
+        ->postJson("/api/admin/members/{$memberId}/toggle-accredit")
+        ->assertStatus(200)->assertJsonPath('is_accredited', true);
+
+    // Accredited member starts live stream -> carries is_accredited = true
+    $start = $this->postJson('/api/live-streams/start', [
+        'broadcaster_name' => 'Onicha Field Agent',
+        'lga' => 'Onicha',
+        'title' => 'Accredited Live Count',
+        'stream_mode' => 'CAMERA_LIVE',
+    ], ['X-Broadcaster-Token' => $tok]);
+    $start->assertStatus(201)->assertJsonPath('stream.is_accredited', true);
+    $streamId = $start->json('stream.id');
+
+    // Admin bans member -> active stream immediately ENDED + token revoked + future verify blocked
+    $this->withSession(['admin_logged_in' => true])
+        ->postJson("/api/admin/members/{$memberId}/toggle-ban")
+        ->assertStatus(200)->assertJsonPath('is_banned', true);
+
+    expect(LiveStream::find($streamId)->status)->toBe('ENDED');
+
+    $this->postJson('/api/live-feed/member-verify', ['identifier' => '08095556677'])
+        ->assertStatus(403)->assertJsonPath('banned', true);
+});
+
+test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LGA pulse work end-to-end', function () {
+    // Reject spoofed/non-existent sheet path
+    $this->postJson('/api/election/ec8a', [
+        'submitter_name' => 'Agent Abakaliki',
+        'lga' => 'Abakaliki',
+        'ward' => 'Ward 1',
+        'polling_unit' => 'PU 001',
+        'sheet_image_path' => '/etc/passwd',
+        'pdp_votes' => 450,
+        'apc_votes' => 120,
+    ])->assertStatus(422);
+
+    // Upload genuine PNG sheet via chunk uploader
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=');
+    $sheetFile = UploadedFile::fake()->createWithContent('ec8a.png', $pngBytes);
+    $up = $this->post('/api/live-feed/upload-chunk', [
+        'upload_id' => 'ec8a_up_001',
+        'chunk_index' => 0,
+        'total_chunks' => 1,
+        'chunk' => $sheetFile,
+    ], ['Accept' => 'application/json'])->assertStatus(200);
+    $sheetPath = $up->json('media_path');
+
+    // Submit Form EC8A -> unverified by default, must NOT count in public tally yet
+    $sub = $this->postJson('/api/election/ec8a', [
+        'submitter_name' => 'Agent Abakaliki',
+        'lga' => 'Abakaliki',
+        'ward' => 'Ward 1',
+        'polling_unit' => 'PU 001 Central School',
+        'sheet_image_path' => $sheetPath,
+        'pdp_votes' => 450,
+        'apc_votes' => 120,
+        'lp_votes' => 30,
+    ])->assertStatus(201);
+    $ec8aId = $sub->json('result.id');
+
+    $before = $this->getJson('/api/election/ec8a')->assertStatus(200);
+    expect($before->json('tally.pdp'))->toBe(0);
+    expect($before->json('tally.pending_sheets'))->toBe(1);
+
+    // Non-admin blocked from verifying EC8A
+    $this->postJson("/api/admin/election/ec8a/{$ec8aId}/toggle-verify")->assertStatus(403);
+
+    // Admin verifies EC8A -> tally immediately reflects 450 PDP / 120 APC / 30 LP
+    $this->withSession(['admin_logged_in' => true])
+        ->postJson("/api/admin/election/ec8a/{$ec8aId}/toggle-verify")
+        ->assertStatus(200)->assertJsonPath('is_verified', true);
+
+    $after = $this->getJson('/api/election/ec8a?lga=Abakaliki')->assertStatus(200);
+    expect($after->json('tally.pdp'))->toBe(450);
+    expect($after->json('tally.apc'))->toBe(120);
+    expect($after->json('tally.verified_sheets'))->toBe(1);
+
+    // Report SOS Incident with GPS
+    $sos = $this->postJson('/api/election/incidents', [
+        'reporter_name' => 'Observer Ohaozara',
+        'reporter_phone' => '08034445566',
+        'lga' => 'Ohaozara',
+        'ward' => 'Uburu Ward',
+        'polling_unit' => 'PU 007',
+        'incident_type' => 'BVAS_FAILURE',
+        'description' => 'BVAS machine battery died during accreditation.',
+        'latitude' => 6.0481,
+        'longitude' => 7.7731,
+    ])->assertStatus(201);
+    $incId = $sos->json('incident_id');
+
+    // 13-LGA Pulse Board reflects verified EC8A in Abakaliki & open incident in Ohaozara
+    $pulse = $this->getJson('/api/election/lga-pulse')->assertStatus(200);
+    expect($pulse->json('totals.ec8a_verified'))->toBe(1);
+    expect($pulse->json('totals.open_incidents'))->toBe(1);
+
+    // Admin updates SOS status & cleans up
+    $this->withSession(['admin_logged_in' => true])
+        ->postJson("/api/admin/election/incidents/{$incId}/status", ['status' => 'RESOLVED'])
+        ->assertStatus(200)->assertJsonPath('status', 'RESOLVED');
+
+    @unlink(public_path(ltrim($sheetPath, '/')));
 });
 
 test('admin moderation endpoints enforce authentication and allow pin/verify/delete', function () {

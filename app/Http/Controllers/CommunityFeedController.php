@@ -7,6 +7,7 @@ use App\Models\CommunityPost;
 use App\Models\CommunityPostLike;
 use App\Models\LiveStream;
 use App\Services\LiveNewsTickerService;
+use App\Services\MovementMemberService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,14 @@ use Illuminate\Support\Str;
 
 class CommunityFeedController extends Controller
 {
+    public const FEED_CACHE_VER_KEY = 'live_feed_cache_ver';
+
+    public static function bumpFeedCacheVersion(): void
+    {
+        $ver = (int) Cache::get(self::FEED_CACHE_VER_KEY, 1);
+        Cache::put(self::FEED_CACHE_VER_KEY, $ver + 1, 86400);
+        Cache::forget(ElectionWarRoomController::PULSE_CACHE_KEY);
+    }
     public const EBONYI_LGAS = [
         'Abakaliki',
         'Afikpo North',
@@ -57,86 +66,129 @@ class CommunityFeedController extends Controller
     /**
      * Render the public /live-feed Social & Election Situation Room page.
      */
-    public function index()
+    public function index(LiveNewsTickerService $newsService)
     {
         $this->expireStaleStreams();
         $lgas = self::EBONYI_LGAS;
         $isAdmin = session('admin_logged_in') === true;
+        $breakingHeadlines = $newsService->getHeadlines(16);
+        $incidentTypes = ElectionWarRoomController::INCIDENT_TYPES;
 
-        return view('live-feed', compact('lgas', 'isAdmin'));
+        return view('live-feed', compact('lgas', 'isAdmin', 'breakingHeadlines', 'incidentTypes'));
     }
 
     /**
-     * List visible posts with comments, like status, and active live streams.
+     * List visible posts with comments, like status, and paginated active live streams.
+     * Protected by a 5-second shared cache so 5,000+ Election Day viewers share 1 DB query.
      */
     public function listPosts(Request $request)
     {
         $this->expireStaleStreams();
         $visitorToken = $this->resolveVisitorToken($request);
 
-        $query = CommunityPost::with(['visibleComments'])
-            ->where('is_hidden', false)
-            ->orderByDesc('is_pinned')
-            ->orderByDesc('created_at');
+        $lga = $request->filled('lga') && $request->input('lga') !== 'ALL'
+            ? trim((string) $request->input('lga'))
+            : 'ALL';
+        $category = $request->filled('category') && in_array($request->input('category'), self::ALLOWED_CATEGORIES, true)
+            ? (string) $request->input('category')
+            : '';
+        $mediaType = $request->filled('media_type') && in_array($request->input('media_type'), ['image', 'video', 'live_link'], true)
+            ? (string) $request->input('media_type')
+            : '';
+        $searchQ = $request->filled('q') ? mb_substr(trim((string) $request->input('q')), 0, 100) : '';
+        $streamPage = max(1, (int) $request->query('stream_page', 1));
+        $streamPerPage = min(24, max(4, (int) $request->query('stream_per_page', 12)));
 
-        if ($request->filled('lga') && $request->input('lga') !== 'ALL') {
-            $query->where('lga', trim((string) $request->input('lga')));
-        }
+        $cacheVer = (int) Cache::get(self::FEED_CACHE_VER_KEY, 1);
+        $cacheKey = 'live_feed_v' . $cacheVer . '_' . md5(json_encode([$lga, $category, $mediaType, $searchQ, $streamPage, $streamPerPage]));
 
-        if ($request->filled('category') && in_array($request->input('category'), self::ALLOWED_CATEGORIES, true)) {
-            $query->where('category', $request->input('category'));
-        }
+        $shared = Cache::remember($cacheKey, 5, function () use ($lga, $category, $mediaType, $searchQ, $streamPage, $streamPerPage) {
+            $query = CommunityPost::with(['visibleComments'])
+                ->where('is_hidden', false)
+                ->orderByDesc('is_pinned')
+                ->orderByDesc('created_at');
 
-        if ($request->filled('media_type') && in_array($request->input('media_type'), ['image', 'video', 'live_link'], true)) {
-            $query->where('media_type', $request->input('media_type'));
-        }
+            if ($lga !== 'ALL') {
+                $query->where('lga', $lga);
+            }
+            if ($category !== '') {
+                $query->where('category', $category);
+            }
+            if ($mediaType !== '') {
+                $query->where('media_type', $mediaType);
+            }
+            if ($searchQ !== '') {
+                $like = '%' . addcslashes($searchQ, '%_\\') . '%';
+                $query->where(function ($sub) use ($like) {
+                    $sub->where('body', 'like', $like)
+                        ->orWhere('author_name', 'like', $like)
+                        ->orWhere('lga', 'like', $like)
+                        ->orWhere('ward', 'like', $like)
+                        ->orWhere('polling_unit', 'like', $like);
+                });
+            }
 
-        if ($request->filled('q')) {
-            $q = mb_substr(trim((string) $request->input('q')), 0, 100);
-            $like = '%' . addcslashes($q, '%_\\') . '%';
-            $query->where(function ($sub) use ($like) {
-                $sub->where('body', 'like', $like)
-                    ->orWhere('author_name', 'like', $like)
-                    ->orWhere('lga', 'like', $like)
-                    ->orWhere('ward', 'like', $like)
-                    ->orWhere('polling_unit', 'like', $like);
-            });
-        }
+            $posts = $query->take(60)->get();
+            $serializedPosts = $posts->map(fn (CommunityPost $post) => $this->serializePost($post, false))->values()->all();
 
-        $posts = $query->take(60)->get();
-        $postIds = $posts->pluck('id')->all();
+            $streamsQuery = LiveStream::where('status', 'LIVE')
+                ->when($lga !== 'ALL', fn ($q) => $q->where('lga', $lga))
+                ->orderByDesc('is_accredited')
+                ->orderByDesc('created_at');
 
-        $likedPostIds = empty($postIds)
-            ? []
-            : CommunityPostLike::where('visitor_token', $visitorToken)
+            $matchingStreamsTotal = (clone $streamsQuery)->count();
+            $liveStreams = $streamsQuery
+                ->skip(($streamPage - 1) * $streamPerPage)
+                ->take($streamPerPage)
+                ->get()
+                ->map(fn (LiveStream $s) => $this->serializeStream($s))
+                ->values()
+                ->all();
+
+            $totalActiveStreams = LiveStream::where('status', 'LIVE')->count();
+
+            return [
+                'posts' => $serializedPosts,
+                'post_ids' => $posts->pluck('id')->all(),
+                'live_streams' => $liveStreams,
+                'streams_meta' => [
+                    'page' => $streamPage,
+                    'per_page' => $streamPerPage,
+                    'matching_total' => $matchingStreamsTotal,
+                    'has_more' => ($streamPage * $streamPerPage) < $matchingStreamsTotal,
+                ],
+                'stats' => [
+                    'total_posts' => CommunityPost::where('is_hidden', false)->count(),
+                    'active_streams' => $totalActiveStreams,
+                    'election_reports' => CommunityPost::where('is_hidden', false)
+                        ->whereIn('category', ['ELECTION_UPDATE', 'EYEWITNESS_REPORT'])
+                        ->count(),
+                ],
+            ];
+        });
+
+        // Overlay per-visitor like state cheaply with 1 indexed lookup
+        $postIds = $shared['post_ids'];
+        $likedLookup = [];
+        if (!empty($postIds)) {
+            $likedIds = CommunityPostLike::where('visitor_token', $visitorToken)
                 ->whereIn('community_post_id', $postIds)
                 ->pluck('community_post_id')
                 ->all();
+            $likedLookup = array_flip($likedIds);
+        }
 
-        $likedLookup = array_flip($likedPostIds);
-
-        $formattedPosts = $posts->map(function (CommunityPost $post) use ($likedLookup) {
-            return $this->serializePost($post, isset($likedLookup[$post->id]));
-        })->values();
-
-        $liveStreams = LiveStream::where('status', 'LIVE')
-            ->orderByDesc('created_at')
-            ->take(12)
-            ->get()
-            ->map(fn (LiveStream $s) => $this->serializeStream($s))
-            ->values();
+        $formattedPosts = array_map(function (array $p) use ($likedLookup) {
+            $p['liked_by_me'] = isset($likedLookup[$p['id']]);
+            return $p;
+        }, $shared['posts']);
 
         return response()->json([
             'status' => 'ok',
             'posts' => $formattedPosts,
-            'live_streams' => $liveStreams,
-            'stats' => [
-                'total_posts' => CommunityPost::where('is_hidden', false)->count(),
-                'active_streams' => $liveStreams->count(),
-                'election_reports' => CommunityPost::where('is_hidden', false)
-                    ->whereIn('category', ['ELECTION_UPDATE', 'EYEWITNESS_REPORT'])
-                    ->count(),
-            ],
+            'live_streams' => $shared['live_streams'],
+            'streams_meta' => $shared['streams_meta'],
+            'stats' => $shared['stats'],
         ]);
     }
 
@@ -308,6 +360,7 @@ class CommunityFeedController extends Controller
         if ($isAdmin) {
             Cache::forget(LiveNewsTickerService::CACHE_KEY);
         }
+        self::bumpFeedCacheVersion();
 
         $post->load('visibleComments');
 
@@ -386,6 +439,8 @@ class CommunityFeedController extends Controller
             return ['liked' => $liked, 'likes_count' => $count];
         });
 
+        self::bumpFeedCacheVersion();
+
         return response()->json([
             'success' => true,
             'post_id' => $post->id,
@@ -415,6 +470,7 @@ class CommunityFeedController extends Controller
             'body' => trim($validated['body']),
             'ip_hash' => $this->hashIp($request),
         ]);
+        self::bumpFeedCacheVersion();
 
         return response()->json([
             'success' => true,
@@ -440,6 +496,7 @@ class CommunityFeedController extends Controller
 
         $post->increment('shares_count');
         $post->refresh();
+        self::bumpFeedCacheVersion();
 
         return response()->json([
             'success' => true,
@@ -453,30 +510,75 @@ class CommunityFeedController extends Controller
     // =========================================================================
 
     /**
-     * List currently active live streams.
+     * List currently active live streams (paginated & 5s cached for 100+ concurrent streams).
      */
-    public function listStreams()
+    public function listStreams(Request $request)
     {
         $this->expireStaleStreams();
 
-        $streams = LiveStream::where('status', 'LIVE')
-            ->orderByDesc('created_at')
-            ->take(12)
-            ->get()
-            ->map(fn (LiveStream $s) => $this->serializeStream($s))
-            ->values();
+        $lga = $request->filled('lga') && $request->input('lga') !== 'ALL'
+            ? trim((string) $request->input('lga'))
+            : 'ALL';
+        $page = max(1, (int) $request->query('page', 1));
+        $perPage = min(24, max(4, (int) $request->query('per_page', 12)));
+        $ver = (int) Cache::get(self::FEED_CACHE_VER_KEY, 1);
 
-        return response()->json([
-            'status' => 'ok',
-            'streams' => $streams,
-        ]);
+        $data = Cache::remember("live_streams_v{$ver}_" . md5("{$lga}|{$page}|{$perPage}"), 5, function () use ($lga, $page, $perPage) {
+            $query = LiveStream::where('status', 'LIVE')
+                ->when($lga !== 'ALL', fn ($q) => $q->where('lga', $lga))
+                ->orderByDesc('is_accredited')
+                ->orderByDesc('created_at');
+
+            $total = (clone $query)->count();
+            $streams = $query
+                ->skip(($page - 1) * $perPage)
+                ->take($perPage)
+                ->get()
+                ->map(fn (LiveStream $s) => $this->serializeStream($s))
+                ->values();
+
+            return [
+                'status' => 'ok',
+                'streams' => $streams,
+                'total_active_streams' => $total,
+                'page' => $page,
+                'has_more' => ($page * $perPage) < $total,
+            ];
+        });
+
+        return response()->json($data);
     }
 
     /**
-     * Start a new live broadcast (either in-browser camera live or external YouTube/Facebook Live link).
+     * Start a new live broadcast (Option A: restricted to registered 2027 Movement members or admins).
      */
-    public function startStream(Request $request)
+    public function startStream(Request $request, MovementMemberService $memberService)
     {
+        $isAdmin = session('admin_logged_in') === true;
+        $member = null;
+
+        $broadcasterTok = trim((string) $request->header('X-Broadcaster-Token', $request->input('broadcaster_token', '')));
+        if ($broadcasterTok !== '') {
+            $member = $memberService->findByBroadcasterToken($broadcasterTok);
+        }
+        if (!$member && $request->filled('member_identifier')) {
+            $member = $memberService->findByIdentifier((string) $request->input('member_identifier'));
+        }
+
+        if ($member && $member->is_banned) {
+            return response()->json([
+                'error' => 'Your broadcasting privileges have been suspended by the Campaign Situation Room admin.',
+                'banned' => true,
+            ], 403);
+        }
+
+        if (!$isAdmin && !$member) {
+            return response()->json([
+                'error' => 'Only registered ANYI GA EMEYA 2027 members can Go Live. Verify your phone/email or register in 15 seconds!',
+                'requires_registration' => true,
+            ], 403);
+        }
+
         $validated = $request->validate([
             'broadcaster_name' => 'required|string|min:2|max:80',
             'lga' => 'required|string|max:80',
@@ -500,6 +602,7 @@ class CommunityFeedController extends Controller
         $streamKey = bin2hex(random_bytes(24));
 
         $stream = LiveStream::create([
+            'movement_member_id' => $member?->id,
             'stream_key' => $streamKey,
             'broadcaster_name' => trim($validated['broadcaster_name']),
             'lga' => trim($validated['lga']),
@@ -509,10 +612,19 @@ class CommunityFeedController extends Controller
             'stream_mode' => $validated['stream_mode'],
             'embed_url' => $embedUrl,
             'status' => 'LIVE',
+            'is_accredited' => $isAdmin || (bool) ($member?->is_accredited),
             'viewers_count' => 1,
             'last_heartbeat_at' => now(),
             'ip_hash' => $this->hashIp($request),
         ]);
+
+        Cache::put("live_stream_auth_{$stream->id}", [
+            'stream_key' => $streamKey,
+            'has_frame_path' => false,
+            'member_id' => $member?->id,
+        ], 180);
+        Cache::put("live_stream_hb_{$stream->id}", time(), 180);
+        self::bumpFeedCacheVersion();
 
         return response()->json([
             'success' => true,
@@ -522,17 +634,31 @@ class CommunityFeedController extends Controller
     }
 
     /**
-     * Push a live camera frame + heartbeat for an active CAMERA_LIVE stream.
+     * Push a live camera frame + zero-MySQL-write heartbeat for an active CAMERA_LIVE stream.
+     * Supports 100+ simultaneous broadcasters without hammering MySQL.
      */
     public function pushStreamFrame(Request $request, int $id)
     {
-        $stream = LiveStream::where('id', $id)->where('status', 'LIVE')->first();
-        if (!$stream) {
-            return response()->json(['error' => 'Active stream not found.'], 404);
+        $providedKey = (string) $request->input('stream_key', '');
+        if ($providedKey === '') {
+            return response()->json(['error' => 'Invalid broadcast key.'], 403);
         }
 
-        $providedKey = (string) $request->input('stream_key', '');
-        if ($providedKey === '' || !hash_equals($stream->stream_key, $providedKey)) {
+        $auth = Cache::get("live_stream_auth_{$id}");
+        if (!is_array($auth)) {
+            $stream = LiveStream::where('id', $id)->where('status', 'LIVE')->first();
+            if (!$stream) {
+                return response()->json(['error' => 'Active stream not found.'], 404);
+            }
+            $auth = [
+                'stream_key' => $stream->stream_key,
+                'has_frame_path' => !empty($stream->latest_frame_path),
+                'member_id' => $stream->movement_member_id,
+            ];
+            Cache::put("live_stream_auth_{$id}", $auth, 180);
+        }
+
+        if (!hash_equals((string) ($auth['stream_key'] ?? ''), $providedKey)) {
             return response()->json(['error' => 'Invalid broadcast key.'], 403);
         }
 
@@ -553,7 +679,7 @@ class CommunityFeedController extends Controller
         }
 
         $ext = $mime === 'image/webp' ? 'webp' : ($mime === 'image/png' ? 'png' : 'jpg');
-        $finalName = 'stream_' . $stream->id . '.' . $ext;
+        $finalName = 'stream_' . $id . '.' . $ext;
         $tmpTarget = $liveDir . DIRECTORY_SEPARATOR . $finalName . '.tmp';
         $finalTarget = $liveDir . DIRECTORY_SEPARATOR . $finalName;
 
@@ -563,14 +689,25 @@ class CommunityFeedController extends Controller
             @rename($tmpTarget, $finalTarget);
         }
 
-        $stream->latest_frame_path = '/uploads/live/' . $finalName;
-        $stream->last_heartbeat_at = now();
-        $stream->save();
+        $framePath = '/uploads/live/' . $finalName;
+        $nowTs = time();
+        Cache::put("live_stream_hb_{$id}", $nowTs, 180);
+        Cache::put("live_stream_frame_{$id}", $framePath, 180);
+
+        // Only write to MySQL ONCE on the very first frame to persist latest_frame_path!
+        if (empty($auth['has_frame_path'])) {
+            LiveStream::where('id', $id)->where('status', 'LIVE')->update([
+                'latest_frame_path' => $framePath,
+                'last_heartbeat_at' => now(),
+            ]);
+            $auth['has_frame_path'] = true;
+            Cache::put("live_stream_auth_{$id}", $auth, 180);
+            self::bumpFeedCacheVersion();
+        }
 
         return response()->json([
             'success' => true,
-            'frame_url' => $stream->latest_frame_path . '?t=' . time(),
-            'viewers_count' => $stream->viewers_count,
+            'frame_url' => $framePath . '?t=' . $nowTs,
         ]);
     }
 
@@ -593,6 +730,9 @@ class CommunityFeedController extends Controller
         $stream->status = 'ENDED';
         $stream->ended_at = now();
         $stream->save();
+        Cache::forget("live_stream_auth_{$stream->id}");
+        Cache::forget("live_stream_hb_{$stream->id}");
+        self::bumpFeedCacheVersion();
 
         $savedPost = null;
         $ownerToken = null;
@@ -654,6 +794,7 @@ class CommunityFeedController extends Controller
         $post->is_pinned = !$post->is_pinned;
         $post->save();
         Cache::forget(LiveNewsTickerService::CACHE_KEY);
+        self::bumpFeedCacheVersion();
 
         return response()->json(['success' => true, 'is_pinned' => $post->is_pinned]);
     }
@@ -670,6 +811,7 @@ class CommunityFeedController extends Controller
         $post->is_verified = !$post->is_verified;
         $post->save();
         Cache::forget(LiveNewsTickerService::CACHE_KEY);
+        self::bumpFeedCacheVersion();
 
         return response()->json(['success' => true, 'is_verified' => $post->is_verified]);
     }
@@ -698,6 +840,7 @@ class CommunityFeedController extends Controller
             return response()->json(['error' => 'Comment not found.'], 404);
         }
         $comment->delete();
+        self::bumpFeedCacheVersion();
 
         return response()->json(['success' => true]);
     }
@@ -722,6 +865,7 @@ class CommunityFeedController extends Controller
         $mediaPath = $post->media_path;
         $post->delete();
         Cache::forget(LiveNewsTickerService::CACHE_KEY);
+        self::bumpFeedCacheVersion();
 
         if ($mediaPath && str_starts_with($mediaPath, '/uploads/community/')) {
             $baseDir = realpath(public_path('uploads/community'));
@@ -766,15 +910,40 @@ class CommunityFeedController extends Controller
     private function expireStaleStreams(): void
     {
         try {
-            LiveStream::where('status', 'LIVE')
-                ->where('stream_mode', 'CAMERA_LIVE')
-                ->where('last_heartbeat_at', '<', now()->subSeconds(90))
-                ->update(['status' => 'ENDED', 'ended_at' => now()]);
+            // Throttle expiry sweep to at most once every 15s under Election Day load
+            if (!app()->runningUnitTests() && !Cache::add('live_expire_gate', 1, 15)) {
+                return;
+            }
 
-            LiveStream::where('status', 'LIVE')
+            $cutoffTs = time() - 95;
+            $activeCams = LiveStream::where('status', 'LIVE')
+                ->where('stream_mode', 'CAMERA_LIVE')
+                ->get(['id', 'last_heartbeat_at', 'created_at']);
+
+            $staleIds = [];
+            foreach ($activeCams as $cam) {
+                $cachedHb = (int) Cache::get("live_stream_hb_{$cam->id}", 0);
+                $dbHb = $cam->last_heartbeat_at?->timestamp ?? $cam->created_at?->timestamp ?? 0;
+                if (max($cachedHb, $dbHb) < $cutoffTs) {
+                    $staleIds[] = $cam->id;
+                    Cache::forget("live_stream_auth_{$cam->id}");
+                    Cache::forget("live_stream_hb_{$cam->id}");
+                }
+            }
+
+            if (!empty($staleIds)) {
+                LiveStream::whereIn('id', $staleIds)->update(['status' => 'ENDED', 'ended_at' => now()]);
+                self::bumpFeedCacheVersion();
+            }
+
+            $expiredExternal = LiveStream::where('status', 'LIVE')
                 ->where('stream_mode', 'EXTERNAL_LIVE')
                 ->where('created_at', '<', now()->subHours(6))
                 ->update(['status' => 'ENDED', 'ended_at' => now()]);
+
+            if ($expiredExternal > 0) {
+                self::bumpFeedCacheVersion();
+            }
         } catch (\Throwable) {
             // Do not crash page render if table isn't migrated yet
         }
@@ -846,8 +1015,14 @@ class CommunityFeedController extends Controller
 
     private function serializeStream(LiveStream $s): array
     {
+        $cachedFrame = Cache::get("live_stream_frame_{$s->id}");
+        $framePath = is_string($cachedFrame) && $cachedFrame !== '' ? $cachedFrame : $s->latest_frame_path;
+        $cachedHb = (int) Cache::get("live_stream_hb_{$s->id}", 0);
+        $ts = max($cachedHb, $s->last_heartbeat_at?->timestamp ?? time());
+
         return [
             'id' => $s->id,
+            'movement_member_id' => $s->movement_member_id,
             'broadcaster_name' => $s->broadcaster_name,
             'lga' => $s->lga,
             'ward' => $s->ward,
@@ -855,10 +1030,9 @@ class CommunityFeedController extends Controller
             'title' => $s->title,
             'stream_mode' => $s->stream_mode,
             'embed_url' => $s->embed_url,
-            'frame_url' => $s->latest_frame_path
-                ? $s->latest_frame_path . '?t=' . ($s->last_heartbeat_at?->timestamp ?? time())
-                : null,
+            'frame_url' => $framePath ? $framePath . '?t=' . $ts : null,
             'status' => $s->status,
+            'is_accredited' => (bool) $s->is_accredited,
             'viewers_count' => $s->viewers_count,
             'started_ago' => $s->created_at?->diffForHumans() ?? 'Just now',
         ];

@@ -38,22 +38,63 @@
             background: linear-gradient(160deg, rgba(35, 11, 16, 0.92) 0%, rgba(12, 14, 16, 0.98) 100%);
             border: 1px solid rgba(244, 63, 94, 0.35);
         }
+        /* KreatorPay Electric Lightning Rail & Live News Strip */
+        @keyframes ticker-landscape {
+            0% { transform: translate3d(-50%, 0, 0); }
+            100% { transform: translate3d(0, 0, 0); }
+        }
+        .breaking-news-track {
+            display: inline-flex;
+            width: max-content;
+            animation: ticker-landscape 95s linear infinite;
+            will-change: transform;
+        }
+        .breaking-news-track:hover, .breaking-news-track:active {
+            animation-play-state: paused;
+        }
+        @keyframes kpLightningSweep {
+            0% { transform: translateX(-120%); opacity: 0.25; }
+            45% { opacity: 1; }
+            100% { transform: translateX(460%); opacity: 0.2; }
+        }
+        .kp-lightning-rail {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 30;
+        }
+        .kp-lightning-rail-top { top: 0; }
+        .kp-lightning-rail-bottom { bottom: 0; }
+        .kp-lightning-bolt {
+            display: block;
+            width: 24%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent 0%, #22E57A 45%, #FDE68A 70%, transparent 100%);
+            box-shadow: 0 0 14px rgba(34, 229, 122, 0.9);
+            animation: kpLightningSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        .kp-lightning-bolt-bottom { animation-delay: 1.6s; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     </style>
 </head>
-<body class="antialiased min-h-screen flex flex-col bg-[#060B09]">
+<body class="antialiased min-h-screen flex flex-col bg-[#060B09] pb-20 md:pb-0">
 
-    <!-- STICKY TOP NAVIGATION -->
+    <!-- STICKY TOP NAVIGATION + KREATORPAY ELECTRIC LIGHTNING LIVE NEWS RAIL -->
     <header class="sticky top-0 z-40 w-full bg-[#060B09]/92 backdrop-blur-xl border-b border-white/[0.08]">
-        <div class="max-w-5xl mx-auto px-3.5 sm:px-6 h-16 flex items-center justify-between gap-2">
+        <div class="max-w-5xl mx-auto px-3.5 sm:px-6 h-15 py-2.5 flex items-center justify-between gap-2">
             <a href="/" class="flex items-center gap-2.5 shrink-0 min-w-0">
                 <div class="w-9 h-9 rounded-full bg-black border-2 border-[#22E57A] flex items-center justify-center shrink-0">
                     <span class="text-white font-extrabold text-sm">A</span>
                 </div>
                 <div class="min-w-0 leading-tight">
                     <div class="text-xs sm:text-sm font-extrabold tracking-tight text-white truncate">
-                        EBONYI <span class="text-[#22E57A]">LIVE FEED</span>
+                        EBONYI <span class="text-[#22E57A]">COMMAND ROOM</span>
                     </div>
-                    <div class="text-[10px] text-zinc-400 font-semibold hidden sm:block">ANYI GA EMEYA 2027 Situation Room</div>
+                    <div class="text-[10px] text-zinc-400 font-semibold hidden sm:block">ANYI GA EMEYA 2027 Live Feed &amp; Situation Room</div>
                 </div>
             </a>
 
@@ -67,7 +108,12 @@
                 @endif
             </nav>
 
-            <div class="flex items-center gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" onclick="window.openSosModal()"
+                    class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-amber-300 text-xs font-extrabold cursor-pointer transition-all"
+                    title="Report Election Incident / SOS">
+                    🚨 <span class="hidden sm:inline">SOS</span>
+                </button>
                 <button type="button" onclick="window.openGoLiveModal()"
                     class="px-3 sm:px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-lg shadow-rose-600/30 cursor-pointer transition-all">
                     <span class="relative flex h-2 w-2">
@@ -76,52 +122,160 @@
                     </span>
                     <span>Go Live</span>
                 </button>
-                <a href="/" class="md:hidden px-3 py-2 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200">
-                    Home
-                </a>
+            </div>
+        </div>
+
+        <!-- Electric Lightning Live News Strip -->
+        <div class="w-full bg-[#08130F]/95 border-t border-[#22E57A]/20 overflow-hidden relative flex items-center h-8 sm:h-9">
+            <div class="kp-lightning-rail kp-lightning-rail-top" aria-hidden="true"><span class="kp-lightning-bolt"></span></div>
+            <div class="kp-lightning-rail kp-lightning-rail-bottom" aria-hidden="true"><span class="kp-lightning-bolt kp-lightning-bolt-bottom"></span></div>
+            <div class="shrink-0 bg-[#060E0B] border-r border-[#22E57A]/25 px-2.5 sm:px-3.5 h-full flex items-center gap-1.5 z-20">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] animate-pulse"></span>
+                <span class="text-[9px] sm:text-[10px] font-black tracking-widest uppercase text-[#22E57A]">LIVE NEWS</span>
+            </div>
+            <div class="flex-1 overflow-hidden whitespace-nowrap relative">
+                <div class="breaking-news-track items-center">
+                    @for($loopIdx = 0; $loopIdx < 2; $loopIdx++)
+                        @foreach($breakingHeadlines ?? [] as $hl)
+                            @php
+                                $hlUrl = trim((string) ($hl['url'] ?? '/campaign-2027'));
+                                $isExt = str_starts_with($hlUrl, 'http');
+                            @endphp
+                            <a href="{{ $hlUrl }}" @if($isExt) target="_blank" rel="noopener noreferrer" @endif
+                               class="inline-flex items-center gap-2 text-zinc-200 hover:text-[#22E57A] text-[11px] sm:text-xs font-semibold px-4 sm:px-6 transition-colors">
+                                <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] shrink-0"></span>
+                                <span>{{ $hl['title'] ?? '' }}</span>
+                                @if(!empty($hl['date_label']))
+                                    <span class="px-1.5 py-0.5 rounded-full bg-white/[0.06] text-[9px] text-zinc-400 font-bold">{{ $hl['date_label'] }}</span>
+                                @endif
+                            </a>
+                        @endforeach
+                    @endfor
+                </div>
             </div>
         </div>
     </header>
 
     <!-- MAIN FEED CONTAINER -->
-    <main class="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-5 sm:py-8 space-y-6">
+    <main class="flex-1 w-full max-w-5xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 space-y-5">
 
-        <!-- HERO BANNER & LIVE COUNTERS -->
-        <section class="kp-card rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#22E57A]/20">
-            <div class="space-y-1.5">
-                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#22E57A]/12 border border-[#22E57A]/30 text-[10px] font-extrabold uppercase tracking-wider text-[#22E57A]">
-                    <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] animate-pulse"></span>
-                    Open Community &amp; Election Day Situation Room
+        <!-- ELECTION DAY COUNTDOWN + COMMAND CENTER HERO -->
+        <section class="kp-card rounded-3xl p-4 sm:p-6 space-y-4 border border-[#22E57A]/25 relative overflow-hidden">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#22E57A]/12 border border-[#22E57A]/30 text-[10px] font-extrabold uppercase tracking-wider text-[#22E57A]">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] animate-pulse"></span>
+                        ANYI GA EMEYA 2027 • 13-LGA Election Situation Room
+                    </div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                        Ebonyi Live Feed, Go-Live &amp; Form EC8A Portal
+                    </h1>
+                    <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">
+                        Watch accredited polling-unit broadcasts, upload Form EC8A result sheets, report incidents in real time, and download your branded 2027 Supporter Card.
+                    </p>
                 </div>
-                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                    Share Live Photos, Videos &amp; Polling Unit Updates
-                </h1>
-                <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-                    Anyone across Ebonyi's 13 LGAs, 171 wards, or the diaspora can post real-time updates, upload photos &amp; videos, comment, share, or broadcast live right from their phone.
-                </p>
+
+                <!-- Live Countdown to Ebonyi 2027 Governorship Election -->
+                <div class="px-3.5 py-2.5 rounded-2xl bg-black/50 border border-amber-400/30 shrink-0">
+                    <div class="text-[9px] font-black uppercase tracking-widest text-amber-300 text-center mb-1.5">⏳ Countdown to Ebonyi 2027 Governorship</div>
+                    <div class="grid grid-cols-4 gap-2 text-center">
+                        <div class="px-2 py-1 rounded-xl bg-white/[0.04]">
+                            <div id="cd-days" class="font-mono-num text-sm sm:text-base font-extrabold text-white">--</div>
+                            <div class="text-[8px] uppercase text-zinc-400 font-bold">Days</div>
+                        </div>
+                        <div class="px-2 py-1 rounded-xl bg-white/[0.04]">
+                            <div id="cd-hrs" class="font-mono-num text-sm sm:text-base font-extrabold text-[#22E57A]">--</div>
+                            <div class="text-[8px] uppercase text-zinc-400 font-bold">Hrs</div>
+                        </div>
+                        <div class="px-2 py-1 rounded-xl bg-white/[0.04]">
+                            <div id="cd-mins" class="font-mono-num text-sm sm:text-base font-extrabold text-white">--</div>
+                            <div class="text-[8px] uppercase text-zinc-400 font-bold">Mins</div>
+                        </div>
+                        <div class="px-2 py-1 rounded-xl bg-white/[0.04]">
+                            <div id="cd-secs" class="font-mono-num text-sm sm:text-base font-extrabold text-amber-300">--</div>
+                            <div class="text-[8px] uppercase text-zinc-400 font-bold">Secs</div>
+                        </div>
+                    </div>
+                </div>
             </div>
-            <div class="grid grid-cols-3 sm:flex sm:items-center gap-2.5 shrink-0">
-                <div class="px-3 py-2 rounded-2xl bg-white/[0.04] border border-white/10 text-center">
-                    <div id="stat-live-streams" class="font-mono-num text-base font-extrabold text-rose-400">0</div>
-                    <div class="text-[10px] text-zinc-400 font-bold">Live Now</div>
+
+            <!-- Quick Command Action Bar + Live Stats -->
+            <div class="pt-3 border-t border-white/[0.07] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                    <button type="button" onclick="window.openGoLiveModal()"
+                        class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                        🔴 Go Live
+                    </button>
+                    <button type="button" onclick="window.openEc8aModal()"
+                        class="px-3.5 py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                        📄 Upload Form EC8A
+                    </button>
+                    <button type="button" onclick="window.openCardMakerModal()"
+                        class="px-3.5 py-2.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                        🪪 Supporter Card
+                    </button>
+                    <button type="button" onclick="window.openSosModal()"
+                        class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                        🚨 Report SOS
+                    </button>
                 </div>
-                <div class="px-3 py-2 rounded-2xl bg-white/[0.04] border border-white/10 text-center">
-                    <div id="stat-total-posts" class="font-mono-num text-base font-extrabold text-[#22E57A]">0</div>
-                    <div class="text-[10px] text-zinc-400 font-bold">Posts</div>
-                </div>
-                <div class="px-3 py-2 rounded-2xl bg-white/[0.04] border border-white/10 text-center">
-                    <div id="stat-election-reports" class="font-mono-num text-base font-extrabold text-amber-300">0</div>
-                    <div class="text-[10px] text-zinc-400 font-bold">Reports</div>
+
+                <div class="grid grid-cols-4 sm:flex sm:items-center gap-2 shrink-0">
+                    <div class="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-center">
+                        <div id="stat-live-streams" class="font-mono-num text-sm font-extrabold text-rose-400">0</div>
+                        <div class="text-[9px] text-zinc-400 font-bold">Live</div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-center">
+                        <div id="stat-total-posts" class="font-mono-num text-sm font-extrabold text-[#22E57A]">0</div>
+                        <div class="text-[9px] text-zinc-400 font-bold">Posts</div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-center">
+                        <div id="stat-election-reports" class="font-mono-num text-sm font-extrabold text-amber-300">0</div>
+                        <div class="text-[9px] text-zinc-400 font-bold">Reports</div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-center">
+                        <div id="stat-ec8a-verified" class="font-mono-num text-sm font-extrabold text-cyan-300">0</div>
+                        <div class="text-[9px] text-zinc-400 font-bold">EC8A</div>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <!-- LIVE NOW BROADCASTS SECTION (SHOWS AUTOMATICALLY WHEN STREAMS ARE ACTIVE) -->
+        <!-- INTERACTIVE 13-LGA EBONYI LIVE PULSE BOARD -->
+        <section id="lga-pulse-section" class="kp-card rounded-3xl p-4 space-y-3 border border-[#22E57A]/18">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse"></span>
+                    <h2 class="text-xs sm:text-sm font-extrabold text-white uppercase tracking-wider">13-LGA Ebonyi Live Pulse Board</h2>
+                </div>
+                <button type="button" onclick="window.selectPulseLga('ALL')" id="pulse-reset-btn"
+                    class="px-2.5 py-1 rounded-lg bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">
+                    All 13 LGAs + Diaspora
+                </button>
+            </div>
+            <div id="lga-pulse-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+                @foreach($lgas as $lga)
+                    <button type="button" onclick="window.selectPulseLga('{{ addslashes($lga) }}')" data-pulse-lga="{{ $lga }}"
+                        class="lga-pulse-pill text-left p-2.5 rounded-2xl bg-white/[0.03] hover:bg-white/[0.08] border border-white/10 transition-all cursor-pointer">
+                        <div class="flex items-center justify-between gap-1">
+                            <span class="text-[11px] font-extrabold text-white truncate">{{ $lga === 'Diaspora / Outside Ebonyi' ? 'Diaspora' : $lga }}</span>
+                            <span class="pulse-live-dot hidden w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0"></span>
+                        </div>
+                        <div class="mt-1 flex items-center gap-2 text-[9px] font-bold text-zinc-400 font-mono-num">
+                            <span class="pulse-posts">0 posts</span>
+                            <span class="pulse-ec8a text-cyan-300 hidden"></span>
+                        </div>
+                    </button>
+                @endforeach
+            </div>
+        </section>
+
+        <!-- LIVE NOW BROADCASTS SECTION (PAGINATED FOR 100+ CONCURRENT STREAMS) -->
         <section id="live-streams-section" class="hidden space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                     <span class="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> LIVE NOW
+                        <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> LIVE NOW (<span id="live-streams-count-badge">0</span>)
                     </span>
                     <h2 class="text-sm sm:text-base font-extrabold text-white">Active Broadcasts from Polling Units &amp; Rallies</h2>
                 </div>
@@ -130,6 +284,74 @@
                 </button>
             </div>
             <div id="live-streams-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            <div id="live-streams-more-wrap" class="hidden text-center">
+                <button type="button" onclick="window.loadMoreStreams()" class="px-5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-extrabold text-white cursor-pointer">
+                    Load More Live Broadcasts &darr;
+                </button>
+            </div>
+        </section>
+
+        <!-- VERIFIED FORM EC8A CITIZEN COLLATION TRACKER -->
+        <section id="ec8a-section" class="kp-card rounded-3xl p-4 sm:p-5 space-y-3.5 border border-cyan-400/25">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-cyan-300">
+                        <span>📄</span> Form EC8A Verified Citizen Collation
+                    </div>
+                    <p class="text-[11px] text-zinc-400 mt-0.5">
+                        Admin-verified polling unit sheets only • <em>Unofficial citizen-reported tally; official results are declared solely by INEC.</em>
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="window.toggleEc8aSheets()" id="ec8a-toggle-btn"
+                        class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-extrabold text-white cursor-pointer">
+                        View Uploaded Sheets
+                    </button>
+                    <button type="button" onclick="window.openEc8aModal()"
+                        class="px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] text-[11px] font-extrabold cursor-pointer">
+                        + Upload EC8A
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Party Progress Bars -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="p-3 rounded-2xl bg-[#22E57A]/10 border border-[#22E57A]/30">
+                    <div class="flex items-center justify-between text-[10px] font-black text-[#22E57A]">
+                        <span>PDP (ANYICHUKS)</span>
+                        <span id="tally-pdp-pct" class="font-mono-num">0%</span>
+                    </div>
+                    <div id="tally-pdp" class="font-mono-num text-lg font-extrabold text-white mt-0.5">0</div>
+                    <div class="w-full h-1.5 rounded-full bg-black/50 mt-1.5 overflow-hidden"><div id="bar-pdp" class="h-full bg-[#22E57A]" style="width:0%"></div></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/10">
+                    <div class="flex items-center justify-between text-[10px] font-black text-sky-300">
+                        <span>APC</span>
+                        <span id="tally-apc-pct" class="font-mono-num">0%</span>
+                    </div>
+                    <div id="tally-apc" class="font-mono-num text-lg font-extrabold text-white mt-0.5">0</div>
+                    <div class="w-full h-1.5 rounded-full bg-black/50 mt-1.5 overflow-hidden"><div id="bar-apc" class="h-full bg-sky-400" style="width:0%"></div></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/10">
+                    <div class="flex items-center justify-between text-[10px] font-black text-amber-300">
+                        <span>LP</span>
+                        <span id="tally-lp-pct" class="font-mono-num">0%</span>
+                    </div>
+                    <div id="tally-lp" class="font-mono-num text-lg font-extrabold text-white mt-0.5">0</div>
+                    <div class="w-full h-1.5 rounded-full bg-black/50 mt-1.5 overflow-hidden"><div id="bar-lp" class="h-full bg-amber-400" style="width:0%"></div></div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white/[0.03] border border-white/10">
+                    <div class="flex items-center justify-between text-[10px] font-black text-zinc-300">
+                        <span>OTHERS / SHEETS</span>
+                        <span id="tally-sheets-meta" class="font-mono-num text-cyan-300">0 verified</span>
+                    </div>
+                    <div id="tally-other" class="font-mono-num text-lg font-extrabold text-white mt-0.5">0</div>
+                    <div class="w-full h-1.5 rounded-full bg-black/50 mt-1.5 overflow-hidden"><div id="bar-other" class="h-full bg-zinc-400" style="width:0%"></div></div>
+                </div>
+            </div>
+
+            <!-- Collapsible Uploaded EC8A Gallery -->
+            <div id="ec8a-sheets-gallery" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-white/10"></div>
         </section>
 
         <!-- 2-COLUMN DESKTOP / SINGLE-COLUMN MOBILE FEED LAYOUT -->
@@ -322,6 +544,73 @@
             </div>
 
             <div class="p-5 space-y-4 max-h-[82dvh] overflow-y-auto">
+                <!-- OPTION A: REGISTERED MEMBER GATE (ONLY REGISTERED 2027 MOVEMENT MEMBERS CAN GO LIVE) -->
+                <div id="broadcaster-auth-gate" class="hidden space-y-3.5">
+                    <div class="p-3.5 rounded-2xl bg-[#22E57A]/10 border border-[#22E57A]/30 space-y-1">
+                        <div class="text-xs font-extrabold text-[#22E57A]">🔐 Registered Members Only</div>
+                        <p class="text-[11px] text-zinc-300 leading-relaxed">
+                            To protect Ebonyi's live feed from fake broadcasts, only registered <strong>ANYI GA EMEYA 2027</strong> members can Go Live. Verify your phone/email below — or register in 15 seconds.
+                        </p>
+                    </div>
+                    <div id="member-gate-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+                    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
+                        <button type="button" onclick="window.setGateTab('verify')" id="gate-tab-verify"
+                            class="py-2 rounded-xl text-xs font-extrabold bg-[#22E57A] text-[#04120B] cursor-pointer">
+                            Already Registered
+                        </button>
+                        <button type="button" onclick="window.setGateTab('register')" id="gate-tab-register"
+                            class="py-2 rounded-xl text-xs font-bold text-zinc-300 cursor-pointer">
+                            Register (15s)
+                        </button>
+                    </div>
+
+                    <!-- Verify Existing Registered Member -->
+                    <form id="member-verify-form" class="space-y-3">
+                        <input type="text" id="verify-identifier" required placeholder="Registered Phone, Email, or Reg ID (ANYI27-...)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                        <button type="submit" id="member-verify-btn"
+                            class="w-full py-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
+                            Verify &amp; Unlock Go Live &rarr;
+                        </button>
+                    </form>
+
+                    <!-- Quick 15-Second Member Signup (Mirrors to Admin CRM) -->
+                    <form id="member-register-form" class="hidden space-y-2.5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="text" id="reg-name" required maxlength="120" placeholder="Full Name *"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                            <input type="tel" id="reg-phone" required maxlength="40" placeholder="Phone / WhatsApp *"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <input type="email" id="reg-email" maxlength="160" placeholder="Email (optional)"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                            <select id="reg-lga" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                                @foreach($lgas as $lga)
+                                    <option value="{{ $lga }}">{{ $lga }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <input type="text" id="reg-ward" maxlength="100" placeholder="Ward / Polling Unit (optional)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                        <button type="submit" id="member-register-btn"
+                            class="w-full py-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
+                            Register &amp; Unlock Go Live &rarr;
+                        </button>
+                    </form>
+                </div>
+
+                <!-- UNLOCKED STUDIO PANEL -->
+                <div id="broadcaster-studio-panel" class="space-y-4">
+                <!-- Verified Member Badge Bar -->
+                <div id="verified-member-bar" class="hidden px-3 py-2 rounded-xl bg-[#22E57A]/10 border border-[#22E57A]/30 flex items-center justify-between gap-2 text-[11px]">
+                    <div class="min-w-0 truncate text-[#22E57A] font-bold">
+                        ✓ Registered: <span id="verified-member-label" class="text-white"></span>
+                    </div>
+                    <button type="button" onclick="window.logoutBroadcaster()" class="text-[10px] text-zinc-400 hover:text-white underline shrink-0 cursor-pointer">Switch</button>
+                </div>
+
                 <!-- Mode Tabs -->
                 <div id="live-mode-tabs" class="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
                     <button type="button" onclick="window.setLiveMode('CAMERA_LIVE')" id="live-tab-camera"
@@ -409,9 +698,196 @@
                         ↻ Retry Saving Video Replay to Feed
                     </button>
                 </div>
+                </div><!-- /broadcaster-studio-panel -->
             </div>
         </div>
     </div>
+
+    <!-- =================================================================== -->
+    <!-- FORM EC8A RESULT SHEET UPLOAD MODAL                                 -->
+    <!-- =================================================================== -->
+    <div id="ec8a-modal" class="fixed inset-0 z-[125] hidden items-start sm:items-center justify-center p-3 sm:p-6 bg-black/88 backdrop-blur-xl overflow-y-auto" onclick="if(event.target===this) window.closeEc8aModal()">
+        <div class="kp-card rounded-3xl max-w-lg w-full my-auto overflow-hidden border border-cyan-400/40">
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-cyan-950/30">
+                <h3 class="text-sm sm:text-base font-extrabold text-white">📄 Upload Form EC8A Result Sheet</h3>
+                <button type="button" onclick="window.closeEc8aModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+            </div>
+            <form id="ec8a-form" class="p-5 space-y-3 max-h-[82dvh] overflow-y-auto">
+                <div id="ec8a-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input type="text" id="ec8a-name" required maxlength="120" placeholder="Your Full Name *"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+                    <input type="tel" id="ec8a-phone" maxlength="40" placeholder="Phone / WhatsApp (optional)"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <select id="ec8a-lga" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
+                        @foreach($lgas as $lga)
+                            <option value="{{ $lga }}">{{ $lga }}</option>
+                        @endforeach
+                    </select>
+                    <input type="text" id="ec8a-ward" required maxlength="100" placeholder="Ward *"
+                        class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
+                    <input type="text" id="ec8a-pu" required maxlength="140" placeholder="Polling Unit *"
+                        class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <div>
+                        <label class="text-[10px] font-black text-[#22E57A] block mb-1">PDP Votes *</label>
+                        <input type="number" id="ec8a-pdp" required min="0" max="50000" value="0"
+                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-[#22E57A]/40 text-xs font-mono-num text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-sky-300 block mb-1">APC Votes *</label>
+                        <input type="number" id="ec8a-apc" required min="0" max="50000" value="0"
+                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-amber-300 block mb-1">LP Votes</label>
+                        <input type="number" id="ec8a-lp" min="0" max="50000" value="0"
+                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-black text-zinc-300 block mb-1">Others</label>
+                        <input type="number" id="ec8a-other" min="0" max="50000" value="0"
+                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white">
+                    </div>
+                </div>
+                <div class="p-3 rounded-2xl bg-white/[0.03] border border-dashed border-cyan-400/40 space-y-2">
+                    <label class="block text-xs font-extrabold text-cyan-300">Clear Photo of Form EC8A Sheet *</label>
+                    <input type="file" id="ec8a-photo" accept="image/jpeg,image/png,image/webp" required class="w-full text-xs text-zinc-300">
+                    <div id="ec8a-upload-status" class="text-[11px] text-zinc-400">Snap directly in good light so INEC stamps &amp; figures are legible.</div>
+                </div>
+                <textarea id="ec8a-notes" rows="2" maxlength="600" placeholder="Optional remarks (e.g. Peaceful collation, agents signed)"
+                    class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none"></textarea>
+                <button type="submit" id="ec8a-submit-btn"
+                    class="w-full py-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
+                    Submit Form EC8A for Verification &rarr;
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- ONE-TAP ELECTION INCIDENT / SOS RAPID-RESPONSE MODAL                -->
+    <!-- =================================================================== -->
+    <div id="sos-modal" class="fixed inset-0 z-[125] hidden items-start sm:items-center justify-center p-3 sm:p-6 bg-black/88 backdrop-blur-xl overflow-y-auto" onclick="if(event.target===this) window.closeSosModal()">
+        <div class="kp-card rounded-3xl max-w-lg w-full my-auto overflow-hidden border border-rose-500/50">
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-rose-950/50">
+                <h3 class="text-sm sm:text-base font-extrabold text-rose-200">🚨 Report Election Incident (SOS Desk)</h3>
+                <button type="button" onclick="window.closeSosModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+            </div>
+            <form id="sos-form" class="p-5 space-y-3 max-h-[82dvh] overflow-y-auto">
+                <div id="sos-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input type="text" id="sos-name" required maxlength="120" placeholder="Your Name *"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white">
+                    <input type="tel" id="sos-phone" maxlength="40" placeholder="Callback Phone / WhatsApp"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <select id="sos-type" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-rose-500/40 text-xs text-white">
+                        @foreach($incidentTypes ?? [] as $k => $label)
+                            <option value="{{ $k }}">{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <select id="sos-lga" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white">
+                        @foreach($lgas as $lga)
+                            <option value="{{ $lga }}">{{ $lga }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="text" id="sos-ward" maxlength="100" placeholder="Ward"
+                        class="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                    <input type="text" id="sos-pu" maxlength="140" placeholder="Polling Unit Name / Code"
+                        class="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                </div>
+                <textarea id="sos-desc" required rows="3" maxlength="1500" placeholder="Describe urgently what is happening at the polling unit..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white"></textarea>
+                <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
+                    <button type="button" onclick="window.captureSosGps()" id="sos-gps-btn"
+                        class="px-3 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-extrabold cursor-pointer">
+                        📍 Attach My GPS Location
+                    </button>
+                    <span id="sos-gps-status" class="text-[10px] text-zinc-400">Optional</span>
+                </div>
+                <input type="file" id="sos-evidence" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="w-full text-xs text-zinc-300">
+                <button type="submit" id="sos-submit-btn"
+                    class="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
+                    🚨 Dispatch Urgent SOS Alert &rarr;
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- VIRAL "I STAND WITH ANYICHUKS 2027" DIGITAL SUPPORTER CARD MAKER    -->
+    <!-- =================================================================== -->
+    <div id="card-maker-modal" class="fixed inset-0 z-[125] hidden items-start sm:items-center justify-center p-3 sm:p-6 bg-black/90 backdrop-blur-xl overflow-y-auto" onclick="if(event.target===this) window.closeCardMakerModal()">
+        <div class="kp-card rounded-3xl max-w-2xl w-full my-auto overflow-hidden border border-amber-400/40">
+            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-amber-500/10">
+                <h3 class="text-sm sm:text-base font-extrabold text-amber-300">🪪 Create Your ANYI GA EMEYA 2027 Supporter Card</h3>
+                <button type="button" onclick="window.closeCardMakerModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5 items-start max-h-[82dvh] overflow-y-auto">
+                <div class="space-y-3">
+                    <input type="text" id="card-name-input" maxlength="40" placeholder="Your Full Name *" oninput="window.renderSupporterCard()"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white">
+                    <select id="card-lga-input" onchange="window.renderSupporterCard()"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white">
+                        @foreach($lgas as $lga)
+                            <option value="{{ $lga }}">{{ $lga }}</option>
+                        @endforeach
+                    </select>
+                    <select id="card-role-input" onchange="window.renderSupporterCard()"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white">
+                        <option value="PROUD 2027 SUPPORTER">Proud 2027 Supporter</option>
+                        <option value="ACCREDITED POLLING AGENT">Accredited Polling Agent</option>
+                        <option value="WARD MOBILIZER">Ward Mobilizer</option>
+                        <option value="DIASPORA AMBASSADOR">Diaspora Ambassador</option>
+                        <option value="YOUTH &amp; WOMEN LEADER">Youth &amp; Women Leader</option>
+                    </select>
+                    <div class="p-3 rounded-xl bg-white/[0.03] border border-dashed border-amber-400/40 space-y-1.5">
+                        <label class="block text-[11px] font-bold text-amber-300">Add Your Photo / Selfie (Optional)</label>
+                        <input type="file" id="card-photo-input" accept="image/*" onchange="window.handleCardSelfie(event)" class="w-full text-xs text-zinc-300">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button type="button" onclick="window.downloadSupporterCard()"
+                            class="py-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold cursor-pointer">
+                            ⬇ Download PNG
+                        </button>
+                        <button type="button" onclick="window.shareSupporterCard()"
+                            class="py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black text-xs font-extrabold cursor-pointer">
+                            ↗ Share Card
+                        </button>
+                    </div>
+                </div>
+                <div class="flex flex-col items-center">
+                    <canvas id="supporter-card-canvas" width="1080" height="1350" class="w-full max-w-[280px] rounded-2xl border border-amber-400/40 shadow-2xl bg-[#060B09]"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- STICKY MOBILE BOTTOM COMMAND BAR -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#060B09]/95 backdrop-blur-xl border-t border-[#22E57A]/25 px-2 py-1.5 grid grid-cols-5 gap-1 text-[10px] font-extrabold text-zinc-300">
+        <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 cursor-pointer">
+            <span class="text-sm">📡</span><span>Feed</span>
+        </button>
+        <button type="button" onclick="document.getElementById('lga-pulse-section')?.scrollIntoView({behavior:'smooth'})" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 cursor-pointer">
+            <span class="text-sm">🗺</span><span>13 LGAs</span>
+        </button>
+        <button type="button" onclick="window.openGoLiveModal()" class="flex flex-col items-center py-1 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 cursor-pointer">
+            <span class="text-sm">🔴</span><span>Go Live</span>
+        </button>
+        <button type="button" onclick="window.openEc8aModal()" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 text-[#22E57A] cursor-pointer">
+            <span class="text-sm">📄</span><span>EC8A</span>
+        </button>
+        <button type="button" onclick="window.openCardMakerModal()" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 text-amber-300 cursor-pointer">
+            <span class="text-sm">🪪</span><span>Card</span>
+        </button>
+    </nav>
 
     <!-- IMAGE LIGHTBOX MODAL -->
     <div id="img-lightbox" class="fixed inset-0 z-[130] hidden items-center justify-center p-4 bg-black/92 backdrop-blur-md" onclick="this.classList.add('hidden'); this.classList.remove('flex');">
@@ -771,6 +1247,10 @@
                         ? `<button type="button" onclick="window.adminEndStream(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-extrabold cursor-pointer">End</button>`
                         : '';
 
+                    const accreditedBadge = s.is_accredited
+                        ? `<span class="px-1.5 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] border border-[#22E57A]/40 text-[9px] font-black uppercase">✓ Accredited Agent</span>`
+                        : '';
+
                     return `
                         <div class="kp-card-live rounded-2xl overflow-hidden">
                             <div class="relative aspect-video bg-black">
@@ -784,7 +1264,10 @@
                             </div>
                             <div class="p-3.5 flex items-start justify-between gap-2">
                                 <div class="min-w-0">
-                                    <div class="text-xs font-extrabold text-white truncate">${escapeHtml(s.title)}</div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="text-xs font-extrabold text-white truncate">${escapeHtml(s.title)}</span>
+                                        ${accreditedBadge}
+                                    </div>
                                     <div class="text-[11px] text-zinc-400 truncate">By ${escapeHtml(s.broadcaster_name)} • Started ${escapeHtml(s.started_ago)}</div>
                                 </div>
                                 ${adminEndBtn}
@@ -958,6 +1441,12 @@
             }
 
             let lastPostsFingerprint = '';
+            let streamPerPage = 12;
+
+            window.loadMoreStreams = function () {
+                streamPerPage = Math.min(24, streamPerPage + 12);
+                window.loadFeed(true);
+            };
 
             window.loadFeed = async function (forceRender = false) {
                 const qs = new URLSearchParams();
@@ -965,6 +1454,7 @@
                 if (lgaVal !== 'ALL') qs.set('lga', lgaVal);
                 if (activeFilter === 'ELECTION_UPDATE') qs.set('category', 'ELECTION_UPDATE');
                 else if (activeFilter === 'video' || activeFilter === 'image') qs.set('media_type', activeFilter);
+                qs.set('stream_per_page', String(streamPerPage));
 
                 try {
                     const res = await fetch('/api/live-feed/posts?' + qs.toString(), {
@@ -976,8 +1466,11 @@
                         document.getElementById('stat-live-streams').textContent = data.stats.active_streams ?? 0;
                         document.getElementById('stat-total-posts').textContent = data.stats.total_posts ?? 0;
                         document.getElementById('stat-election-reports').textContent = data.stats.election_reports ?? 0;
+                        const cntBadge = document.getElementById('live-streams-count-badge');
+                        if (cntBadge) cntBadge.textContent = data.streams_meta?.matching_total ?? (data.live_streams || []).length;
                     }
                     renderLiveStreams(data.live_streams || []);
+                    document.getElementById('live-streams-more-wrap')?.classList.toggle('hidden', !data.streams_meta?.has_more);
 
                     // Do not disrupt active video playback or comment typing during background auto-refresh
                     const container = document.getElementById('feed-posts-container');
@@ -1224,8 +1717,152 @@
                 if (cancelBtn) { cancelBtn.disabled = false; cancelBtn.textContent = '✕ Cancel Live'; }
             }
 
+            // --- OPTION A: REGISTERED BROADCASTER AUTH STATE ---
+            function loadBroadcasterAuth() {
+                try {
+                    const tok = localStorage.getItem('anyi_broadcaster_token') || '';
+                    const mem = JSON.parse(localStorage.getItem('anyi_broadcaster_member') || 'null');
+                    return { token: tok, member: mem };
+                } catch {
+                    return { token: '', member: null };
+                }
+            }
+            let broadcasterAuth = loadBroadcasterAuth();
+
+            function saveBroadcasterAuth(token, member) {
+                broadcasterAuth = { token: token || '', member: member || null };
+                try {
+                    if (token) localStorage.setItem('anyi_broadcaster_token', token);
+                    else localStorage.removeItem('anyi_broadcaster_token');
+                    if (member) localStorage.setItem('anyi_broadcaster_member', JSON.stringify(member));
+                    else localStorage.removeItem('anyi_broadcaster_member');
+                } catch {}
+            }
+
+            window.logoutBroadcaster = function () {
+                saveBroadcasterAuth('', null);
+                syncGoLiveGateView();
+            };
+
+            window.setGateTab = function (tab) {
+                const vTab = document.getElementById('gate-tab-verify');
+                const rTab = document.getElementById('gate-tab-register');
+                const vForm = document.getElementById('member-verify-form');
+                const rForm = document.getElementById('member-register-form');
+                if (tab === 'verify') {
+                    vTab.className = 'py-2 rounded-xl text-xs font-extrabold bg-[#22E57A] text-[#04120B] cursor-pointer';
+                    rTab.className = 'py-2 rounded-xl text-xs font-bold text-zinc-300 cursor-pointer';
+                    vForm.classList.remove('hidden');
+                    rForm.classList.add('hidden');
+                } else {
+                    rTab.className = 'py-2 rounded-xl text-xs font-extrabold bg-[#22E57A] text-[#04120B] cursor-pointer';
+                    vTab.className = 'py-2 rounded-xl text-xs font-bold text-zinc-300 cursor-pointer';
+                    rForm.classList.remove('hidden');
+                    vForm.classList.add('hidden');
+                }
+            };
+
+            function showMemberGateAlert(kind, msg) {
+                const el = document.getElementById('member-gate-alert');
+                if (!el) return;
+                el.textContent = msg;
+                el.className = kind === 'ok'
+                    ? 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]'
+                    : 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-300';
+                el.classList.remove('hidden');
+            }
+
+            function syncGoLiveGateView() {
+                const gate = document.getElementById('broadcaster-auth-gate');
+                const studio = document.getElementById('broadcaster-studio-panel');
+                const bar = document.getElementById('verified-member-bar');
+                const lbl = document.getElementById('verified-member-label');
+
+                const unlocked = IS_ADMIN || Boolean(broadcasterAuth.token);
+                if (unlocked) {
+                    gate?.classList.add('hidden');
+                    studio?.classList.remove('hidden');
+                    if (broadcasterAuth.member && bar && lbl) {
+                        const acc = broadcasterAuth.member.is_accredited ? ' • ✓ Accredited Agent' : '';
+                        lbl.textContent = `${broadcasterAuth.member.name} (${broadcasterAuth.member.registration_id})${acc}`;
+                        bar.classList.remove('hidden');
+                        const ln = document.getElementById('live-name');
+                        const ll = document.getElementById('live-lga');
+                        if (ln && !ln.value) ln.value = broadcasterAuth.member.name;
+                        if (ll && broadcasterAuth.member.lga) ll.value = broadcasterAuth.member.lga;
+                    } else if (IS_ADMIN && bar && lbl) {
+                        lbl.textContent = 'Campaign Situation Room Admin';
+                        bar.classList.remove('hidden');
+                    }
+                } else {
+                    gate?.classList.remove('hidden');
+                    studio?.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('member-verify-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('member-verify-btn');
+                const identifier = document.getElementById('verify-identifier').value.trim();
+                btn.disabled = true; btn.textContent = 'Verifying...';
+                try {
+                    const res = await fetch('/api/live-feed/member-verify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        body: JSON.stringify({ identifier }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        showMemberGateAlert('err', data.error || 'Could not verify registration.');
+                        if (res.status === 404) window.setGateTab('register');
+                        return;
+                    }
+                    saveBroadcasterAuth(data.broadcaster_token, data.member);
+                    rememberName(data.member.name);
+                    syncGoLiveGateView();
+                } catch {
+                    showMemberGateAlert('err', 'Network error while verifying member.');
+                } finally {
+                    btn.disabled = false; btn.textContent = 'Verify & Unlock Go Live →';
+                }
+            });
+
+            document.getElementById('member-register-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('member-register-btn');
+                btn.disabled = true; btn.textContent = 'Registering...';
+                try {
+                    const res = await fetch('/api/live-feed/member-register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            name: document.getElementById('reg-name').value.trim(),
+                            phone: document.getElementById('reg-phone').value.trim(),
+                            email: document.getElementById('reg-email').value.trim() || undefined,
+                            lga: document.getElementById('reg-lga').value,
+                            ward: document.getElementById('reg-ward').value.trim() || undefined,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        showMemberGateAlert('err', data.error || data.message || 'Could not complete registration.');
+                        return;
+                    }
+                    saveBroadcasterAuth(data.broadcaster_token, data.member);
+                    rememberName(data.member.name);
+                    syncGoLiveGateView();
+                    showLiveAlert('ok', data.message || 'Registered & unlocked for Go Live!');
+                } catch {
+                    showMemberGateAlert('err', 'Network error while registering.');
+                } finally {
+                    btn.disabled = false; btn.textContent = 'Register & Unlock Go Live →';
+                }
+            });
+
             window.openGoLiveModal = function () {
                 document.getElementById('live-modal-alert')?.classList.add('hidden');
+                document.getElementById('member-gate-alert')?.classList.add('hidden');
+                syncGoLiveGateView();
                 const m = document.getElementById('go-live-modal');
                 m.classList.remove('hidden');
                 m.classList.add('flex');
@@ -1348,9 +1985,13 @@
                         await attachCamera(facingMode);
                     }
 
+                    const startHeaders = { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' };
+                    if (broadcasterAuth.token) {
+                        startHeaders['X-Broadcaster-Token'] = broadcasterAuth.token;
+                    }
                     const res = await fetch('/api/live-streams/start', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        headers: startHeaders,
                         body: JSON.stringify({
                             broadcaster_name,
                             lga,
@@ -1362,6 +2003,11 @@
                     });
                     const data = await res.json().catch(() => ({}));
                     if (!res.ok || !data.success) {
+                        if (data.requires_registration || data.banned) {
+                            saveBroadcasterAuth('', null);
+                            syncGoLiveGateView();
+                            showMemberGateAlert('err', data.error || 'Registration required to Go Live.');
+                        }
                         throw new Error(data.error || data.message || 'Could not start broadcast.');
                     }
 
@@ -1412,9 +2058,9 @@
                         } catch {}
                     }
 
-                    // Push live frames every 2.5s
+                    // Push live frames every 4s (High-Traffic Shield: supports 100+ simultaneous cameras smoothly)
                     setTimeout(captureAndPushFrame, 500);
-                    frameInterval = setInterval(captureAndPushFrame, 2500);
+                    frameInterval = setInterval(captureAndPushFrame, 4000);
 
                     liveSeconds = 0;
                     timerInterval = setInterval(() => {
@@ -1613,17 +2259,439 @@
                 await window.loadFeed(true);
             };
 
-            // Initial load + Live Auto-Refresh (live frames every 3s, full feed every 15s)
+            // --- LIVE COUNTDOWN TO EBONYI 2027 GOVERNORSHIP ELECTION ---
+            (function initElectionCountdown() {
+                const target = new Date('2027-03-13T08:00:00+01:00').getTime();
+                function tick() {
+                    const diff = Math.max(0, target - Date.now());
+                    const d = Math.floor(diff / 86400000);
+                    const h = Math.floor((diff % 86400000) / 3600000);
+                    const m = Math.floor((diff % 3600000) / 60000);
+                    const s = Math.floor((diff % 60000) / 1000);
+                    const elD = document.getElementById('cd-days');
+                    if (elD) elD.textContent = String(d);
+                    const elH = document.getElementById('cd-hrs');
+                    if (elH) elH.textContent = String(h).padStart(2, '0');
+                    const elM = document.getElementById('cd-mins');
+                    if (elM) elM.textContent = String(m).padStart(2, '0');
+                    const elS = document.getElementById('cd-secs');
+                    if (elS) elS.textContent = String(s).padStart(2, '0');
+                }
+                tick();
+                setInterval(tick, 1000);
+            })();
+
+            // --- 13-LGA EBONYI LIVE PULSE BOARD ---
+            window.loadLgaPulse = async function () {
+                try {
+                    const res = await fetch('/api/election/lga-pulse', { headers: { 'Accept': 'application/json' } });
+                    const data = await res.json();
+                    if (!data || !Array.isArray(data.lgas)) return;
+                    const byLga = {};
+                    data.lgas.forEach(item => { byLga[item.lga] = item; });
+                    if (data.totals) {
+                        const ecEl = document.getElementById('stat-ec8a-verified');
+                        if (ecEl) ecEl.textContent = data.totals.ec8a_verified ?? 0;
+                    }
+                    document.querySelectorAll('.lga-pulse-pill').forEach(btn => {
+                        const lga = btn.getAttribute('data-pulse-lga');
+                        const st = byLga[lga] || { live_streams: 0, posts: 0, ec8a_verified: 0, open_incidents: 0 };
+                        const dot = btn.querySelector('.pulse-live-dot');
+                        const postsEl = btn.querySelector('.pulse-posts');
+                        const ecEl = btn.querySelector('.pulse-ec8a');
+                        if (dot) dot.classList.toggle('hidden', st.live_streams === 0);
+                        if (postsEl) {
+                            postsEl.textContent = st.live_streams > 0
+                                ? `🔴 ${st.live_streams} live • ${st.posts} posts`
+                                : `${st.posts} post${st.posts === 1 ? '' : 's'}`;
+                        }
+                        if (ecEl) {
+                            ecEl.textContent = st.ec8a_verified > 0 ? `📄 ${st.ec8a_verified}` : '';
+                            ecEl.classList.toggle('hidden', st.ec8a_verified === 0);
+                        }
+                    });
+                } catch {}
+            };
+
+            window.selectPulseLga = function (lga) {
+                const sel = document.getElementById('filter-lga');
+                if (sel) sel.value = lga;
+                document.querySelectorAll('.lga-pulse-pill').forEach(btn => {
+                    const active = btn.getAttribute('data-pulse-lga') === lga;
+                    btn.classList.toggle('border-[#22E57A]', active);
+                    btn.classList.toggle('bg-[#22E57A]/15', active);
+                });
+                window.loadFeed(true);
+                window.loadEc8a();
+            };
+
+            // --- FORM EC8A CITIZEN COLLATION PORTAL ---
+            window.loadEc8a = async function () {
+                const lgaVal = document.getElementById('filter-lga')?.value || 'ALL';
+                try {
+                    const res = await fetch('/api/election/ec8a?lga=' + encodeURIComponent(lgaVal), { headers: { 'Accept': 'application/json' } });
+                    const data = await res.json();
+                    const t = data.tally || { pdp: 0, apc: 0, lp: 0, other: 0, total_votes: 0, verified_sheets: 0, pending_sheets: 0 };
+                    const total = Math.max(1, t.total_votes || 0);
+                    const pct = (v) => t.total_votes > 0 ? Math.round((v / total) * 100) : 0;
+
+                    document.getElementById('tally-pdp').textContent = (t.pdp || 0).toLocaleString();
+                    document.getElementById('tally-apc').textContent = (t.apc || 0).toLocaleString();
+                    document.getElementById('tally-lp').textContent = (t.lp || 0).toLocaleString();
+                    document.getElementById('tally-other').textContent = (t.other || 0).toLocaleString();
+                    document.getElementById('tally-pdp-pct').textContent = pct(t.pdp) + '%';
+                    document.getElementById('tally-apc-pct').textContent = pct(t.apc) + '%';
+                    document.getElementById('tally-lp-pct').textContent = pct(t.lp) + '%';
+                    document.getElementById('bar-pdp').style.width = pct(t.pdp) + '%';
+                    document.getElementById('bar-apc').style.width = pct(t.apc) + '%';
+                    document.getElementById('bar-lp').style.width = pct(t.lp) + '%';
+                    document.getElementById('bar-other').style.width = pct(t.other) + '%';
+                    document.getElementById('tally-sheets-meta').textContent = `${t.verified_sheets} verified${t.pending_sheets ? ' • ' + t.pending_sheets + ' pending' : ''}`;
+
+                    const gal = document.getElementById('ec8a-sheets-gallery');
+                    if (gal) {
+                        const rows = data.results || [];
+                        gal.innerHTML = rows.length === 0
+                            ? '<div class="col-span-full text-center text-xs text-zinc-400 py-4">No Form EC8A sheets uploaded for this LGA yet.</div>'
+                            : rows.map(r => `
+                                <div class="rounded-2xl bg-black/50 border ${r.is_verified ? 'border-[#22E57A]/40' : 'border-white/10'} overflow-hidden">
+                                    <img src="${escapeHtml(r.sheet_image_path)}" loading="lazy" onclick="window.openLightbox('${escapeHtml(r.sheet_image_path)}')"
+                                         class="w-full h-32 object-cover cursor-pointer">
+                                    <div class="p-3 space-y-1 text-[11px]">
+                                        <div class="flex items-center justify-between gap-1">
+                                            <span class="font-extrabold text-white truncate">${escapeHtml(r.lga)} • ${escapeHtml(r.ward)}</span>
+                                            <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black ${r.is_verified ? 'bg-[#22E57A]/20 text-[#22E57A]' : 'bg-amber-400/20 text-amber-300'}">${r.is_verified ? '✓ VERIFIED' : 'PENDING'}</span>
+                                        </div>
+                                        <div class="text-[10px] text-zinc-400 truncate">${escapeHtml(r.polling_unit)}</div>
+                                        <div class="flex items-center gap-2 font-mono-num text-[10px] pt-1">
+                                            <span class="text-[#22E57A] font-extrabold">PDP: ${r.pdp_votes}</span>
+                                            <span class="text-sky-300">APC: ${r.apc_votes}</span>
+                                            <span class="text-amber-300">LP: ${r.lp_votes}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('');
+                    }
+                } catch {}
+            };
+
+            window.toggleEc8aSheets = function () {
+                const gal = document.getElementById('ec8a-sheets-gallery');
+                const btn = document.getElementById('ec8a-toggle-btn');
+                if (!gal) return;
+                const willShow = gal.classList.contains('hidden');
+                gal.classList.toggle('hidden', !willShow);
+                if (btn) btn.textContent = willShow ? 'Hide Uploaded Sheets' : 'View Uploaded Sheets';
+            };
+
+            window.openEc8aModal = function () {
+                const n = document.getElementById('ec8a-name');
+                if (n && !n.value && savedName) n.value = savedName;
+                document.getElementById('ec8a-alert')?.classList.add('hidden');
+                const m = document.getElementById('ec8a-modal');
+                m.classList.remove('hidden'); m.classList.add('flex');
+            };
+            window.closeEc8aModal = function () {
+                const m = document.getElementById('ec8a-modal');
+                m.classList.add('hidden'); m.classList.remove('flex');
+            };
+
+            document.getElementById('ec8a-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('ec8a-submit-btn');
+                const alertEl = document.getElementById('ec8a-alert');
+                const fileInput = document.getElementById('ec8a-photo');
+                const file = fileInput?.files?.[0];
+                if (!file) return;
+
+                btn.disabled = true; btn.textContent = 'Uploading Form EC8A...';
+                alertEl.classList.add('hidden');
+                try {
+                    const compressed = await compressImageIfNeeded(file);
+                    const up = await uploadFileInChunks(compressed, (pct) => {
+                        document.getElementById('ec8a-upload-status').textContent = `Uploading sheet photo... ${pct}%`;
+                    });
+                    const headers = { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' };
+                    if (broadcasterAuth.token) headers['X-Broadcaster-Token'] = broadcasterAuth.token;
+                    const res = await fetch('/api/election/ec8a', {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify({
+                            submitter_name: document.getElementById('ec8a-name').value.trim(),
+                            submitter_phone: document.getElementById('ec8a-phone').value.trim() || undefined,
+                            lga: document.getElementById('ec8a-lga').value,
+                            ward: document.getElementById('ec8a-ward').value.trim(),
+                            polling_unit: document.getElementById('ec8a-pu').value.trim(),
+                            sheet_image_path: up.media_path,
+                            pdp_votes: Number(document.getElementById('ec8a-pdp').value || 0),
+                            apc_votes: Number(document.getElementById('ec8a-apc').value || 0),
+                            lp_votes: Number(document.getElementById('ec8a-lp').value || 0),
+                            other_votes: Number(document.getElementById('ec8a-other').value || 0),
+                            notes: document.getElementById('ec8a-notes').value.trim() || undefined,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) throw new Error(data.error || data.message || 'Could not submit Form EC8A.');
+
+                    alertEl.textContent = data.message;
+                    alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]';
+                    alertEl.classList.remove('hidden');
+                    document.getElementById('ec8a-form').reset();
+                    await window.loadEc8a();
+                    await window.loadLgaPulse();
+                    setTimeout(() => window.closeEc8aModal(), 1200);
+                } catch (err) {
+                    alertEl.textContent = err.message || 'Could not upload Form EC8A.';
+                    alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-300';
+                    alertEl.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false; btn.textContent = 'Submit Form EC8A for Verification →';
+                }
+            });
+
+            // --- ONE-TAP ELECTION INCIDENT / SOS DESK ---
+            let sosLat = null, sosLng = null;
+            window.openSosModal = function () {
+                const n = document.getElementById('sos-name');
+                if (n && !n.value && savedName) n.value = savedName;
+                document.getElementById('sos-alert')?.classList.add('hidden');
+                const m = document.getElementById('sos-modal');
+                m.classList.remove('hidden'); m.classList.add('flex');
+            };
+            window.closeSosModal = function () {
+                const m = document.getElementById('sos-modal');
+                m.classList.add('hidden'); m.classList.remove('flex');
+            };
+            window.captureSosGps = function () {
+                const st = document.getElementById('sos-gps-status');
+                if (!navigator.geolocation) { st.textContent = 'GPS unavailable on this device'; return; }
+                st.textContent = 'Locating...';
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        sosLat = Number(pos.coords.latitude.toFixed(6));
+                        sosLng = Number(pos.coords.longitude.toFixed(6));
+                        st.textContent = `✓ GPS attached (${sosLat}, ${sosLng})`;
+                    },
+                    () => { st.textContent = 'GPS permission denied (optional)'; },
+                    { timeout: 8000 }
+                );
+            };
+            document.getElementById('sos-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('sos-submit-btn');
+                const alertEl = document.getElementById('sos-alert');
+                btn.disabled = true; btn.textContent = 'Dispatching SOS Alert...';
+                alertEl.classList.add('hidden');
+                try {
+                    let evPath = undefined;
+                    const evFile = document.getElementById('sos-evidence')?.files?.[0];
+                    if (evFile) {
+                        const toSend = evFile.type.startsWith('image/') ? await compressImageIfNeeded(evFile) : evFile;
+                        const up = await uploadFileInChunks(toSend);
+                        evPath = up.media_path;
+                    }
+                    const res = await fetch('/api/election/incidents', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+                        body: JSON.stringify({
+                            reporter_name: document.getElementById('sos-name').value.trim(),
+                            reporter_phone: document.getElementById('sos-phone').value.trim() || undefined,
+                            incident_type: document.getElementById('sos-type').value,
+                            lga: document.getElementById('sos-lga').value,
+                            ward: document.getElementById('sos-ward').value.trim() || undefined,
+                            polling_unit: document.getElementById('sos-pu').value.trim() || undefined,
+                            description: document.getElementById('sos-desc').value.trim(),
+                            evidence_path: evPath,
+                            latitude: sosLat ?? undefined,
+                            longitude: sosLng ?? undefined,
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) throw new Error(data.error || data.message || 'Failed to send SOS alert.');
+
+                    alertEl.textContent = data.message;
+                    alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]';
+                    alertEl.classList.remove('hidden');
+                    document.getElementById('sos-form').reset();
+                    sosLat = null; sosLng = null;
+                    await window.loadLgaPulse();
+                    setTimeout(() => window.closeSosModal(), 1400);
+                } catch (err) {
+                    alertEl.textContent = err.message || 'Could not dispatch SOS alert.';
+                    alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-300';
+                    alertEl.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false; btn.textContent = '🚨 Dispatch Urgent SOS Alert →';
+                }
+            });
+
+            // --- VIRAL "I STAND WITH ANYICHUKS 2027" DIGITAL SUPPORTER CARD GENERATOR ---
+            let supporterSelfieImg = null;
+            window.openCardMakerModal = function () {
+                const n = document.getElementById('card-name-input');
+                if (n && !n.value && savedName) n.value = savedName;
+                const m = document.getElementById('card-maker-modal');
+                m.classList.remove('hidden'); m.classList.add('flex');
+                window.renderSupporterCard();
+            };
+            window.closeCardMakerModal = function () {
+                const m = document.getElementById('card-maker-modal');
+                m.classList.add('hidden'); m.classList.remove('flex');
+            };
+            window.handleCardSelfie = function (ev) {
+                const f = ev.target?.files?.[0];
+                if (!f) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onload = () => { supporterSelfieImg = img; window.renderSupporterCard(); };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(f);
+            };
+            window.renderSupporterCard = function () {
+                const canvas = document.getElementById('supporter-card-canvas');
+                if (!canvas) return;
+                const ctx = canvas.getContext('2d');
+                const W = canvas.width, H = canvas.height;
+                const name = (document.getElementById('card-name-input')?.value || '').trim() || 'YOUR NAME HERE';
+                const lga = document.getElementById('card-lga-input')?.value || 'EBONYI STATE';
+                const role = document.getElementById('card-role-input')?.value || 'PROUD 2027 SUPPORTER';
+
+                // Deep Obsidian-Emerald Background
+                const bg = ctx.createLinearGradient(0, 0, W, H);
+                bg.addColorStop(0, '#05110C');
+                bg.addColorStop(0.55, '#092218');
+                bg.addColorStop(1, '#040807');
+                ctx.fillStyle = bg;
+                ctx.fillRect(0, 0, W, H);
+
+                // Radial emerald/gold glow
+                const glow = ctx.createRadialGradient(W / 2, 420, 60, W / 2, 420, 520);
+                glow.addColorStop(0, 'rgba(34,229,122,0.28)');
+                glow.addColorStop(1, 'rgba(34,229,122,0)');
+                ctx.fillStyle = glow;
+                ctx.fillRect(0, 0, W, H);
+
+                // Outer Gold/Emerald Frame
+                ctx.strokeStyle = '#22E57A';
+                ctx.lineWidth = 8;
+                ctx.strokeRect(36, 36, W - 72, H - 72);
+                ctx.strokeStyle = 'rgba(251,191,36,0.65)';
+                ctx.lineWidth = 3;
+                ctx.strokeRect(52, 52, W - 104, H - 104);
+
+                // Top Header Pill
+                ctx.fillStyle = '#22E57A';
+                ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText('★  EBONYI STATE 2027 • PDP  ★', W / 2, 130);
+
+                ctx.fillStyle = '#FDE68A';
+                ctx.font = '900 58px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText('I STAND WITH', W / 2, 215);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '900 72px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText('ANYICHUKS 2027', W / 2, 295);
+
+                // Circular Selfie / Monogram Frame
+                const cx = W / 2, cy = 545, rad = 185;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(cx, cy, rad + 12, 0, Math.PI * 2);
+                ctx.fillStyle = '#22E57A';
+                ctx.fill();
+                ctx.beginPath();
+                ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+                ctx.clip();
+                if (supporterSelfieImg) {
+                    const ratio = Math.max((rad * 2) / supporterSelfieImg.width, (rad * 2) / supporterSelfieImg.height);
+                    const dw = supporterSelfieImg.width * ratio;
+                    const dh = supporterSelfieImg.height * ratio;
+                    ctx.drawImage(supporterSelfieImg, cx - dw / 2, cy - dh / 2, dw, dh);
+                } else {
+                    ctx.fillStyle = '#0D1F17';
+                    ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+                    const initials = name.split(' ').map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+                    ctx.fillStyle = '#22E57A';
+                    ctx.font = '900 130px "Plus Jakarta Sans", sans-serif';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(initials || 'A', cx, cy + 8);
+                    ctx.textBaseline = 'alphabetic';
+                }
+                ctx.restore();
+
+                // Role Badge
+                ctx.fillStyle = 'rgba(34,229,122,0.18)';
+                ctx.fillRect(W / 2 - 280, 770, 560, 58);
+                ctx.strokeStyle = '#22E57A';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(W / 2 - 280, 770, 560, 58);
+                ctx.fillStyle = '#22E57A';
+                ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(role.toUpperCase(), W / 2, 809);
+
+                // Supporter Name & LGA
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '900 54px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(name.toUpperCase().slice(0, 26), W / 2, 910);
+
+                ctx.fillStyle = '#FDE68A';
+                ctx.font = '700 34px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText(`📍 ${lga.toUpperCase()}`, W / 2, 972);
+
+                // Bottom Movement Manifesto Stamp
+                ctx.fillStyle = 'rgba(255,255,255,0.08)';
+                ctx.fillRect(88, 1045, W - 176, 175);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText('DR. IFEANYI CHUKWUMA ODII', W / 2, 1110);
+                ctx.fillStyle = '#22E57A';
+                ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+                ctx.fillText('ANYI GA EMEYA — FOR GOVERNOR EBONYI 2027', W / 2, 1160);
+                ctx.fillStyle = '#A1A1AA';
+                ctx.font = '600 24px "JetBrains Mono", monospace';
+                ctx.fillText('anyigaemeya.org/live-feed', W / 2, 1272);
+            };
+            window.downloadSupporterCard = function () {
+                const canvas = document.getElementById('supporter-card-canvas');
+                if (!canvas) return;
+                const a = document.createElement('a');
+                a.download = 'ANYI-GA-EMEYA-2027-Card.png';
+                a.href = canvas.toDataURL('image/png');
+                a.click();
+            };
+            window.shareSupporterCard = async function () {
+                const canvas = document.getElementById('supporter-card-canvas');
+                const shareMsg = 'I stand with Dr. Ifeanyi Chukwuma Odii (ANYICHUKS) for Governor of Ebonyi State 2027! Create your Supporter Card & follow live updates at https://anyigaemeya.org/live-feed';
+                if (canvas && navigator.canShare) {
+                    try {
+                        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+                        const file = new File([blob], 'ANYI-GA-EMEYA-2027-Card.png', { type: 'image/png' });
+                        if (navigator.canShare({ files: [file] })) {
+                            await navigator.share({ title: 'ANYI GA EMEYA 2027', text: shareMsg, files: [file] });
+                            return;
+                        }
+                    } catch {}
+                }
+                window.downloadSupporterCard();
+                window.open('https://wa.me/?text=' + encodeURIComponent(shareMsg), '_blank', 'noopener');
+            };
+
+            // Initial load + High-Traffic Friendly Auto-Refresh (live frames every 4s, feed/pulse every 15s)
             window.loadFeed(true);
+            window.loadLgaPulse();
+            window.loadEc8a();
             setInterval(() => {
                 document.querySelectorAll('img[data-live-stream-id]').forEach(img => {
                     const base = img.src.split('?')[0];
                     img.src = `${base}?t=${Date.now()}`;
                 });
-            }, 3000);
+            }, 4000);
             setInterval(() => {
                 if (!window.__isBroadcasting) {
                     window.loadFeed(false);
+                    window.loadLgaPulse();
                 }
             }, 15000);
         })();
