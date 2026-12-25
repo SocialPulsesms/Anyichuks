@@ -123,10 +123,10 @@
                 <div id="ai-empty-hero" class="my-auto py-4 sm:py-6 flex flex-col items-center text-center space-y-6">
                     <div class="space-y-2 max-w-lg">
                         <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
-                            Ask Anything About <span class="text-[#22E57A]">Anyichuks 2027</span>
+                            Ask <span class="text-[#22E57A]">Anyichuks AI</span> Anything
                         </h2>
                         <p class="text-sm sm:text-base text-zinc-400">
-                            Instant, intelligent answers &amp; live data charts in English, Igbo, or Pidgin.
+                            Direct, intelligent answers to your exact question — in English, Igbo, or Pidgin.
                         </p>
                     </div>
 
@@ -319,25 +319,103 @@
 
             function renderMarkdown(rawText) {
                 const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
-                let html = '', inList = false;
+                let html = '';
+                let listType = null; // 'ul' | 'ol'
+                let i = 0;
+
+                const closeList = () => {
+                    if (listType === 'ul') html += '</ul>';
+                    else if (listType === 'ol') html += '</ol>';
+                    listType = null;
+                };
+
                 const inline = (t) => escHtml(t)
+                    .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-white/10 text-[#22E57A] font-mono text-[13px]">$1</code>')
                     .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
                     .replace(/\*(.+?)\*/g, '<em class="text-amber-200">$1</em>');
-                for (const rl of lines) {
-                    const l = rl.trim();
-                    if (!l) { if (inList) { html += '</ul>'; inList = false; } continue; }
-                    if (/^[-•*]\s+/.test(l)) {
-                        if (!inList) { html += '<ul class="space-y-2 my-2.5">'; inList = true; }
-                        html += `<li class="flex items-start gap-2.5 text-zinc-100"><span class="w-2 h-2 rounded-full bg-[#22E57A] mt-2.5 shrink-0"></span><span>${inline(l.replace(/^[-•*]\s+/, ''))}</span></li>`;
-                    } else if (/^#{1,3}\s+/.test(l)) {
-                        if (inList) { html += '</ul>'; inList = false; }
-                        html += `<h4 class="text-sm font-extrabold text-[#22E57A] uppercase tracking-wider pt-2">${inline(l.replace(/^#{1,3}\s+/, ''))}</h4>`;
+
+                while (i < lines.length) {
+                    const l = lines[i].trim();
+
+                    if (!l) {
+                        closeList();
+                        i++;
+                        continue;
+                    }
+
+                    // Fenced code block detection
+                    if (l.startsWith('```')) {
+                        closeList();
+                        i++;
+                        const codeLines = [];
+                        while (i < lines.length && !lines[i].trim().startsWith('```')) {
+                            codeLines.push(lines[i]);
+                            i++;
+                        }
+                        if (i < lines.length) i++;
+                        html += `<pre class="overflow-x-auto my-2.5 p-3.5 rounded-xl bg-black/60 border border-white/12 text-xs sm:text-sm font-mono text-[#22E57A] leading-relaxed"><code>${escHtml(codeLines.join('\n'))}</code></pre>`;
+                        continue;
+                    }
+
+                    if (/^---+$/.test(l)) {
+                        closeList();
+                        html += '<hr class="border-white/12 my-3">';
+                        i++;
+                        continue;
+                    }
+
+                    // Markdown table detection
+                    if (l.includes('|') && i + 1 < lines.length && /^\|?[\s:-]+\|[\s|:-]+$/.test(lines[i + 1].trim())) {
+                        closeList();
+                        const parseCells = (row) => row.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                        const headers = parseCells(l);
+                        i += 2;
+                        let bodyRows = '';
+                        while (i < lines.length && lines[i].trim().includes('|')) {
+                            const cells = parseCells(lines[i].trim());
+                            bodyRows += '<tr class="border-t border-white/10">' +
+                                cells.map(c => `<td class="px-3 py-2 text-sm text-zinc-200">${inline(c)}</td>`).join('') +
+                                '</tr>';
+                            i++;
+                        }
+                        html += `<div class="overflow-x-auto my-2.5 rounded-xl border border-white/12 bg-black/35">
+                            <table class="w-full text-left border-collapse">
+                                <thead class="bg-white/[0.06]">
+                                    <tr>${headers.map(h => `<th class="px-3 py-2 text-xs font-extrabold uppercase tracking-wider text-[#22E57A]">${inline(h)}</th>`).join('')}</tr>
+                                </thead>
+                                <tbody>${bodyRows}</tbody>
+                            </table>
+                        </div>`;
+                        continue;
+                    }
+
+                    if (/^#{1,3}\s+/.test(l)) {
+                        closeList();
+                        html += `<h4 class="text-base font-extrabold text-white pt-2 pb-0.5">${inline(l.replace(/^#{1,3}\s+/, ''))}</h4>`;
+                    } else if (/^>\s+/.test(l)) {
+                        closeList();
+                        html += `<blockquote class="border-l-2 border-[#22E57A] pl-3.5 py-1 my-1.5 text-zinc-300 italic">${inline(l.replace(/^>\s+/, ''))}</blockquote>`;
+                    } else if (/^[-•*]\s+/.test(l)) {
+                        if (listType !== 'ul') {
+                            closeList();
+                            html += '<ul class="space-y-2 my-2">';
+                            listType = 'ul';
+                        }
+                        html += `<li class="flex items-start gap-2.5 text-zinc-100"><span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] mt-2.5 shrink-0"></span><span>${inline(l.replace(/^[-•*]\s+/, ''))}</span></li>`;
+                    } else if (/^\d+\.\s+/.test(l)) {
+                        if (listType !== 'ol') {
+                            closeList();
+                            html += '<ol class="space-y-2 my-2 list-decimal list-inside marker:text-[#22E57A] marker:font-bold">';
+                            listType = 'ol';
+                        }
+                        html += `<li class="text-zinc-100 leading-7">${inline(l.replace(/^\d+\.\s+/, ''))}</li>`;
                     } else {
-                        if (inList) { html += '</ul>'; inList = false; }
+                        closeList();
                         html += `<p class="text-zinc-100">${inline(l)}</p>`;
                     }
+                    i++;
                 }
-                if (inList) html += '</ul>';
+                closeList();
                 return html;
             }
 
@@ -407,10 +485,12 @@
 
             function appendAiBubble(data) {
                 const wrap = document.createElement('div');
-                wrap.className = 'flex flex-col max-w-[96%] sm:max-w-[90%] self-start items-start space-y-2.5 msg-pop';
-                const badge = data.summary_badge || 'Executive Brief';
+                wrap.className = 'flex flex-col max-w-[96%] sm:max-w-[92%] self-start items-start space-y-2 msg-pop';
                 const rawReply = String(data.reply || '');
                 const chartHtml = renderChart(data.chart);
+                const badgeHtml = data.summary_badge
+                    ? `<span class="px-2.5 py-0.5 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[11px] font-extrabold text-[#22E57A]">${escHtml(data.summary_badge)}</span>`
+                    : `<span class="text-xs font-extrabold text-[#22E57A] tracking-wide">Anyichuks AI</span>`;
                 const ctaHtml = (data.cta && data.cta.url && data.cta.label)
                     ? `<div class="pt-3 mt-3 border-t border-white/10">
                            <a href="${escHtml(data.cta.url)}" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A] text-[#22E57A] hover:text-[#04120B] border border-[#22E57A]/40 text-xs sm:text-sm font-extrabold transition-colors">
@@ -421,7 +501,7 @@
 
                 wrap.innerHTML = `
                     <div class="flex items-center gap-2 ml-1 flex-wrap">
-                        <span class="px-2.5 py-0.5 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[11px] font-extrabold text-[#22E57A]">${escHtml(badge)}</span>
+                        ${badgeHtml}
                         <button type="button" class="ai-listen-btn px-2 py-0.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 cursor-pointer">🔊 Listen</button>
                         <button type="button" class="ai-copy-btn px-2 py-0.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 cursor-pointer">📋 Copy</button>
                     </div>
@@ -496,27 +576,25 @@
                         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                         body: JSON.stringify({
                             message: clean + langHint,
-                            history: chatHistory.slice(-8),
+                            history: chatHistory.slice(-20),
                         }),
                     });
                     document.getElementById('ai-typing-indicator')?.remove();
                     const data = await res.json().catch(() => ({}));
                     if (res.ok && data.reply) {
                         chatHistory.push({ role: 'user', text: clean });
-                        chatHistory.push({ role: 'model', text: String(data.reply) });
-                        if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
+                        chatHistory.push({ role: 'model', text: String(data.reply).slice(0, 1900) });
+                        if (chatHistory.length > 24) chatHistory = chatHistory.slice(-24);
                         appendAiBubble(data);
                     } else {
                         appendAiBubble({
                             reply: data.reply || data.error || 'Please try asking again in a moment.',
-                            summary_badge: 'Retry',
                         });
                     }
                 } catch {
                     document.getElementById('ai-typing-indicator')?.remove();
                     appendAiBubble({
-                        reply: 'Network connection interrupted. Check your internet and tap send again.',
-                        summary_badge: 'Offline Notice',
+                        reply: 'Network connection interrupted. Check your internet and tap Ask again.',
                     });
                 } finally {
                     isAiBusy = false;

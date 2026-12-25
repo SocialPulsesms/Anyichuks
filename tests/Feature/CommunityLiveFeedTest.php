@@ -384,31 +384,40 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     @unlink(public_path(ltrim($sheetPath, '/')));
 });
 
-test('executive AI representative supports multi-turn history and returns structured chart and follow-ups', function () {
+test('direct conversational AI supports 20-turn memory, stays on topic, and extracts on-demand charts safely', function () {
     // Empty message rejected
     $this->postJson('/api/ai-chat', ['message' => ''])->assertStatus(422);
 
-    // Structured quantitative question returns reply + summary_badge + chart + 3 follow_ups + safe CTA
-    $res = $this->postJson('/api/ai-chat', [
-        'message' => 'How will Dr. Odii create 40,000 youth jobs in Ebonyi?',
-        'history' => [
-            ['role' => 'user', 'text' => 'Hello'],
-            ['role' => 'model', 'text' => 'Welcome to ANYI GA EMEYA 2027!'],
-        ],
+    // Specific question about Engr. Felix Igboke stays strictly on Felix Igboke & OHANIVO (zero forced badges or off-topic follow-ups)
+    $felixRes = $this->postJson('/api/ai-chat', [
+        'message' => 'Do you think Felix Igboke has a chance to win in OHANIVO?',
+        'history' => array_fill(0, 10, ['role' => 'user', 'text' => 'Earlier context turn']),
     ]);
 
-    $res->assertStatus(200)
-        ->assertJsonStructure([
-            'reply',
-            'summary_badge',
-            'chart' => ['title', 'items'],
-            'follow_ups',
-            'cta' => ['label', 'url'],
-            'engine',
-        ]);
+    $felixRes->assertStatus(200)
+        ->assertJsonStructure(['reply', 'chart', 'follow_ups', 'cta', 'engine'])
+        ->assertJsonPath('summary_badge', null)
+        ->assertJsonPath('follow_ups', [])
+        ->assertJsonPath('cta', null);
 
-    expect(count($res->json('follow_ups')))->toBeGreaterThanOrEqual(2);
-    expect($res->json('cta.url'))->toStartWith('/');
+    expect($felixRes->json('reply'))->toContain('Felix Ogbonnaya Igboke');
+    expect($felixRes->json('reply'))->toContain('OHANIVO');
+    expect($felixRes->json('reply'))->not->toContain('140+ free furnished');
+
+    // Quantitative job breakdown returns on-demand chart
+    $jobRes = $this->postJson('/api/ai-chat', [
+        'message' => 'Give me a chart breakdown of the 40,000 youth jobs plan',
+    ])->assertStatus(200);
+    expect($jobRes->json('chart.items'))->toHaveCount(3);
+
+    // Markdown fenced ```chart block extraction & sanitization
+    $service = app(\App\Services\AnyichuksAiService::class);
+    $parsed = $service->extractChartFromMarkdown(
+        "Here is the direct answer.\n\n```chart\n{\"title\":\"Vote Share\",\"items\":[{\"label\":\"Zone A\",\"value\":65,\"display\":\"65%\",\"color\":\"emerald\"},{\"label\":\"Zone B\",\"value\":35,\"display\":\"35%\",\"color\":\"invalid_color\"}]}\n```"
+    );
+    expect($parsed['reply'])->toBe('Here is the direct answer.');
+    expect($parsed['chart']['title'])->toBe('Vote Share');
+    expect($parsed['chart']['items'][1]['color'])->toBe('emerald');
 });
 
 test('admin moderation endpoints enforce authentication and allow pin/verify/delete', function () {

@@ -1306,25 +1306,51 @@
 
             const formatAiMd = (raw) => {
                 const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
-                let out = '', inList = false;
+                let out = '', listType = null, i = 0;
+                const closeList = () => {
+                    if (listType === 'ul') out += '</ul>';
+                    else if (listType === 'ol') out += '</ol>';
+                    listType = null;
+                };
                 const inl = (t) => escAi(t)
+                    .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-white/10 text-[#22E57A] font-mono text-xs">$1</code>')
                     .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
                     .replace(/\*(.+?)\*/g, '<em class="text-amber-200">$1</em>');
-                for (const rl of lines) {
-                    const l = rl.trim();
-                    if (!l) { if (inList) { out += '</ul>'; inList = false; } continue; }
-                    if (/^[-•*]\s+/.test(l)) {
-                        if (!inList) { out += '<ul class="space-y-1.5 my-1.5">'; inList = true; }
+                while (i < lines.length) {
+                    const l = lines[i].trim();
+                    if (!l) { closeList(); i++; continue; }
+                    if (l.includes('|') && i + 1 < lines.length && /^\|?[\s:-]+\|[\s|:-]+$/.test(lines[i + 1].trim())) {
+                        closeList();
+                        const cells = (row) => row.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+                        const hdrs = cells(l);
+                        i += 2;
+                        let body = '';
+                        while (i < lines.length && lines[i].trim().includes('|')) {
+                            body += '<tr class="border-t border-white/10">' + cells(lines[i].trim()).map(c => `<td class="px-2.5 py-1.5 text-xs text-zinc-200">${inl(c)}</td>`).join('') + '</tr>';
+                            i++;
+                        }
+                        out += `<div class="overflow-x-auto my-2 rounded-xl border border-white/10 bg-black/40"><table class="w-full text-left border-collapse"><thead class="bg-white/[0.06]"><tr>${hdrs.map(h => `<th class="px-2.5 py-1.5 text-[11px] font-extrabold uppercase text-[#22E57A]">${inl(h)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+                        continue;
+                    }
+                    if (/^#{1,3}\s+/.test(l)) {
+                        closeList();
+                        out += `<h5 class="text-sm font-extrabold text-white pt-1.5">${inl(l.replace(/^#{1,3}\s+/, ''))}</h5>`;
+                    } else if (/^>\s+/.test(l)) {
+                        closeList();
+                        out += `<blockquote class="border-l-2 border-[#22E57A] pl-3 py-0.5 my-1 text-zinc-300 italic">${inl(l.replace(/^>\s+/, ''))}</blockquote>`;
+                    } else if (/^[-•*]\s+/.test(l)) {
+                        if (listType !== 'ul') { closeList(); out += '<ul class="space-y-1.5 my-1.5">'; listType = 'ul'; }
                         out += `<li class="flex items-start gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] mt-2 shrink-0"></span><span>${inl(l.replace(/^[-•*]\s+/, ''))}</span></li>`;
-                    } else if (/^#{1,3}\s+/.test(l)) {
-                        if (inList) { out += '</ul>'; inList = false; }
-                        out += `<h5 class="text-xs font-extrabold text-[#22E57A] uppercase tracking-wider pt-1.5">${inl(l.replace(/^#{1,3}\s+/, ''))}</h5>`;
+                    } else if (/^\d+\.\s+/.test(l)) {
+                        if (listType !== 'ol') { closeList(); out += '<ol class="space-y-1.5 my-1.5 list-decimal list-inside marker:text-[#22E57A] marker:font-bold">'; listType = 'ol'; }
+                        out += `<li class="leading-relaxed">${inl(l.replace(/^\d+\.\s+/, ''))}</li>`;
                     } else {
-                        if (inList) { out += '</ul>'; inList = false; }
+                        closeList();
                         out += `<p class="leading-relaxed">${inl(l)}</p>`;
                     }
+                    i++;
                 }
-                if (inList) out += '</ul>';
+                closeList();
                 return out;
             };
 
@@ -1387,14 +1413,14 @@
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
-                    body: JSON.stringify({ message: message, history: window.__campaignAiHistory.slice(-8) })
+                    body: JSON.stringify({ message: message, history: window.__campaignAiHistory.slice(-20) })
                 });
                 const data = await res.json();
-                const reply = data.reply || "Dr. Odii appreciates your interest. Please join the movement as a volunteer!";
+                const reply = data.reply || "Please try asking again in a moment.";
 
                 window.__campaignAiHistory.push({ role: 'user', text: message });
-                window.__campaignAiHistory.push({ role: 'model', text: String(reply) });
-                if (window.__campaignAiHistory.length > 16) window.__campaignAiHistory = window.__campaignAiHistory.slice(-16);
+                window.__campaignAiHistory.push({ role: 'model', text: String(reply).slice(0, 1900) });
+                if (window.__campaignAiHistory.length > 24) window.__campaignAiHistory = window.__campaignAiHistory.slice(-24);
 
                 const loadEl = document.getElementById(loadingId);
                 if (loadEl) loadEl.remove();

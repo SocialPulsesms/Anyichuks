@@ -34,10 +34,10 @@ Route::get('/contact', function () {
 
 Route::post('/api/ai-chat', function (Request $request, \App\Services\AnyichuksAiService $aiService) {
     $validated = $request->validate([
-        'message' => 'required|string|min:1|max:1200',
-        'history' => 'nullable|array|max:12',
+        'message' => 'required|string|min:1|max:2500',
+        'history' => 'nullable|array|max:24',
         'history.*.role' => 'nullable|string|in:user,model,assistant',
-        'history.*.text' => 'nullable|string|max:1000',
+        'history.*.text' => 'nullable|string|max:2000',
     ]);
 
     $history = array_map(function ($turn) {
