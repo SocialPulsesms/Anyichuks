@@ -545,7 +545,7 @@ Return a JSON object exactly with the following keys. Do not include any markdow
   \"summary\": \"1-2 sentence objective summary of the mention\"
 }";
 
-                $response = Http::post("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={$apiKey}", [
+                $response = Http::timeout(10)->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
                     'contents' => [
                         ['parts' => [['text' => $prompt]]]
                     ],

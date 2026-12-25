@@ -93,42 +93,55 @@
             <!-- Left Side: Interactive AI Assistant Console (lg:col-span-7) -->
             <div class="lg:col-span-7 flex flex-col bg-[#0B1410]/95 backdrop-blur-xl border border-[#22E57A]/20 rounded-3xl overflow-hidden shadow-2xl h-[490px] sm:h-[580px] lg:h-[640px]">
                 <!-- AI Console Header -->
-                <div class="bg-white/5 border-b border-white/10 px-6 py-4 flex items-center justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="relative w-10 h-10 rounded-full bg-amber-400/10 flex items-center justify-center border border-amber-400/30 overflow-hidden shrink-0">
-                            <span class="text-amber-400 font-black text-sm">AI</span>
-                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-black animate-ping"></span>
-                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-black"></span>
+                <div class="bg-gradient-to-r from-[#0F2018] via-[#0B1611] to-[#0E1B15] border-b border-[#22E57A]/20 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="relative w-10 h-10 rounded-full bg-gradient-to-br from-[#22E57A]/25 to-amber-400/20 flex items-center justify-center border border-[#22E57A]/45 shrink-0 shadow-[0_0_18px_rgba(34,229,122,0.22)]">
+                            <span class="text-[#22E57A] font-black text-xs tracking-tight">AI</span>
+                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 bg-[#22E57A] rounded-full border-2 border-[#060B09]"></span>
                         </div>
-                        <div class="flex flex-col">
-                            <h2 class="text-sm font-bold tracking-wider text-white uppercase">Anyichuks AI Representative</h2>
-                            <span class="text-[10px] text-amber-400/80 font-semibold tracking-widest uppercase">Verified Executive Agent</span>
+                        <div class="flex flex-col min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h2 class="text-xs sm:text-sm font-extrabold tracking-wide text-white truncate">Anyichuks Executive AI</h2>
+                                <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[9px] font-black uppercase tracking-wider text-[#22E57A]">Gemini 2.5</span>
+                            </div>
+                            <span class="text-[10px] text-zinc-400 font-semibold truncate">Policy Strategist • English, Igbo &amp; Pidgin • Multi-Turn Memory</span>
                         </div>
                     </div>
-                    <span class="text-[11px] bg-white/5 px-2.5 py-1 rounded-full text-gray-300 font-medium">Online</span>
+                    <button type="button" id="ai-reset-btn"
+                        class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-bold text-zinc-300 hover:text-white transition-colors shrink-0 cursor-pointer"
+                        title="Start a fresh conversation">
+                        ↺ New Chat
+                    </button>
                 </div>
 
                 <!-- Chat Messages Area -->
-                <div id="ai-chat-messages" class="flex-grow overflow-y-auto p-6 space-y-4 flex flex-col">
+                <div id="ai-chat-messages" class="flex-grow overflow-y-auto p-4 sm:p-6 space-y-4 flex flex-col">
                     <!-- Initial AI Welcome Bubble -->
-                    <div class="flex flex-col items-start max-w-[85%] self-start animate-fade-in">
-                        <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1 ml-2">Anyichuks AI</span>
-                        <div class="bg-white/5 text-gray-200 px-4 py-3 rounded-2xl rounded-tl-none border border-white/5 shadow-md leading-relaxed text-sm">
-                            Welcome! I am the Executive AI Representative for Dr. Ifeanyi Chukwuma Odii. Ask me about his business ventures, extensive philanthropy (Ebele and Anyichuks Foundation), political reforms, or how to reach out to him directly.
+                    <div class="flex flex-col items-start max-w-[92%] sm:max-w-[88%] self-start space-y-2">
+                        <div class="flex items-center gap-2 ml-1">
+                            <span class="text-[10px] text-[#22E57A] font-extrabold uppercase tracking-wider">Anyichuks Executive AI</span>
+                            <span class="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[9px] font-bold text-zinc-300">Live Context Ready</span>
+                        </div>
+                        <div class="bg-gradient-to-br from-white/[0.06] to-white/[0.03] text-zinc-100 px-4 py-3.5 rounded-2xl rounded-tl-none border border-[#22E57A]/20 shadow-lg leading-relaxed text-sm space-y-2">
+                            <p class="font-semibold text-white">Welcome to the Official Executive AI Desk for Dr. Ifeanyi Chukwuma Odii (Anyichuks).</p>
+                            <p class="text-zinc-300 text-xs sm:text-sm">Ask me tough, detailed questions in <strong>English, Asụsụ Igbo, or Pidgin</strong>—about his 2027 economic blueprint, how he plans to fund 40,000 jobs, Orient Global &amp; Ultimus Holdings, the Ebele &amp; Anyichuks Foundation, or today's latest headlines.</p>
                         </div>
                     </div>
                 </div>
 
                 <!-- AI Quick-Start Prompts Container -->
-                <div class="px-6 py-3 bg-black/25 border-t border-white/5 flex flex-wrap gap-2 overflow-x-auto shrink-0 select-none">
-                    <button class="quick-prompt-btn text-xs bg-white/5 hover:bg-amber-400 hover:text-black border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 duration-200">
-                        What are Dr. Odii's key businesses?
+                <div class="px-4 sm:px-6 py-2.5 bg-black/30 border-t border-white/5 flex gap-2 overflow-x-auto shrink-0 select-none whitespace-nowrap">
+                    <button type="button" class="quick-prompt-btn text-[11px] font-semibold bg-white/[0.05] hover:bg-[#22E57A] hover:text-[#04120B] border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 cursor-pointer">
+                        📊 How will Dr. Odii fund 40,000 jobs in Ebonyi?
                     </button>
-                    <button class="quick-prompt-btn text-xs bg-white/5 hover:bg-amber-400 hover:text-black border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 duration-200">
-                        Tell me about his philanthropic achievements.
+                    <button type="button" class="quick-prompt-btn text-[11px] font-semibold bg-white/[0.05] hover:bg-[#22E57A] hover:text-[#04120B] border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 cursor-pointer">
+                        🏠 Show his Foundation's verified impact
                     </button>
-                    <button class="quick-prompt-btn text-xs bg-white/5 hover:bg-amber-400 hover:text-black border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 duration-200">
-                        What is his political background in Ebonyi?
+                    <button type="button" class="quick-prompt-btn text-[11px] font-semibold bg-white/[0.05] hover:bg-[#22E57A] hover:text-[#04120B] border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 cursor-pointer">
+                        📰 What is the latest news about Anyichuks?
+                    </button>
+                    <button type="button" class="quick-prompt-btn text-[11px] font-semibold bg-white/[0.05] hover:bg-[#22E57A] hover:text-[#04120B] border border-white/10 rounded-full px-3.5 py-1.5 transition-all active:scale-95 cursor-pointer">
+                        🇳🇬 Kedu atụmatụ Dr. Odii maka 2027?
                     </button>
                 </div>
 
@@ -292,118 +305,235 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             
-            // --- AI AGENT INTERACTIVE CONSOLE LOGIC ---
+            // --- EXECUTIVE AI AGENT CONSOLE LOGIC (MULTI-TURN + RICH MARKDOWN + VISUAL CHARTS) ---
             const chatMessagesContainer = document.getElementById('ai-chat-messages');
             const chatForm = document.getElementById('ai-chat-form');
             const chatInput = document.getElementById('ai-chat-input');
             const quickPromptBtns = document.querySelectorAll('.quick-prompt-btn');
+            const resetBtn = document.getElementById('ai-reset-btn');
+            let chatHistory = [];
+            let isAiBusy = false;
 
-            // Helper: Scroll Chat to Bottom
-            function scrollChatToBottom() {
-                chatMessagesContainer.scrollTo({
-                    top: chatMessagesContainer.scrollHeight,
-                    behavior: 'smooth'
-                });
+            const escHtml = (s) => String(s ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
+            function renderExecutiveMarkdown(rawText) {
+                const lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+                let html = '';
+                let inList = false;
+
+                const formatInline = (txt) => escHtml(txt)
+                    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
+                    .replace(/\*(.+?)\*/g, '<em class="text-amber-200">$1</em>');
+
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+                    if (!line) {
+                        if (inList) { html += '</ul>'; inList = false; }
+                        continue;
+                    }
+                    if (/^[-•*]\s+/.test(line)) {
+                        if (!inList) { html += '<ul class="space-y-1.5 my-2">'; inList = true; }
+                        html += `<li class="flex items-start gap-2 text-zinc-200"><span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] mt-2 shrink-0"></span><span>${formatInline(line.replace(/^[-•*]\s+/, ''))}</span></li>`;
+                    } else if (/^#{1,3}\s+/.test(line)) {
+                        if (inList) { html += '</ul>'; inList = false; }
+                        html += `<h4 class="text-xs sm:text-sm font-extrabold text-[#22E57A] uppercase tracking-wider pt-2">${formatInline(line.replace(/^#{1,3}\s+/, ''))}</h4>`;
+                    } else {
+                        if (inList) { html += '</ul>'; inList = false; }
+                        html += `<p class="leading-relaxed text-zinc-200">${formatInline(line)}</p>`;
+                    }
+                }
+                if (inList) html += '</ul>';
+                return html;
             }
 
-            // Append Message Bubble to Chat
-            function appendMessage(senderName, text, isUser = false) {
-                const messageBubble = document.createElement('div');
-                messageBubble.className = `flex flex-col max-w-[85%] ${isUser ? 'self-end items-end' : 'self-start items-start'} animate-fade-in`;
-                
-                const label = document.createElement('span');
-                label.className = `text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1 ${isUser ? 'mr-2' : 'ml-2'}`;
-                label.textContent = senderName;
-                
-                const textBubble = document.createElement('div');
-                textBubble.className = isUser 
-                    ? `bg-amber-400 text-black px-4 py-3 rounded-2xl rounded-tr-none font-medium shadow-md leading-relaxed text-sm`
-                    : `bg-white/5 text-gray-200 px-4 py-3 rounded-2xl rounded-tl-none border border-white/5 shadow-md leading-relaxed text-sm whitespace-pre-line`;
-                
-                textBubble.textContent = text;
-                
-                messageBubble.appendChild(label);
-                messageBubble.appendChild(textBubble);
-                chatMessagesContainer.appendChild(messageBubble);
+            function renderChartCard(chart) {
+                if (!chart || !Array.isArray(chart.items) || chart.items.length < 2) return '';
+                const maxVal = Math.max(...chart.items.map(i => Number(i.value) || 0), 1);
+                const palette = {
+                    emerald: { bar: 'from-[#22E57A] to-emerald-400', text: 'text-[#22E57A]' },
+                    amber: { bar: 'from-amber-400 to-yellow-300', text: 'text-amber-300' },
+                    cyan: { bar: 'from-cyan-400 to-sky-300', text: 'text-cyan-300' },
+                    rose: { bar: 'from-rose-500 to-pink-400', text: 'text-rose-300' },
+                };
+                const rows = chart.items.map(it => {
+                    const pct = Math.max(8, Math.min(100, Math.round((Number(it.value) / maxVal) * 100)));
+                    const c = palette[it.color] || palette.emerald;
+                    return `
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-between gap-2 text-[11px]">
+                                <span class="text-zinc-200 font-semibold truncate">${escHtml(it.label)}</span>
+                                <span class="font-mono font-extrabold ${c.text} shrink-0">${escHtml(it.display)}</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                                <div class="h-full rounded-full bg-gradient-to-r ${c.bar} transition-all duration-700" style="width:${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="mt-3 p-3.5 rounded-2xl bg-black/45 border border-[#22E57A]/25 space-y-2.5">
+                        <div>
+                            <div class="text-[11px] font-extrabold text-white tracking-wide">${escHtml(chart.title)}</div>
+                            ${chart.subtitle ? `<div class="text-[10px] text-zinc-400">${escHtml(chart.subtitle)}</div>` : ''}
+                        </div>
+                        <div class="space-y-2.5">${rows}</div>
+                    </div>
+                `;
+            }
+
+            function scrollChatToBottom() {
+                chatMessagesContainer.scrollTo({ top: chatMessagesContainer.scrollHeight, behavior: 'smooth' });
+            }
+
+            function appendUserMessage(text) {
+                const wrap = document.createElement('div');
+                wrap.className = 'flex flex-col max-w-[85%] self-end items-end';
+                wrap.innerHTML = `
+                    <span class="text-[10px] text-zinc-400 font-bold uppercase tracking-wider mb-1 mr-2">You</span>
+                    <div class="bg-[#22E57A] text-[#04120B] px-4 py-2.5 rounded-2xl rounded-tr-none font-bold shadow-md leading-relaxed text-sm">${escHtml(text)}</div>
+                `;
+                chatMessagesContainer.appendChild(wrap);
                 scrollChatToBottom();
             }
 
-            // Add Typing Indicator
+            function appendExecutiveAiReply(data) {
+                const wrap = document.createElement('div');
+                wrap.className = 'flex flex-col max-w-[94%] sm:max-w-[90%] self-start items-start space-y-2';
+
+                const badge = data.summary_badge || 'Executive Briefing';
+                const chartHtml = renderChartCard(data.chart);
+                const ctaHtml = (data.cta && data.cta.url && data.cta.label)
+                    ? `<div class="pt-2.5 mt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
+                           <a href="${escHtml(data.cta.url)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A] text-[#22E57A] hover:text-[#04120B] border border-[#22E57A]/35 text-[11px] font-extrabold transition-colors">
+                               <span>${escHtml(data.cta.label)}</span><span>&rarr;</span>
+                           </a>
+                       </div>`
+                    : '';
+
+                const rawCopyText = String(data.reply || '');
+                wrap.innerHTML = `
+                    <div class="flex items-center gap-2 ml-1 flex-wrap">
+                        <span class="text-[10px] text-[#22E57A] font-extrabold uppercase tracking-wider">Anyichuks AI</span>
+                        <span class="px-2 py-0.5 rounded-full bg-amber-400/12 border border-amber-400/30 text-[9px] font-bold text-amber-300">${escHtml(badge)}</span>
+                        <button type="button" class="ai-copy-btn text-[10px] text-zinc-400 hover:text-white font-semibold cursor-pointer">Copy</button>
+                    </div>
+                    <div class="bg-gradient-to-br from-white/[0.06] to-white/[0.025] px-4 py-3.5 rounded-2xl rounded-tl-none border border-white/10 shadow-lg text-xs sm:text-sm space-y-2 w-full">
+                        ${renderExecutiveMarkdown(data.reply)}
+                        ${chartHtml}
+                        ${ctaHtml}
+                    </div>
+                `;
+
+                const copyBtn = wrap.querySelector('.ai-copy-btn');
+                copyBtn?.addEventListener('click', () => {
+                    navigator.clipboard?.writeText(rawCopyText).then(() => {
+                        copyBtn.textContent = '✓ Copied';
+                        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+                    }).catch(() => {});
+                });
+
+                // Render smart context-aware follow-up chips
+                if (Array.isArray(data.follow_ups) && data.follow_ups.length > 0) {
+                    const chipRow = document.createElement('div');
+                    chipRow.className = 'flex flex-wrap gap-1.5 pl-1 pt-0.5';
+                    data.follow_ups.forEach(q => {
+                        const btn = document.createElement('button');
+                        btn.type = 'button';
+                        btn.className = 'text-left text-[11px] font-semibold px-3 py-1.5 rounded-full bg-white/[0.04] hover:bg-[#22E57A]/20 border border-white/10 hover:border-[#22E57A]/50 text-zinc-300 hover:text-[#22E57A] transition-colors cursor-pointer';
+                        btn.textContent = q;
+                        btn.addEventListener('click', () => handleUserMessageSubmit(q));
+                        chipRow.appendChild(btn);
+                    });
+                    wrap.appendChild(chipRow);
+                }
+
+                chatMessagesContainer.appendChild(wrap);
+                scrollChatToBottom();
+            }
+
             function showTypingIndicator() {
                 const indicator = document.createElement('div');
                 indicator.id = 'ai-typing-indicator';
-                indicator.className = 'flex flex-col max-w-[85%] self-start items-start animate-fade-in';
-                
-                const label = document.createElement('span');
-                label.className = 'text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1 ml-2';
-                label.textContent = 'Anyichuks AI';
-
-                const textBubble = document.createElement('div');
-                textBubble.className = 'bg-white/5 px-4 py-3.5 rounded-2xl rounded-tl-none border border-white/5 shadow-md flex items-center gap-1';
-                textBubble.innerHTML = `
-                    <span class="w-1.5 h-1.5 bg-gray-400 rounded-full dot-bounce"></span>
-                    <span class="w-1.5 h-1.5 bg-gray-400 rounded-full dot-bounce"></span>
-                    <span class="w-1.5 h-1.5 bg-gray-400 rounded-full dot-bounce"></span>
+                indicator.className = 'flex flex-col max-w-[85%] self-start items-start';
+                indicator.innerHTML = `
+                    <span class="text-[10px] text-[#22E57A] font-extrabold uppercase tracking-wider mb-1 ml-1">Anyichuks AI</span>
+                    <div class="bg-white/[0.05] px-4 py-3 rounded-2xl rounded-tl-none border border-[#22E57A]/20 shadow-md flex items-center gap-2 text-xs text-zinc-300">
+                        <span class="flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 bg-[#22E57A] rounded-full dot-bounce"></span>
+                            <span class="w-1.5 h-1.5 bg-[#22E57A] rounded-full dot-bounce"></span>
+                            <span class="w-1.5 h-1.5 bg-[#22E57A] rounded-full dot-bounce"></span>
+                        </span>
+                        <span>Analyzing policy brief &amp; live data...</span>
+                    </div>
                 `;
-
-                indicator.appendChild(label);
-                indicator.appendChild(textBubble);
                 chatMessagesContainer.appendChild(indicator);
                 scrollChatToBottom();
             }
 
-            // Remove Typing Indicator
             function removeTypingIndicator() {
-                const indicator = document.getElementById('ai-typing-indicator');
-                if (indicator) {
-                    indicator.remove();
-                }
+                document.getElementById('ai-typing-indicator')?.remove();
             }
 
-            // Handle Submitting Inquiries to the AI Assistant via real Backend AI Endpoint
             async function handleUserMessageSubmit(messageText) {
-                if (!messageText.trim()) return;
+                const clean = String(messageText || '').trim();
+                if (!clean || isAiBusy) return;
+                isAiBusy = true;
 
-                // 1. Append User Message
-                appendMessage('You', messageText, true);
-
-                // 2. Show Typing Indicator
+                appendUserMessage(clean);
                 showTypingIndicator();
 
+                const historyToSend = chatHistory.slice(-8);
+
                 try {
-                    // 3. Fetch reply from the secure backend proxy
                     const response = await fetch('/api/ai-chat', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
+                            'Accept': 'application/json',
                             'X-CSRF-TOKEN': '{{ csrf_token() }}'
                         },
-                        body: JSON.stringify({ message: messageText })
+                        body: JSON.stringify({ message: clean, history: historyToSend })
                     });
-
-                    // Log developer debug warnings directly to console instead of showing them to visitors
-                    const debugNotice = response.headers.get('X-AI-Debug');
-                    if (debugNotice) {
-                        console.warn(`[Anyichuks AI Representative]: ${debugNotice}`);
-                    }
 
                     removeTypingIndicator();
 
                     if (response.ok) {
                         const data = await response.json();
-                        appendMessage('Anyichuks AI', data.reply, false);
+                        chatHistory.push({ role: 'user', text: clean });
+                        chatHistory.push({ role: 'model', text: String(data.reply || '') });
+                        if (chatHistory.length > 16) chatHistory = chatHistory.slice(-16);
+                        appendExecutiveAiReply(data);
                     } else {
                         const errorData = await response.json().catch(() => ({}));
-                        appendMessage('Anyichuks AI', errorData.reply || 'I am having trouble connecting to my cognitive networks. Please try again shortly.', false);
+                        appendExecutiveAiReply({
+                            reply: errorData.reply || errorData.error || 'I encountered a brief delay connecting to the Executive AI desk. Please try again.',
+                            summary_badge: 'Connection Notice',
+                        });
                     }
-
-                } catch (error) {
+                } catch {
                     removeTypingIndicator();
-                    appendMessage('Anyichuks AI', 'A connection error occurred. Please ensure your internet is active and try again.', false);
+                    appendExecutiveAiReply({
+                        reply: 'A connection blip occurred. Please check your internet connection and ask again.',
+                        summary_badge: 'Network Notice',
+                    });
+                } finally {
+                    isAiBusy = false;
                 }
             }
 
-            // Bind Form Submit
+            resetBtn?.addEventListener('click', () => {
+                chatHistory = [];
+                const firstWelcome = chatMessagesContainer.firstElementChild;
+                chatMessagesContainer.innerHTML = '';
+                if (firstWelcome) chatMessagesContainer.appendChild(firstWelcome);
+            });
+
             chatForm.addEventListener('submit', function (e) {
                 e.preventDefault();
                 const text = chatInput.value;
@@ -411,11 +541,9 @@
                 handleUserMessageSubmit(text);
             });
 
-            // Bind Quick Prompt Buttons
             quickPromptBtns.forEach(btn => {
                 btn.addEventListener('click', function () {
-                    const text = this.textContent.trim();
-                    handleUserMessageSubmit(text);
+                    handleUserMessageSubmit(this.textContent.replace(/^[\p{Emoji}\uFE0F\s]+/u, '').trim() || this.textContent.trim());
                 });
             });
 

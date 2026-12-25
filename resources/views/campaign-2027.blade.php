@@ -690,22 +690,25 @@
                 <div class="lg:col-span-7">
                     <div class="glass-card rounded-3xl overflow-hidden border border-amber-400/30 shadow-2xl">
                         <!-- Chat Header -->
-                        <div class="p-5 bg-black/60 border-b border-white/10 flex items-center justify-between">
-                            <div class="flex items-center gap-3">
-                                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 p-0.5">
-                                    <div class="w-full h-full bg-black rounded-full flex items-center justify-center text-amber-400 font-bold text-xs">
+                        <div class="p-4 sm:p-5 bg-gradient-to-r from-[#0E1E17] via-black/80 to-[#0C1813] border-b border-[#22E57A]/20 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-full bg-gradient-to-br from-[#22E57A] to-amber-400 p-0.5 shrink-0">
+                                    <div class="w-full h-full bg-black rounded-full flex items-center justify-center text-[#22E57A] font-black text-xs">
                                         AI
                                     </div>
                                 </div>
-                                <div>
+                                <div class="min-w-0">
                                     <div class="flex items-center gap-2">
-                                        <h4 class="font-bold text-white text-sm">"Ask Anyichuks" AI Campaign Representative</h4>
-                                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                        <h4 class="font-extrabold text-white text-xs sm:text-sm truncate">Anyichuks Executive AI Strategist</h4>
+                                        <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse shrink-0"></span>
                                     </div>
-                                    <p class="text-[11px] text-gray-400">Bilingual Engine • English & Asụsụ Igbo</p>
+                                    <p class="text-[11px] text-zinc-400 truncate">Gemini 2.5 • English, Igbo &amp; Pidgin • Charts &amp; Memory</p>
                                 </div>
                             </div>
-                            <span class="text-[11px] text-amber-400 font-mono font-bold">GEMINI POWERED</span>
+                            <button type="button" onclick="window.resetCampaignAiChat()"
+                                class="px-2.5 py-1 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[10px] text-zinc-300 font-bold shrink-0 cursor-pointer">
+                                ↺ Reset
+                            </button>
                         </div>
 
                         <!-- Chat Messages Window (Scrollable up and down smoothly on touch and mouse) -->
@@ -1292,12 +1295,68 @@
             if (sendBtnText) sendBtnText.textContent = '...';
 
             const chatWindow = document.getElementById('ai-chat-window');
+            window.__campaignAiHistory = window.__campaignAiHistory || [];
+
+            const escAi = (s) => String(s ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+
+            const formatAiMd = (raw) => {
+                const lines = String(raw || '').replace(/\r\n/g, '\n').split('\n');
+                let out = '', inList = false;
+                const inl = (t) => escAi(t)
+                    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white font-bold">$1</strong>')
+                    .replace(/\*(.+?)\*/g, '<em class="text-amber-200">$1</em>');
+                for (const rl of lines) {
+                    const l = rl.trim();
+                    if (!l) { if (inList) { out += '</ul>'; inList = false; } continue; }
+                    if (/^[-•*]\s+/.test(l)) {
+                        if (!inList) { out += '<ul class="space-y-1.5 my-1.5">'; inList = true; }
+                        out += `<li class="flex items-start gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] mt-2 shrink-0"></span><span>${inl(l.replace(/^[-•*]\s+/, ''))}</span></li>`;
+                    } else if (/^#{1,3}\s+/.test(l)) {
+                        if (inList) { out += '</ul>'; inList = false; }
+                        out += `<h5 class="text-xs font-extrabold text-[#22E57A] uppercase tracking-wider pt-1.5">${inl(l.replace(/^#{1,3}\s+/, ''))}</h5>`;
+                    } else {
+                        if (inList) { out += '</ul>'; inList = false; }
+                        out += `<p class="leading-relaxed">${inl(l)}</p>`;
+                    }
+                }
+                if (inList) out += '</ul>';
+                return out;
+            };
+
+            const renderAiChart = (chart) => {
+                if (!chart || !Array.isArray(chart.items) || chart.items.length < 2) return '';
+                const maxVal = Math.max(...chart.items.map(i => Number(i.value) || 0), 1);
+                const pal = {
+                    emerald: ['from-[#22E57A] to-emerald-400', 'text-[#22E57A]'],
+                    amber: ['from-amber-400 to-yellow-300', 'text-amber-300'],
+                    cyan: ['from-cyan-400 to-sky-300', 'text-cyan-300'],
+                    rose: ['from-rose-500 to-pink-400', 'text-rose-300'],
+                };
+                const rows = chart.items.map(it => {
+                    const pct = Math.max(8, Math.min(100, Math.round((Number(it.value) / maxVal) * 100)));
+                    const c = pal[it.color] || pal.emerald;
+                    return `<div class="space-y-1"><div class="flex justify-between gap-2 text-[11px]"><span class="text-zinc-200 font-semibold truncate">${escAi(it.label)}</span><span class="font-mono font-extrabold ${c[1]} shrink-0">${escAi(it.display)}</span></div><div class="w-full h-2 rounded-full bg-white/[0.06] overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r ${c[0]}" style="width:${pct}%"></div></div></div>`;
+                }).join('');
+                return `<div class="mt-2.5 p-3 rounded-2xl bg-black/50 border border-[#22E57A]/25 space-y-2"><div><div class="text-[11px] font-extrabold text-white">${escAi(chart.title)}</div>${chart.subtitle ? `<div class="text-[10px] text-zinc-400">${escAi(chart.subtitle)}</div>` : ''}</div><div class="space-y-2">${rows}</div></div>`;
+            };
+
+            window.resetCampaignAiChat = function () {
+                window.__campaignAiHistory = [];
+                const first = chatWindow.firstElementChild;
+                chatWindow.innerHTML = '';
+                if (first) chatWindow.appendChild(first);
+            };
 
             // Sanitize & Append User Message
-            const safeMsg = message.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const safeMsg = escAi(message);
             chatWindow.innerHTML += `
                 <div class="flex items-start justify-end gap-3">
-                    <div class="bg-amber-400 text-black font-semibold p-3.5 rounded-2xl rounded-tr-none text-xs max-w-lg leading-relaxed shadow-lg">
+                    <div class="bg-[#22E57A] text-[#04120B] font-bold p-3.5 rounded-2xl rounded-tr-none text-xs max-w-lg leading-relaxed shadow-lg">
                         ${safeMsg}
                     </div>
                 </div>
@@ -1309,12 +1368,12 @@
             const loadingId = 'ai-loading-' + Date.now();
             chatWindow.innerHTML += `
                 <div id="${loadingId}" class="flex items-start gap-3">
-                    <div class="w-8 h-8 rounded-full bg-amber-400/20 text-amber-400 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                        Odii
+                    <div class="w-8 h-8 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A] flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">
+                        AI
                     </div>
-                    <div class="bg-white/5 border border-white/10 p-3.5 rounded-2xl rounded-tl-none text-gray-400 text-xs flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                        <span>Dr. Odii AI is analyzing your question...</span>
+                    <div class="bg-white/5 border border-[#22E57A]/20 p-3.5 rounded-2xl rounded-tl-none text-zinc-300 text-xs flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-ping"></span>
+                        <span>Anyichuks Executive AI is preparing your brief...</span>
                     </div>
                 </div>
             `;
@@ -1325,34 +1384,60 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        'Accept': 'application/json',
                         'X-CSRF-TOKEN': '{{ csrf_token() }}'
                     },
-                    body: JSON.stringify({ message: message })
+                    body: JSON.stringify({ message: message, history: window.__campaignAiHistory.slice(-8) })
                 });
                 const data = await res.json();
                 const reply = data.reply || "Dr. Odii appreciates your interest. Please join the movement as a volunteer!";
 
+                window.__campaignAiHistory.push({ role: 'user', text: message });
+                window.__campaignAiHistory.push({ role: 'model', text: String(reply) });
+                if (window.__campaignAiHistory.length > 16) window.__campaignAiHistory = window.__campaignAiHistory.slice(-16);
+
                 const loadEl = document.getElementById(loadingId);
                 if (loadEl) loadEl.remove();
 
-                const safeReply = String(reply)
-                    .replace(/&/g, '&amp;')
-                    .replace(/</g, '&lt;')
-                    .replace(/>/g, '&gt;')
-                    .replace(/"/g, '&quot;')
-                    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-white">$1</strong>')
-                    .replace(/\n/g, '<br>');
+                const badgeHtml = data.summary_badge
+                    ? `<span class="inline-block px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/30 text-amber-300 text-[9px] font-black uppercase tracking-wider mb-1.5">${escAi(data.summary_badge)}</span>`
+                    : '';
+                const chartHtml = renderAiChart(data.chart);
+                const ctaHtml = (data.cta && data.cta.url && data.cta.label)
+                    ? `<div class="pt-2 mt-2 border-t border-white/10"><a href="${escAi(data.cta.url)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A] text-[#22E57A] hover:text-[#04120B] text-[11px] font-extrabold transition-colors">${escAi(data.cta.label)} &rarr;</a></div>`
+                    : '';
 
-                chatWindow.innerHTML += `
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-full bg-amber-400/20 text-amber-400 flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">
-                            Odii
-                        </div>
-                        <div class="bg-white/5 border border-white/10 p-4 rounded-2xl rounded-tl-none text-gray-200 text-xs sm:text-sm leading-relaxed max-w-full sm:max-w-xl space-y-2 break-words select-text shadow-lg">
-                            ${safeReply}
+                const msgNode = document.createElement('div');
+                msgNode.className = 'flex items-start gap-3';
+                msgNode.innerHTML = `
+                    <div class="w-8 h-8 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A] flex items-center justify-center text-[10px] font-black shrink-0 mt-0.5">
+                        AI
+                    </div>
+                    <div class="max-w-full sm:max-w-xl space-y-2 flex-1 min-w-0">
+                        <div class="bg-white/[0.05] border border-white/10 p-4 rounded-2xl rounded-tl-none text-zinc-200 text-xs sm:text-sm leading-relaxed space-y-2 break-words select-text shadow-lg">
+                            ${badgeHtml}
+                            ${formatAiMd(reply)}
+                            ${chartHtml}
+                            ${ctaHtml}
                         </div>
                     </div>
                 `;
+
+                if (Array.isArray(data.follow_ups) && data.follow_ups.length > 0) {
+                    const fRow = document.createElement('div');
+                    fRow.className = 'flex flex-wrap gap-1.5';
+                    data.follow_ups.forEach(q => {
+                        const b = document.createElement('button');
+                        b.type = 'button';
+                        b.className = 'text-left text-[11px] font-semibold px-3 py-1 rounded-full bg-white/[0.04] hover:bg-[#22E57A]/20 border border-white/10 hover:border-[#22E57A]/40 text-zinc-300 hover:text-[#22E57A] transition-colors cursor-pointer';
+                        b.textContent = q;
+                        b.addEventListener('click', () => window.sendQuickPrompt(q));
+                        fRow.appendChild(b);
+                    });
+                    msgNode.querySelector('.flex-1').appendChild(fRow);
+                }
+
+                chatWindow.appendChild(msgNode);
                 chatWindow.scrollTo({ top: chatWindow.scrollHeight, behavior: 'smooth' });
             } catch (err) {
                 const loadEl = document.getElementById(loadingId);

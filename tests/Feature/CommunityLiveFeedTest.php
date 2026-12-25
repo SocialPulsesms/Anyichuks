@@ -384,6 +384,33 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     @unlink(public_path(ltrim($sheetPath, '/')));
 });
 
+test('executive AI representative supports multi-turn history and returns structured chart and follow-ups', function () {
+    // Empty message rejected
+    $this->postJson('/api/ai-chat', ['message' => ''])->assertStatus(422);
+
+    // Structured quantitative question returns reply + summary_badge + chart + 3 follow_ups + safe CTA
+    $res = $this->postJson('/api/ai-chat', [
+        'message' => 'How will Dr. Odii create 40,000 youth jobs in Ebonyi?',
+        'history' => [
+            ['role' => 'user', 'text' => 'Hello'],
+            ['role' => 'model', 'text' => 'Welcome to ANYI GA EMEYA 2027!'],
+        ],
+    ]);
+
+    $res->assertStatus(200)
+        ->assertJsonStructure([
+            'reply',
+            'summary_badge',
+            'chart' => ['title', 'items'],
+            'follow_ups',
+            'cta' => ['label', 'url'],
+            'engine',
+        ]);
+
+    expect(count($res->json('follow_ups')))->toBeGreaterThanOrEqual(2);
+    expect($res->json('cta.url'))->toStartWith('/');
+});
+
 test('admin moderation endpoints enforce authentication and allow pin/verify/delete', function () {
     $post = CommunityPost::create([
         'author_name' => 'Citizen Reporter',

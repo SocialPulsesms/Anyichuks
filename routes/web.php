@@ -32,183 +32,22 @@ Route::get('/contact', function () {
     return view('contact');
 });
 
-Route::post('/api/ai-chat', function (Request $request) {
-    $userMessage = $request->input('message');
-    if (empty($userMessage)) {
-        return response()->json(['error' => 'Message is required.'], 400);
-    }
+Route::post('/api/ai-chat', function (Request $request, \App\Services\AnyichuksAiService $aiService) {
+    $validated = $request->validate([
+        'message' => 'required|string|min:1|max:1200',
+        'history' => 'nullable|array|max:12',
+        'history.*.role' => 'nullable|string|in:user,model,assistant',
+        'history.*.text' => 'nullable|string|max:1000',
+    ]);
 
-    $apiKey = config('services.gemini.key') ?: env('GEMINI_API_KEY');
+    $history = array_map(function ($turn) {
+        $role = ($turn['role'] ?? 'user') === 'user' ? 'user' : 'model';
+        return ['role' => $role, 'text' => (string) ($turn['text'] ?? '')];
+    }, $validated['history'] ?? []);
 
-    // Authoritative Campaign Knowledge Base Fallback Generator
-    $generateFallbackReply = function ($userMsg) {
-        $query = strtolower(trim($userMsg));
+    $result = $aiService->respond($validated['message'], $history);
 
-        // 1. Wife & Family
-        if (str_contains($query, 'wife') || str_contains($query, 'ebele') || str_contains($query, 'family') || str_contains($query, 'nwunye')) {
-            return "Dr. Ifeanyi Chukwuma Odii is happily married to his beloved wife, **Chief Dr. Mrs. Ebelechukwu Odii (Ebele Odii)**, and they are blessed with lovely children.\n\n" .
-                   "• **A True Pillar of Compassion:** Chief Dr. Mrs. Ebelechukwu Odii is an esteemed philanthropist, humanitarian, and champion of women empowerment and maternal healthcare.\n" .
-                   "• **The Ebele & Anyichuks Foundation:** Together with Dr. Odii, she co-founded and actively directs the renowned Ebele & Anyichuks Foundation. Under their direct guidance, the foundation has built over 140 modern bungalows completely free of charge for indigent widows, distributed millions in food and healthcare materials, and provided over 1,000 university scholarships across Ebonyi State and Nigeria.\n" .
-                   "• **Ebonyi First Lady in Waiting:** As incoming First Lady in 2027, she is championing grassroots initiatives for widow protection, girl-child education, skills acquisition, and maternal health across all 171 wards.";
-        }
-
-        // 2. Who is Anyichuks / Bio / Profile / Track Record
-        if (str_contains($query, 'who is') || str_contains($query, 'about anyichuks') || str_contains($query, 'profile') || str_contains($query, 'biography') || str_contains($query, 'track record') || str_contains($query, 'onye bu')) {
-            return "Dr. Ifeanyi Chukwuma Odii (MFR), popularly known as **Anyichuks**, is a visionary industrialist, global entrepreneur, philanthropist par excellence, and the PDP candidate for Governor of Ebonyi State 2027 under the banner of **ANYI GA EMEYA 2027**.\n\n" .
-                   "• **Origins:** Born on April 17, 1977, in Isu, Onicha Local Government Area of Ebonyi State.\n" .
-                   "• **Business Conglomerates:** He is the Founder, Chairman, and CEO of **Orient Global Group** (manufacturing, logistics, haulage, agribusiness) and President/CEO of **Ultimus Holdings** (pan-African investment, real estate, energy, infrastructure, healthcare). Over two decades, he has built multi-billion-naira enterprises creating thousands of jobs.\n" .
-                   "• **Philanthropy (Without Government Office):** Through the Ebele & Anyichuks Foundation, he has built over 140 free furnished homes for widows, awarded 1,000+ full university scholarships, drilled community boreholes, and built schools and churches purely from personal earnings.\n" .
-                   "• **2027 Vision:** Leading Ebonyi into an era of massive local mineral and agro-industrialization, guaranteed 25th-of-the-month civil service salaries, automated rice milling hubs, and 40,000 direct youth jobs.";
-        }
-
-        // 3. Widows / Free Houses / Philanthropy / Charity
-        if (str_contains($query, 'widow') || str_contains($query, 'house') || str_contains($query, 'home') || str_contains($query, 'philanthrop') || str_contains($query, 'charity') || str_contains($query, 'scholarship') || str_contains($query, 'foundation') || str_contains($query, 'ụlọ') || str_contains($query, 'ulo')) {
-            return "Dr. Ifeanyi Chukwuma Odii's historic philanthropic record through the **Ebele & Anyichuks Foundation** is unmatched in Ebonyi State:\n\n" .
-                   "• **140+ Free Modern Bungalows:** Built, fully furnished, and handed over free of charge with full title to indigent widows and homeless vulnerable families across all 13 LGAs of Ebonyi State.\n" .
-                   "• **1,000+ University Scholarships:** Full tuition, accommodation, and living stipends for Ebonyi youths in AE-FUNAI, Ebonyi State University (EBSU), UNN, and international institutions.\n" .
-                   "• **10,000+ Free WAEC & JAMB Sponsorships:** Lifting the financial burden off low-income parents and students.\n" .
-                   "• **Clean Water Boreholes & Churches:** Modern solar-powered boreholes and community worship centers installed across rural wards.\n\n" .
-                   "*Crucially, Dr. Odii accomplished all of this with private wealth as an ordinary citizen—demonstrating the unprecedented transformation he will deliver with state resources as Governor in 2027.*";
-        }
-
-        // 4. Civil Service / Salary / Pension / Workers
-        if (str_contains($query, 'salary') || str_contains($query, 'pension') || str_contains($query, 'civil service') || str_contains($query, 'worker') || str_contains($query, 'gratuity') || str_contains($query, 'ọrụ') || str_contains($query, 'oru') || str_contains($query, 'retiree')) {
-            return "Dr. Ifeanyi Chukwuma Odii holds civil servants and retirees as the sacred heartbeat of Ebonyi State:\n\n" .
-                   "• **Guaranteed 25th Salary Payment:** Uninterrupted, automated salary payment on the 25th of every single month for all state and LGA workers.\n" .
-                   "• **Liquidation of Pension & Gratuity Backlogs:** A structured, ring-fenced fund to immediately commence settling accumulated pensions and gratuities owed to retirees.\n" .
-                   "• **Worker Dignity & Welfare:** Complete cessation of worker harassment or punitive deductions; implementation of transparent, merit-based civil service promotions.\n" .
-                   "• **Civil Service Health Insurance:** Comprehensive healthcare coverage for government workers and their dependents.";
-        }
-
-        // 5. Agriculture / Rice / Farming / Grants
-        if (str_contains($query, 'agric') || str_contains($query, 'rice') || str_contains($query, 'farm') || str_contains($query, 'crop') || str_contains($query, 'yam') || str_contains($query, 'cassava') || str_contains($query, 'ugbo')) {
-            return "Dr. Odii's ANYI GA EMEYA 2027 agricultural blueprint will revolutionize Ebonyi farming into a high-wealth commercial industry:\n\n" .
-                   "• **3 Senatorial Automated Rice Hubs:** Building mega destoning, parboiling, and packaging complexes in Izzi, Ikwo, and Onicha to guarantee Ebonyi rice commands top export prices globally.\n" .
-                   "• **₦20 Billion Agricultural Revolving Fund:** Providing single-digit low-interest micro-credit and mechanized equipment leasing to farmers' cooperatives and women agrarian groups.\n" .
-                   "• **Subsidized Seedlings & Fertilizer:** Certified high-yield rice, yam, and cassava seedlings distributed directly to genuine farmers in all 13 LGAs.\n" .
-                   "• **Guaranteed Off-Taker Scheme:** State purchase guarantees ensuring no farmer is forced to sell produce at a loss during peak harvest.\n" .
-                   "• **Rural Farm Feeder Roads:** Constructing durable feeder roads connecting farms directly to urban markets.";
-        }
-
-        // 6. Youth / Jobs / Tech / Industries / Employment
-        if (str_contains($query, 'job') || str_contains($query, 'youth') || str_contains($query, 'tech') || str_contains($query, 'employ') || str_contains($query, 'work') || str_contains($query, 'industry') || str_contains($query, 'business') || str_contains($query, 'grant')) {
-            return "Dr. Ifeanyi Chukwuma Odii's Youth & Industrialization Plan is built on private-sector proven models:\n\n" .
-                   "• **40,000 Direct Industrial Jobs:** Deploying the Orient Global enterprise framework to set up mineral processing factories (limestone, lead, zinc, salt) inside Ebonyi, ending the raw export of state wealth.\n" .
-                   "• **3 Senatorial ICT & Innovation Hubs:** World-class digital academies in Abakaliki, Afikpo, and Onueke offering free certified training in software engineering, AI, cybersecurity, and digital creative arts.\n" .
-                   "• **10,000 Youth Enterprise Seed Grants:** Non-repayable seed capital and vendor financing for young entrepreneurs and tech startups.\n" .
-                   "• **Sports & Creative Arts Endowment:** Grassroots football academies, creative arts incubation, and entertainment grants for talented Ebonyi youth.";
-        }
-
-        // 7. Roads / Infrastructure / Water / Light
-        if (str_contains($query, 'road') || str_contains($query, 'uzọ') || str_contains($query, 'uzo') || str_contains($query, 'infrastruct') || str_contains($query, 'water') || str_contains($query, 'light') || str_contains($query, 'power')) {
-            return "Dr. Odii's Infrastructure Strategy focuses on durable, economic-yielding investments:\n\n" .
-                   "• **Rural Farm-to-Market Arteries:** Eliminating food transport loss by tarring critical rural feeder networks across all 13 LGAs.\n" .
-                   "• **Inter-LGA Link Roads:** Upgrading key economic corridors connecting Ebonyi North, Central, and South with Enugu, Abia, and Cross River.\n" .
-                   "• **Solar Electrification:** Powering primary healthcare centers, bustling night markets, and trading hubs with reliable solar micro-grids.\n" .
-                   "• **Pipe-Borne & Clean Borehole Water:** Revitalizing regional water schemes and installing solar-powered water reticulation in rural communities.";
-        }
-
-        // 8. Igbo Greetings & Conversational Queries
-        if (str_contains($query, 'kedu') || str_contains($query, 'ndewo') || str_contains($query, 'anyi ga emeya') || str_contains($query, 'onye') || str_contains($query, 'nwanne')) {
-            return "Ndewo nwanne m! Nnọọ na ANYI GA EMEYA 2027 AI Town Hall.\n\n" .
-                   "Dr. Ifeanyi Chukwuma Odii (Anyichuks) na nwunye ya, Chief Dr. Mrs. Ebelechukwu Odii, ji obi ha dum na-echebara ndị Ebonyi echiche.\n\n" .
-                   "Atụmatụ ya maka Ebonyi na 2027 gụnyere:\n" .
-                   "• **Ịkwụ ndị ọrụ gọọmentị ụgwọ:** Ụbọchị iri abụọ na ise (25th) nke ọnwa ọ bụla n'enweghị nkwụsị.\n" .
-                   "• **Ọrụ maka ndị ntorobịa:** Ụlọ ọrụ mmepụta ihe 40,000 na agụmakwụkwọ kọmputa n'efu.\n" .
-                   "• **Ndị ọrụ ugbo:** Ịkwado ndị na-akọ osikapa na ji na ₦20 Billion ego mgbazinye dị mfe.\n" .
-                   "• **Ụlọ n'efu maka ndị inyom di nwụrụ:** Ịga n'ihu n'iwu ụlọ ọgbara ọhụrụ n'efu (karịrị ụlọ 140 o wuru na mbụ).\n\n" .
-                   "Jikọọ aka na anyị dịka ANYI GA EMEYA 2027 Ambassador taa!";
-        }
-
-        // Default Comprehensive Campaign Overview
-        return "Dr. Ifeanyi Chukwuma Odii (Anyichuks) is leading the **ANYI GA EMEYA 2027** movement under the Peoples Democratic Party (PDP) for the total economic rebirth, industrialization, and human capital upliftment of Ebonyi State.\n\n" .
-               "• **Core Pillars:** 40,000 industrial and tech jobs, prompt civil service salaries on the 25th, clearing pension backlogs, modern mechanized agriculture for Ebonyi rice farmers, solar-powered primary healthcare in all 171 wards, and continuing the 140+ free houses legacy of the Ebele & Anyichuks Foundation.\n\n" .
-               "Feel free to ask about his specific plans for your LGA, his background, his businesses (Orient Global, Ultimus), his wife Chief Dr. Mrs. Ebelechukwu Odii, or how to register as a 2027 Campaign Ambassador!";
-    };
-
-    // Check cache for instant repeat response (< 5ms)
-    $cacheKey = 'ai_rep_' . md5(trim(strtolower($userMessage)));
-    if ($cached = cache($cacheKey)) {
-        return response()->json(['reply' => $cached]);
-    }
-
-    // Fast-path: If user clicked known suggestion chips, return instant rich reply
-    $low = strtolower(trim($userMessage));
-    if (str_contains($low, 'youth job') || str_contains($low, 'pension') || str_contains($low, '140+') || str_contains($low, 'rice farm')) {
-        $fastReply = $generateFallbackReply($userMessage);
-        cache([$cacheKey => $fastReply], 86400);
-        return response()->json(['reply' => $fastReply]);
-    }
-
-    if (empty($apiKey)) {
-        return response()->json(['reply' => $generateFallbackReply($userMessage)]);
-    }
-
-    try {
-        $systemInstruction = "You are the Executive AI Representative for Dr. Ifeanyi Chukwuma Odii (popularly known as 'Anyichuks'), candidate for Governor of Ebonyi State 2027 under the Peoples Democratic Party (PDP) and the 'ANYI GA EMEYA 2027' movement.
-
-Tone & Persona:
-- Executive, confident, welcoming, deeply respectful, articulate, and inspiring.
-- Fully bilingual: Answer fluently and naturally in English or Asụsụ Igbo depending on the user's language. Use respectful Igbo greetings (Ndewo nwanne m, Ndị be anyị, Dalụ) when responding in Igbo.
-- Structure your answers with clear formatting, bold points, and factual specifics.
-
-Authoritative Dossier on Dr. Ifeanyi Chukwuma Odii:
-1. Origin: Born April 17, 1977, in Isu, Onicha LGA (Ebonyi South), Ebonyi State. Self-made industrial titan, investor, and unifier.
-2. Family: Married to Chief Dr. Mrs. Ebelechukwu Odii (Ebele Odii), renowned humanitarian and maternal welfare advocate. Blessed with children.
-3. Business Conglomerate: Founder/Chairman of Orient Global Group (manufacturing, logistics, haulage, agriculture) and President/CEO of Ultimus Holdings (real estate, investment, healthcare, infrastructure). Over two decades of private sector job creation across Sub-Saharan Africa.
-4. Philanthropy (Ebele & Anyichuks Foundation):
-   - Over 140 free modern bungalows built and donated to indigent widows and homeless families across all 13 LGAs of Ebonyi State.
-   - 1,000+ university scholarships (AE-FUNAI, EBSU, UNN, and foreign universities).
-   - 10,000+ free WAEC/JAMB exam fees and textbooks for students.
-   - Clean drinking water solar boreholes, community schools, and churches across rural wards, all funded from private personal wealth without public office.
-5. 2027 Blueprint (ANYI GA EMEYA):
-   - Civil Service: Guaranteed payment of salaries on the 25th of every month; structured liquidation of pension and gratuity backlogs.
-   - Industrialization: Setting up local processing factories in Ebonyi for limestone, lead, zinc, and salt, creating 40,000 direct industrial jobs.
-   - Agriculture: 3 Senatorial automated mega rice milling/destoning complexes (Izzi, Ikwo, Onicha); ₦20 Billion Agricultural Revolving Fund for farmers; subsidized high-yield seeds and tractors; guaranteed off-taker purchase prices.
-   - Youth & Tech: 3 Senatorial ICT & Innovation academies (Abakaliki, Afikpo, Onueke); 10,000 seed grants for youth startups.
-   - Healthcare: Solar-powered, fully staffed primary healthcare center in each of the 171 wards.
-   - Infrastructure: Rural farm-to-market feeder roads across all 13 LGAs.
-
-Always answer questions thoroughly, accurately, and persuasively.";
-
-        $reply = null;
-        $response = Http::timeout(12.0)->withHeaders([
-            'Content-Type' => 'application/json',
-        ])->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}", [
-            'contents' => [
-                [
-                    'role' => 'user',
-                    'parts' => [
-                        ['text' => $systemInstruction . "\n\nUser Question: " . $userMessage]
-                    ]
-                ]
-            ],
-            'generationConfig' => [
-                'thinkingConfig' => [
-                    'thinkingBudget' => 0
-                ],
-                'maxOutputTokens' => 1500,
-                'temperature' => 0.7,
-            ]
-        ]);
-
-        if ($response->successful()) {
-            $data = $response->json();
-            $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
-            if (!empty($text)) {
-                $reply = trim($text);
-            }
-        }
-    } catch (\Exception $e) {
-        // Fall back gracefully to the rich knowledge engine
-    }
-
-    if (empty($reply)) {
-        $reply = $generateFallbackReply($userMessage);
-    }
-
-    cache([$cacheKey => $reply], 86400);
-    return response()->json(['reply' => $reply]);
+    return response()->json($result);
 })->middleware('throttle:30,1');
 
 // GET /contacts-login: render the secret login screen
