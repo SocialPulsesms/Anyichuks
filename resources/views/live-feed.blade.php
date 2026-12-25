@@ -435,9 +435,9 @@
                             class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 focus:border-[#22E57A] text-xs text-white placeholder:text-zinc-500 focus:outline-none">
                     </div>
 
-                    <!-- Hidden File Inputs -->
-                    <input type="file" id="photo-file-input" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden">
-                    <input type="file" id="video-file-input" accept="video/mp4,video/webm,video/quicktime" class="hidden">
+                    <!-- Hidden File Inputs (iOS Safari + Android Chrome compatible) -->
+                    <input type="file" id="photo-file-input" accept="image/*" class="hidden">
+                    <input type="file" id="video-file-input" accept="video/*" class="hidden">
 
                     <!-- Composer Bottom Action Toolbar -->
                     <div class="pt-3 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -627,7 +627,7 @@
 
                 <!-- Live Camera Preview Stage -->
                 <div id="camera-preview-stage" class="relative w-full aspect-video rounded-2xl bg-black border border-white/15 overflow-hidden flex items-center justify-center">
-                    <video id="local-camera-video" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+                    <video id="local-camera-video" autoplay muted playsinline webkit-playsinline class="w-full h-full object-cover hidden"></video>
                     <div id="camera-placeholder" class="text-center p-4 space-y-2">
                         <div class="text-3xl">📹</div>
                         <div class="text-xs font-bold text-zinc-300">Camera preview will appear when you tap Start Live Broadcast</div>
@@ -755,7 +755,7 @@
                 </div>
                 <div class="p-3 rounded-2xl bg-white/[0.03] border border-dashed border-cyan-400/40 space-y-2">
                     <label class="block text-xs font-extrabold text-cyan-300">Clear Photo of Form EC8A Sheet *</label>
-                    <input type="file" id="ec8a-photo" accept="image/jpeg,image/png,image/webp" required class="w-full text-xs text-zinc-300">
+                    <input type="file" id="ec8a-photo" accept="image/*" required class="w-full text-xs text-zinc-300">
                     <div id="ec8a-upload-status" class="text-[11px] text-zinc-400">Snap directly in good light so INEC stamps &amp; figures are legible.</div>
                 </div>
                 <textarea id="ec8a-notes" rows="2" maxlength="600" placeholder="Optional remarks (e.g. Peaceful collation, agents signed)"
@@ -812,7 +812,7 @@
                     </button>
                     <span id="sos-gps-status" class="text-[10px] text-zinc-400">Optional</span>
                 </div>
-                <input type="file" id="sos-evidence" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="w-full text-xs text-zinc-300">
+                <input type="file" id="sos-evidence" accept="image/*,video/*" class="w-full text-xs text-zinc-300">
                 <button type="submit" id="sos-submit-btn"
                     class="w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
                     🚨 Dispatch Urgent SOS Alert &rarr;
@@ -863,15 +863,17 @@
                         </button>
                     </div>
                 </div>
-                <div class="flex flex-col items-center">
+                <div class="flex flex-col items-center gap-2">
                     <canvas id="supporter-card-canvas" width="1080" height="1350" class="w-full max-w-[280px] rounded-2xl border border-amber-400/40 shadow-2xl bg-[#060B09]"></canvas>
+                    <img id="supporter-card-img-fallback" src="" alt="ANYI GA EMEYA 2027 Supporter Card" class="hidden w-full max-w-[280px] rounded-2xl border border-amber-400/40 shadow-2xl">
+                    <p id="supporter-card-hint" class="text-[10px] text-zinc-400 text-center">Tap Download or Share • On iPhone, tap Share → Save Image.</p>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- STICKY MOBILE BOTTOM COMMAND BAR -->
-    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#060B09]/95 backdrop-blur-xl border-t border-[#22E57A]/25 px-2 py-1.5 grid grid-cols-5 gap-1 text-[10px] font-extrabold text-zinc-300">
+    <!-- STICKY MOBILE BOTTOM COMMAND BAR (SAFE-AREA AWARE FOR IPHONE) -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#060B09]/95 backdrop-blur-xl border-t border-[#22E57A]/25 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] grid grid-cols-5 gap-1 text-[10px] font-extrabold text-zinc-300">
         <button type="button" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 cursor-pointer">
             <span class="text-sm">📡</span><span>Feed</span>
         </button>
@@ -1034,7 +1036,12 @@
             };
 
             async function compressImageIfNeeded(file) {
-                if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 900 * 1024) {
+                const safeDirectMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+                const isHeicOrNonStandard = file.type && !safeDirectMimes.includes(file.type.toLowerCase());
+                if (!file.type.startsWith('image/') && !/\.(heic|heif|jpg|jpeg|png|webp)$/i.test(file.name || '')) {
+                    return file;
+                }
+                if (file.type === 'image/gif' || (!isHeicOrNonStandard && file.size < 900 * 1024)) {
                     return file;
                 }
                 return new Promise((resolve) => {
@@ -1919,20 +1926,42 @@
 
             async function attachCamera(mode) {
                 if (localStream) {
-                    localStream.getTracks().forEach(t => t.stop());
+                    localStream.getTracks().forEach(t => { try { t.stop(); } catch {} });
                 }
-                localStream = await navigator.mediaDevices.getUserMedia({
-                    video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } },
-                    audio: true,
-                });
+                try {
+                    localStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+                        audio: true,
+                    });
+                } catch (err) {
+                    // Fallback to video-only if mic permission denied or busy on iPhone/Android
+                    if (err && (err.name === 'NotAllowedError' || err.name === 'NotReadableError' || err.name === 'OverconstrainedError')) {
+                        localStream = await navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: { ideal: mode } },
+                            audio: false,
+                        });
+                        showLiveAlert('ok', 'Camera connected (microphone muted/unavailable on device).');
+                    } else {
+                        throw err;
+                    }
+                }
                 const vid = document.getElementById('local-camera-video');
+                vid.muted = true;
+                vid.playsInline = true;
                 vid.srcObject = localStream;
                 vid.classList.remove('hidden');
+                try { await vid.play(); } catch {}
                 document.getElementById('camera-placeholder')?.classList.add('hidden');
-                document.getElementById('flip-camera-btn')?.classList.remove('hidden');
+                if (!window.__isBroadcasting) {
+                    document.getElementById('flip-camera-btn')?.classList.remove('hidden');
+                }
             }
 
             window.flipCamera = async function () {
+                if (window.__isBroadcasting) {
+                    showLiveAlert('ok', 'Stop & restart to switch camera so your saved video replay stays intact.');
+                    return;
+                }
                 facingMode = facingMode === 'environment' ? 'user' : 'environment';
                 try {
                     await attachCamera(facingMode);
@@ -2026,6 +2055,7 @@
 
                     document.getElementById('go-live-form').classList.add('hidden');
                     document.getElementById('live-mode-tabs').classList.add('hidden');
+                    document.getElementById('flip-camera-btn')?.classList.add('hidden');
                     document.getElementById('active-broadcast-controls').classList.remove('hidden');
                     document.getElementById('live-on-air-badge').classList.remove('hidden');
 
@@ -2465,15 +2495,36 @@
             window.captureSosGps = function () {
                 const st = document.getElementById('sos-gps-status');
                 if (!navigator.geolocation) { st.textContent = 'GPS unavailable on this device'; return; }
-                st.textContent = 'Locating...';
+                st.textContent = 'Locating via GPS...';
+
+                const onSuccess = (pos) => {
+                    sosLat = Number(pos.coords.latitude.toFixed(6));
+                    sosLng = Number(pos.coords.longitude.toFixed(6));
+                    st.textContent = `✓ GPS attached (${sosLat}, ${sosLng})`;
+                };
+
+                const onFinalError = (err) => {
+                    if (err && err.code === 1) st.textContent = 'Location blocked — enable Location for Safari/Chrome in Settings';
+                    else if (err && err.code === 2) st.textContent = 'Weak GPS signal indoors — step outside & retry';
+                    else st.textContent = 'GPS timed out — you can still submit without GPS';
+                };
+
                 navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        sosLat = Number(pos.coords.latitude.toFixed(6));
-                        sosLng = Number(pos.coords.longitude.toFixed(6));
-                        st.textContent = `✓ GPS attached (${sosLat}, ${sosLng})`;
+                    onSuccess,
+                    (err) => {
+                        // If high-accuracy GPS times out indoors, automatically fall back to fast cell/Wi-Fi location
+                        if (err && err.code !== 1) {
+                            st.textContent = 'Trying network location...';
+                            navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
+                                enableHighAccuracy: false,
+                                timeout: 10000,
+                                maximumAge: 60000,
+                            });
+                        } else {
+                            onFinalError(err);
+                        }
                     },
-                    () => { st.textContent = 'GPS permission denied (optional)'; },
-                    { timeout: 8000 }
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
                 );
             };
             document.getElementById('sos-form')?.addEventListener('submit', async (e) => {
@@ -2552,6 +2603,8 @@
             window.renderSupporterCard = function () {
                 const canvas = document.getElementById('supporter-card-canvas');
                 if (!canvas) return;
+                canvas.classList.remove('hidden');
+                document.getElementById('supporter-card-img-fallback')?.classList.add('hidden');
                 const ctx = canvas.getContext('2d');
                 const W = canvas.width, H = canvas.height;
                 const name = (document.getElementById('card-name-input')?.value || '').trim() || 'YOUR NAME HERE';
@@ -2652,30 +2705,70 @@
                 ctx.fillStyle = '#A1A1AA';
                 ctx.font = '600 24px "JetBrains Mono", monospace';
                 ctx.fillText('anyigaemeya.org/live-feed', W / 2, 1272);
+
+                // Pre-cache PNG blob/file so iPhone Safari share gesture NEVER expires behind an await!
+                canvas.toBlob((blob) => {
+                    if (!blob) return;
+                    window.__cachedCardBlob = blob;
+                    try {
+                        window.__cachedCardFile = new File([blob], 'ANYI-GA-EMEYA-2027-Card.png', { type: 'image/png' });
+                    } catch {
+                        window.__cachedCardFile = null;
+                    }
+                }, 'image/png');
             };
             window.downloadSupporterCard = function () {
                 const canvas = document.getElementById('supporter-card-canvas');
                 if (!canvas) return;
-                const a = document.createElement('a');
-                a.download = 'ANYI-GA-EMEYA-2027-Card.png';
-                a.href = canvas.toDataURL('image/png');
-                a.click();
+                const triggerBlobDownload = (blob) => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'ANYI-GA-EMEYA-2027-Card.png';
+                    a.rel = 'noopener';
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    // Also populate long-pressable fallback image for iOS WhatsApp/Facebook in-app browsers
+                    const fb = document.getElementById('supporter-card-img-fallback');
+                    const hint = document.getElementById('supporter-card-hint');
+                    if (fb) {
+                        fb.src = url;
+                        fb.classList.remove('hidden');
+                        canvas.classList.add('hidden');
+                    }
+                    if (hint) hint.textContent = 'Card ready! If download did not start on iPhone/WhatsApp, long-press the card above to Save to Photos.';
+                    setTimeout(() => URL.revokeObjectURL(url), 60000);
+                };
+                if (window.__cachedCardBlob) {
+                    triggerBlobDownload(window.__cachedCardBlob);
+                } else {
+                    canvas.toBlob((blob) => { if (blob) triggerBlobDownload(blob); }, 'image/png');
+                }
             };
             window.shareSupporterCard = async function () {
-                const canvas = document.getElementById('supporter-card-canvas');
                 const shareMsg = 'I stand with Dr. Ifeanyi Chukwuma Odii (ANYICHUKS) for Governor of Ebonyi State 2027! Create your Supporter Card & follow live updates at https://anyigaemeya.org/live-feed';
-                if (canvas && navigator.canShare) {
+                const file = window.__cachedCardFile;
+                if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
                     try {
-                        const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
-                        const file = new File([blob], 'ANYI-GA-EMEYA-2027-Card.png', { type: 'image/png' });
-                        if (navigator.canShare({ files: [file] })) {
-                            await navigator.share({ title: 'ANYI GA EMEYA 2027', text: shareMsg, files: [file] });
-                            return;
-                        }
-                    } catch {}
+                        await navigator.share({ title: 'ANYI GA EMEYA 2027', text: shareMsg, files: [file] });
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                    }
+                }
+                if (navigator.share) {
+                    try {
+                        await navigator.share({ title: 'ANYI GA EMEYA 2027', text: shareMsg, url: 'https://anyigaemeya.org/live-feed' });
+                        return;
+                    } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                    }
                 }
                 window.downloadSupporterCard();
-                window.open('https://wa.me/?text=' + encodeURIComponent(shareMsg), '_blank', 'noopener');
+                const waUrl = 'https://wa.me/?text=' + encodeURIComponent(shareMsg);
+                const w = window.open(waUrl, '_blank', 'noopener');
+                if (!w) window.location.href = waUrl;
             };
 
             // Initial load + High-Traffic Friendly Auto-Refresh (live frames every 4s, feed/pulse every 15s)
