@@ -130,9 +130,9 @@ class AnyichuksAiService
                             'required' => ['reply', 'summary_badge', 'follow_ups'],
                         ],
                         'thinkingConfig' => [
-                            'thinkingBudget' => 512,
+                            'thinkingBudget' => 256,
                         ],
-                        'maxOutputTokens' => 1400,
+                        'maxOutputTokens' => 4096,
                         'temperature' => 0.55,
                     ],
                 ]);
@@ -154,8 +154,18 @@ class AnyichuksAiService
                 return null;
             }
 
+            // Strip optional markdown code fences if present
+            if (preg_match('/^```(?:json)?\s*(.*?)\s*```$/is', $rawText, $m)) {
+                $rawText = trim($m[1]);
+            }
+
             $parsed = json_decode($rawText, true);
             if (!is_array($parsed) || empty($parsed['reply'])) {
+                Log::warning('Anyichuks AI JSON parse failed (len=' . strlen($rawText) . ', finish=' . ($response->json('candidates.0.finishReason') ?? 'unknown') . ')');
+                // Never expose raw JSON braces to visitors; fall back cleanly
+                if (str_starts_with($rawText, '{')) {
+                    return null;
+                }
                 return [
                     'reply' => $rawText,
                     'summary_badge' => 'Executive Briefing',
