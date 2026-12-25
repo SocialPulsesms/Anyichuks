@@ -169,3 +169,50 @@ test('admin moderation endpoints enforce authentication and allow pin/verify/del
 
     expect(CommunityPost::find($post->id))->toBeNull();
 });
+
+test('breaking news API orders headlines strictly newest-first and includes verified live feed updates', function () {
+    \Illuminate\Support\Facades\Cache::forget(\App\Services\LiveNewsTickerService::CACHE_KEY);
+
+    $source = \App\Models\MentionSource::create([
+        'domain' => 'example.com',
+        'name' => 'Nigerian Press',
+    ]);
+
+    \App\Models\Mention::create([
+        'mention_source_id' => $source->id,
+        'title' => 'Old 2023 Story About Ifeanyi Odii',
+        'url' => 'https://example.com/old-2023',
+        'matched_keyword' => 'Ifeanyi Odii',
+        'content_hash' => hash('sha256', 'old-2023'),
+        'entity_confirmed' => true,
+        'importance' => 'breaking',
+        'published_at' => now()->subYears(2),
+        'detected_at' => now()->subYears(2),
+    ]);
+
+    \App\Models\Mention::create([
+        'mention_source_id' => $source->id,
+        'title' => 'Brand New Today Story About Dr. Ifeanyi Odii',
+        'url' => 'https://example.com/new-today',
+        'matched_keyword' => 'Ifeanyi Odii',
+        'content_hash' => hash('sha256', 'new-today'),
+        'entity_confirmed' => true,
+        'importance' => 'medium',
+        'published_at' => now()->subMinutes(10),
+        'detected_at' => now()->subMinutes(10),
+    ]);
+
+    CommunityPost::create([
+        'author_name' => 'Verified Reporter',
+        'lga' => 'Abakaliki',
+        'body' => 'Just in: massive grassroots rally underway for Anyichuks!',
+        'category' => 'ELECTION_UPDATE',
+        'is_verified' => true,
+    ]);
+
+    $res = $this->getJson('/api/breaking-news');
+    $res->assertStatus(200);
+    $titles = collect($res->json('items'))->pluck('title')->all();
+    expect($titles[0])->toContain('Abakaliki: Just in: massive grassroots rally');
+    expect($titles[1])->toBe('Brand New Today Story About Dr. Ifeanyi Odii');
+});

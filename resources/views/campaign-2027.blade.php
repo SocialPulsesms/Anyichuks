@@ -85,7 +85,7 @@
             border: 1px solid rgba(255, 255, 255, 0.08);
         }
 
-        /* Breaking News Red Landscape Moving Line Ticker (Left to Right, Smooth & Relaxed) */
+        /* KreatorPay-Style Electric Lightning News Rail */
         @keyframes ticker-landscape {
             0% {
                 transform: translate3d(-50%, 0, 0);
@@ -98,13 +98,40 @@
         .breaking-news-track {
             display: inline-flex;
             width: max-content;
-            animation: ticker-landscape 120s linear infinite;
+            animation: ticker-landscape 95s linear infinite;
+            will-change: transform;
         }
 
         .breaking-news-track:hover,
         .breaking-news-track:active {
             animation-play-state: paused;
         }
+
+        @keyframes kpLightningSweep {
+            0% { transform: translateX(-120%); opacity: 0.25; }
+            45% { opacity: 1; }
+            100% { transform: translateX(460%); opacity: 0.2; }
+        }
+        .kp-lightning-rail {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 30;
+        }
+        .kp-lightning-rail-top { top: 0; }
+        .kp-lightning-rail-bottom { bottom: 0; }
+        .kp-lightning-bolt {
+            display: block;
+            width: 24%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent 0%, #22E57A 45%, #FDE68A 70%, transparent 100%);
+            box-shadow: 0 0 14px rgba(34, 229, 122, 0.9);
+            animation: kpLightningSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+        .kp-lightning-bolt-bottom { animation-delay: 1.6s; }
 
         .glass-card-hover {
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -277,58 +304,67 @@
             </div>
         </div>
 
-        <!-- Breaking News Live Ticker Line (Moving in landscape line just under the top bar header, in vibrant red line) -->
+        <!-- KreatorPay-Style Live News Platform Line -->
         <div id="campaign-breaking-news-line"
-            class="w-full bg-[#cc0000] border-b border-red-800 text-white shadow-md flex items-center h-8 sm:h-9 overflow-hidden relative select-none">
-            <!-- Static High-Visibility Badge Pill on Left -->
-            <div class="flex items-center gap-1.5 sm:gap-2 bg-[#990000] px-2.5 sm:px-4 py-1 h-full shrink-0 z-20 shadow-md border-r border-red-800">
+            class="w-full bg-[#08130F]/95 backdrop-blur-xl border-t border-b border-[#22E57A]/25 text-white shadow-[0_8px_28px_rgba(0,0,0,0.55)] flex items-center h-10 sm:h-11 overflow-hidden relative select-none">
+            <div aria-hidden="true" class="kp-lightning-rail kp-lightning-rail-top"><span class="kp-lightning-bolt"></span></div>
+            <div aria-hidden="true" class="kp-lightning-rail kp-lightning-rail-bottom"><span class="kp-lightning-bolt kp-lightning-bolt-bottom"></span></div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 bg-[#050C09]/95 px-3 sm:px-4 h-full shrink-0 z-20 border-r border-[#22E57A]/25">
                 <span class="relative flex h-2 w-2 shrink-0">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-90"></span>
-                    <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22E57A] opacity-90"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-[#22E57A]"></span>
                 </span>
-                <span class="font-black text-[10px] sm:text-xs uppercase tracking-wider text-white whitespace-nowrap flex items-center gap-1">
-                    <span>BREAKING NEWS</span>
+                <span class="font-extrabold text-[10px] sm:text-[11px] uppercase tracking-wider text-[#22E57A] whitespace-nowrap">
+                    LIVE NEWS
                 </span>
             </div>
 
-            <!-- Continuous Landscape Moving Marquee Track -->
             <div class="relative w-full overflow-hidden flex items-center h-full ticker-viewport">
+                <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 left-0 w-10 sm:w-16 z-10 bg-gradient-to-r from-[#08130F] to-transparent"></div>
+                <div aria-hidden="true" class="pointer-events-none absolute inset-y-0 right-0 w-10 sm:w-16 z-10 bg-gradient-to-l from-[#08130F] to-transparent"></div>
+
                 <div class="breaking-news-track flex items-center whitespace-nowrap will-change-transform">
                     @if(!empty($breakingNews) && count($breakingNews) > 0)
                         @for($i = 0; $i < 2; $i++)
                             @foreach($breakingNews as $item)
                                 @php
-                                    $itemUrl = data_get($item, 'url', 'javascript:void(0);');
-                                    $itemTitle = data_get($item, 'title', '');
-                                    $itemImportance = data_get($item, 'importance', '');
+                                    $rawUrl = (string) data_get($item, 'url', '/campaign-2027');
+                                    $itemUrl = (str_starts_with($rawUrl, '/') || str_starts_with($rawUrl, '#') || str_starts_with($rawUrl, 'https://') || str_starts_with($rawUrl, 'http://')) ? $rawUrl : '/campaign-2027';
+                                    $isExt = str_starts_with($itemUrl, 'http');
+                                    $itemTitle = (string) data_get($item, 'title', '');
+                                    $itemDate = (string) data_get($item, 'date_label', '');
+                                    $itemImportance = strtolower((string) data_get($item, 'importance', ''));
                                 @endphp
-                                <a href="{{ $itemUrl ?: 'javascript:void(0);' }}"
-                                   target="{{ !empty($itemUrl) && !str_starts_with($itemUrl, 'javascript') ? '_blank' : '_self' }}"
-                                   rel="noopener noreferrer"
-                                   class="inline-flex items-center text-white hover:text-amber-200 font-medium text-xs sm:text-sm px-4 sm:px-6 transition-colors group cursor-pointer">
-                                    <span class="text-amber-300 font-bold mr-2 text-xs">●</span>
+                                <a href="{{ $itemUrl }}"
+                                   @if($isExt) target="_blank" rel="noopener noreferrer" @endif
+                                   class="inline-flex items-center gap-2 text-zinc-100 hover:text-[#22E57A] font-semibold text-xs sm:text-[13px] px-5 sm:px-7 transition-colors group cursor-pointer">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] shadow-[0_0_8px_rgba(34,229,122,0.85)] shrink-0"></span>
                                     <span class="group-hover:underline tracking-tight">{{ $itemTitle }}</span>
-                                    @if(!empty($itemImportance) && in_array(strtolower($itemImportance), ['breaking', 'high']))
-                                        <span class="ml-2 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider {{ strtolower($itemImportance) === 'breaking' ? 'bg-black/40 text-amber-300 border border-amber-300/40' : 'bg-red-900/60 text-white/90' }}">
-                                            {{ $itemImportance }}
+                                    @if($itemDate !== '')
+                                        <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/[0.07] border border-white/10 text-zinc-300">{{ $itemDate }}</span>
+                                    @endif
+                                    @if(in_array($itemImportance, ['breaking', 'new']))
+                                        <span class="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-[#22E57A]/15 text-[#22E57A] border border-[#22E57A]/35">
+                                            {{ $itemImportance === 'breaking' ? 'LIVE' : 'NEW' }}
                                         </span>
                                     @endif
                                 </a>
                             @endforeach
                         @endfor
                     @else
-                        <span class="inline-flex items-center text-white font-medium text-xs px-4">
-                            <span class="text-amber-300 mr-2">●</span> Dr. Ifeanyi Chukwuma Odii (Anyichuks) 2027 Campaign Movement Gaining Nationwide Momentum
+                        <span class="inline-flex items-center gap-2 text-zinc-200 font-semibold text-xs px-5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A]"></span>
+                            Dr. Ifeanyi Chukwuma Odii (Anyichuks) 2027 Campaign Movement Gaining Nationwide Momentum
                         </span>
                     @endif
                 </div>
             </div>
 
-            <!-- Live Status Capsule on Far Right (Desktop only) -->
-            <div class="hidden lg:flex items-center gap-1.5 bg-[#990000]/80 backdrop-blur-sm px-3 py-1 h-full shrink-0 border-l border-red-800 text-[10px] font-bold text-red-100 uppercase tracking-wider">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                <span>MEDIA INTEL</span>
-            </div>
+            <a href="/live-feed" class="hidden lg:flex items-center gap-1.5 bg-[#050C09]/95 hover:bg-[#22E57A]/15 px-3.5 h-full shrink-0 border-l border-[#22E57A]/25 text-[10px] font-extrabold text-[#22E57A] uppercase tracking-wider transition-colors z-20">
+                <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] animate-pulse"></span>
+                <span>LIVE FEED &rarr;</span>
+            </a>
         </div>
     </header>
 
