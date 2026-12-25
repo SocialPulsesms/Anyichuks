@@ -328,6 +328,18 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     ])->assertStatus(201);
     $ec8aId = $sub->json('result.id');
 
+    // Duplicate double-tap with same sheet_image_path is idempotent (no duplicate row created)
+    $dup = $this->postJson('/api/election/ec8a', [
+        'submitter_name' => 'Agent Abakaliki',
+        'lga' => 'Abakaliki',
+        'ward' => 'Ward 1',
+        'polling_unit' => 'PU 001 Central School',
+        'sheet_image_path' => $sheetPath,
+        'pdp_votes' => 450,
+        'apc_votes' => 120,
+        'lp_votes' => 30,
+    ])->assertStatus(200)->assertJsonPath('duplicate', true)->assertJsonPath('result.id', $ec8aId);
+
     $before = $this->getJson('/api/election/ec8a')->assertStatus(200);
     expect($before->json('tally.pdp'))->toBe(0);
     expect($before->json('tally.pending_sheets'))->toBe(1);

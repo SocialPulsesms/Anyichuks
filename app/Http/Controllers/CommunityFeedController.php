@@ -218,6 +218,15 @@ class CommunityFeedController extends Controller
             mkdir($tmpDir, 0755, true);
         }
 
+        // Opportunistically garbage-collect abandoned partial uploads older than 1 hour
+        if ($chunkIndex === 0 && Cache::add('tmp_chunks_gc_lock', 1, 300)) {
+            foreach (glob($tmpDir . DIRECTORY_SEPARATOR . '*.part') ?: [] as $stalePart) {
+                if (@filemtime($stalePart) < time() - 3600) {
+                    @unlink($stalePart);
+                }
+            }
+        }
+
         $partFile = $tmpDir . DIRECTORY_SEPARATOR . $uploadId . '.part';
         if ($chunkIndex > 0 && !file_exists($partFile)) {
             return response()->json(['error' => 'Upload session expired or out of order. Please retry.'], 422);
@@ -297,13 +306,18 @@ class CommunityFeedController extends Controller
         $mediaPath = null;
         $liveEmbedUrl = null;
 
-        // Option 1: Pre-uploaded chunked media path (strictly verify path & existence!)
+        // Option 1: Pre-uploaded chunked media path (strictly verify path, existence & single-post ownership!)
         if (!empty($validated['uploaded_media_path'])) {
             $rawPath = trim((string) $validated['uploaded_media_path']);
             if (
                 preg_match('#^/uploads/community/(img|vid)_[a-f0-9-]+\.(jpg|png|webp|gif|mp4|webm|mov)$#i', $rawPath)
                 && file_exists(public_path(ltrim($rawPath, '/')))
             ) {
+                if (CommunityPost::where('media_path', $rawPath)->exists()) {
+                    return response()->json([
+                        'error' => 'This uploaded media file has already been published.',
+                    ], 409);
+                }
                 $mediaPath = $rawPath;
                 $mediaType = str_starts_with(basename($rawPath), 'vid_') ? 'video' : 'image';
             } else {

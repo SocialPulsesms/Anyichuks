@@ -364,6 +364,17 @@ class ElectionWarRoomController extends Controller
             ], 422);
         }
 
+        // Idempotent duplicate guard: prevent double-submit of the exact same Form EC8A sheet photo
+        $existingSheet = ElectionResult::where('sheet_image_path', $rawPath)->first();
+        if ($existingSheet) {
+            return response()->json([
+                'success' => true,
+                'duplicate' => true,
+                'message' => 'This Form EC8A sheet has already been submitted.',
+                'result' => $existingSheet,
+            ], 200);
+        }
+
         $broadcasterTok = trim((string) $request->header('X-Broadcaster-Token', ''));
         $member = $broadcasterTok !== '' ? $this->memberService->findByBroadcasterToken($broadcasterTok) : null;
         if ($member && $member->is_banned) {
