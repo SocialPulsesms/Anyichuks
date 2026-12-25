@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class LiveNewsTickerService
 {
@@ -22,7 +23,8 @@ class LiveNewsTickerService
 
     /**
      * Get the freshest headlines about Dr. Ifeanyi Chukwuma Odii strictly sorted
-     * newest-first, cached for 5 minutes so page renders stay fast.
+     * newest-first, cached for 5 minutes so page renders stay fast and never block
+     * on external RSS network latency.
      */
     public function getHeadlines(int $limit = 18, bool $forceRefresh = false): array
     {
@@ -30,10 +32,16 @@ class LiveNewsTickerService
             Cache::forget(self::CACHE_KEY);
         }
 
-        return Cache::remember(self::CACHE_KEY, 300, function () use ($limit) {
-            // Pull live web headlines (skipped during unit tests so tests remain fast & deterministic)
+        return Cache::remember(self::CACHE_KEY, 300, function () use ($limit, $forceRefresh) {
+            // Only pull remote RSS inline on explicit refresh (cron/CLI) or cold-boot empty DB
             if (!app()->runningUnitTests()) {
-                $this->syncLiveGoogleNewsToDatabase();
+                $shouldSyncInline = $forceRefresh;
+                if (!$shouldSyncInline && Schema::hasTable('mentions')) {
+                    $shouldSyncInline = Mention::count() === 0;
+                }
+                if ($shouldSyncInline) {
+                    $this->syncLiveGoogleNewsToDatabase();
+                }
             }
 
             $items = [];
@@ -51,12 +59,14 @@ class LiveNewsTickerService
                         ->get();
 
                     foreach ($livePosts as $post) {
-                        $summary = mb_substr(preg_replace('/\s+/', ' ', trim($post->body)), 0, 120);
+                        $summary = Str::limit(preg_replace('/\s+/', ' ', trim((string) $post->body)), 115);
                         $loc = trim($post->lga . ($post->polling_unit ? ' · ' . $post->polling_unit : ''));
                         $title = "{$loc}: {$summary}";
                         $norm = $this->normalizeTitle($title);
                         if (isset($seenTitles[$norm])) continue;
                         $seenTitles[$norm] = true;
+
+                        $createdAt = $post->created_at ?? now();
 
                         $items[] = [
                             'id' => 'post-' . $post->id,
@@ -65,9 +75,9 @@ class LiveNewsTickerService
                             'source' => 'Live Feed',
                             'importance' => 'breaking',
                             'sentiment' => 'positive',
-                            'published_at' => $post->created_at?->toIso8601String() ?? now()->toIso8601String(),
-                            'published_ts' => $post->created_at?->timestamp ?? time(),
-                            'date_label' => $post->created_at?->diffForHumans(null, true) ?? 'Live',
+                            'published_at' => $createdAt->toIso8601String(),
+                            'published_ts' => $createdAt->timestamp,
+                            'date_label' => $this->formatDateLabel($createdAt),
                         ];
                     }
                 }
@@ -101,11 +111,17 @@ class LiveNewsTickerService
                         $pub = $m->published_at ? Carbon::parse($m->published_at) : ($m->created_at ?? now());
                         $isRecent = $pub->greaterThanOrEqualTo(now()->subDays(14));
 
+                        $extractedSource = $this->extractSourceFromTitle($cleanTitle);
+                        $dbSource = trim((string) ($m->source?->name ?? ''));
+                        $cleanSource = $extractedSource !== 'Media Intel'
+                            ? $extractedSource
+                            : (($dbSource !== '' && !str_contains($dbSource, 'Google News')) ? $dbSource : 'Nigerian Press');
+
                         $items[] = [
                             'id' => $m->id,
                             'title' => $cleanTitle,
                             'url' => $m->url ?: '/campaign-2027',
-                            'source' => $m->source?->name ?: $this->extractSourceFromTitle($cleanTitle),
+                            'source' => $cleanSource,
                             'importance' => $isRecent ? 'new' : strtolower((string) ($m->importance ?: 'update')),
                             'sentiment' => (string) ($m->sentiment ?: 'positive'),
                             'published_at' => $pub->toIso8601String(),
@@ -177,6 +193,12 @@ class LiveNewsTickerService
 
         $inserted = 0;
 
+        // Preload recent normalized titles once to avoid N+1 queries inside the RSS loop
+        $knownNormTitles = [];
+        foreach (Mention::orderByDesc('published_at')->take(80)->pluck('title') as $existingTitle) {
+            $knownNormTitles[$this->normalizeTitle((string) $existingTitle)] = true;
+        }
+
         foreach (self::RSS_FEEDS as $feedUrl) {
             try {
                 $response = Http::timeout(4.5)
@@ -212,17 +234,11 @@ class LiveNewsTickerService
                         continue;
                     }
 
-                    // Also skip near-identical headline duplicates
+                    // Skip near-identical headline duplicates across publishers/feeds
                     $norm = $this->normalizeTitle($title);
-                    $recentTitles = Mention::orderByDesc('published_at')->take(40)->pluck('title');
-                    $isDupTitle = false;
-                    foreach ($recentTitles as $existingTitle) {
-                        if ($this->normalizeTitle((string) $existingTitle) === $norm) {
-                            $isDupTitle = true;
-                            break;
-                        }
+                    if (isset($knownNormTitles[$norm])) {
+                        continue;
                     }
-                    if ($isDupTitle) continue;
 
                     try {
                         $publishedAt = $pubRaw !== '' ? Carbon::parse($pubRaw) : now();
@@ -239,23 +255,29 @@ class LiveNewsTickerService
                         ]
                     );
 
-                    Mention::create([
-                        'mention_source_id' => $source->id,
-                        'title' => mb_substr($title, 0, 250),
-                        'url' => $cleanUrl,
-                        'canonical_url' => $cleanUrl,
-                        'description' => mb_substr(strip_tags((string) ($item->description ?? $title)), 0, 500),
-                        'matched_keyword' => str_contains(strtolower($title), 'anyichuk') ? 'Anyichuks' : 'Ifeanyi Odii',
-                        'content_hash' => $contentHash,
-                        'entity_confirmed' => true,
-                        'confidence_score' => 0.95,
-                        'sentiment' => 'positive',
-                        'importance' => $publishedAt->greaterThanOrEqualTo(now()->subDays(7)) ? 'breaking' : 'high',
-                        'category' => 'Politics & Governance',
-                        'published_at' => $publishedAt,
-                        'detected_at' => now(),
-                    ]);
-                    $inserted++;
+                    try {
+                        Mention::create([
+                            'mention_source_id' => $source->id,
+                            'title' => mb_substr($title, 0, 250),
+                            'url' => $cleanUrl,
+                            'canonical_url' => $cleanUrl,
+                            'description' => mb_substr(strip_tags((string) ($item->description ?? $title)), 0, 500),
+                            'matched_keyword' => str_contains(strtolower($title), 'anyichuk') ? 'Anyichuks' : 'Ifeanyi Odii',
+                            'content_hash' => $contentHash,
+                            'entity_confirmed' => true,
+                            'confidence_score' => 0.95,
+                            'sentiment' => 'positive',
+                            'importance' => $publishedAt->greaterThanOrEqualTo(now()->subDays(7)) ? 'breaking' : 'high',
+                            'category' => 'Politics & Governance',
+                            'published_at' => $publishedAt,
+                            'detected_at' => now(),
+                        ]);
+                        $knownNormTitles[$norm] = true;
+                        $inserted++;
+                    } catch (\Throwable) {
+                        // Concurrent cron unique-key race: skip duplicate safely and continue
+                        continue;
+                    }
                 }
             } catch (\Throwable) {
                 continue;

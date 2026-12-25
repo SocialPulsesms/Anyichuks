@@ -174,13 +174,13 @@ test('breaking news API orders headlines strictly newest-first and includes veri
     \Illuminate\Support\Facades\Cache::forget(\App\Services\LiveNewsTickerService::CACHE_KEY);
 
     $source = \App\Models\MentionSource::create([
-        'domain' => 'example.com',
-        'name' => 'Nigerian Press',
+        'domain' => 'news.google.com',
+        'name' => '""Dr Ifeanyichukwu Odii"" - Google News',
     ]);
 
     \App\Models\Mention::create([
         'mention_source_id' => $source->id,
-        'title' => 'Old 2023 Story About Ifeanyi Odii',
+        'title' => 'Old 2023 Story About Ifeanyi Odii - Vanguard News',
         'url' => 'https://example.com/old-2023',
         'matched_keyword' => 'Ifeanyi Odii',
         'content_hash' => hash('sha256', 'old-2023'),
@@ -192,7 +192,7 @@ test('breaking news API orders headlines strictly newest-first and includes veri
 
     \App\Models\Mention::create([
         'mention_source_id' => $source->id,
-        'title' => 'Brand New Today Story About Dr. Ifeanyi Odii',
+        'title' => 'Brand New Today Story About Dr. Ifeanyi Odii - The Sun Nigeria',
         'url' => 'https://example.com/new-today',
         'matched_keyword' => 'Ifeanyi Odii',
         'content_hash' => hash('sha256', 'new-today'),
@@ -202,7 +202,7 @@ test('breaking news API orders headlines strictly newest-first and includes veri
         'detected_at' => now()->subMinutes(10),
     ]);
 
-    CommunityPost::create([
+    $post = CommunityPost::create([
         'author_name' => 'Verified Reporter',
         'lga' => 'Abakaliki',
         'body' => 'Just in: massive grassroots rally underway for Anyichuks!',
@@ -212,7 +212,17 @@ test('breaking news API orders headlines strictly newest-first and includes veri
 
     $res = $this->getJson('/api/breaking-news');
     $res->assertStatus(200);
-    $titles = collect($res->json('items'))->pluck('title')->all();
-    expect($titles[0])->toContain('Abakaliki: Just in: massive grassroots rally');
-    expect($titles[1])->toBe('Brand New Today Story About Dr. Ifeanyi Odii');
+    $items = $res->json('items');
+    expect($items[0]['title'])->toContain('Abakaliki: Just in: massive grassroots rally');
+    expect($items[0]['date_label'])->toContain('ago');
+    expect($items[1]['title'])->toBe('Brand New Today Story About Dr. Ifeanyi Odii - The Sun Nigeria');
+    expect($items[1]['source'])->toBe('The Sun Nigeria');
+
+    // Admin unverify immediately invalidates ticker cache
+    $this->withSession(['admin_logged_in' => true])
+        ->postJson("/api/admin/live-feed/posts/{$post->id}/toggle-verify")
+        ->assertStatus(200);
+
+    $after = $this->getJson('/api/breaking-news')->json('items');
+    expect($after[0]['title'])->toBe('Brand New Today Story About Dr. Ifeanyi Odii - The Sun Nigeria');
 });

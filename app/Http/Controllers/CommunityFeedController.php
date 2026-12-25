@@ -6,7 +6,9 @@ use App\Models\CommunityComment;
 use App\Models\CommunityPost;
 use App\Models\CommunityPostLike;
 use App\Models\LiveStream;
+use App\Services\LiveNewsTickerService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -611,6 +613,7 @@ class CommunityFeedController extends Controller
         }
         $post->is_pinned = !$post->is_pinned;
         $post->save();
+        Cache::forget(LiveNewsTickerService::CACHE_KEY);
 
         return response()->json(['success' => true, 'is_pinned' => $post->is_pinned]);
     }
@@ -626,6 +629,7 @@ class CommunityFeedController extends Controller
         }
         $post->is_verified = !$post->is_verified;
         $post->save();
+        Cache::forget(LiveNewsTickerService::CACHE_KEY);
 
         return response()->json(['success' => true, 'is_verified' => $post->is_verified]);
     }
@@ -646,6 +650,7 @@ class CommunityFeedController extends Controller
             }
         }
         $post->delete();
+        Cache::forget(LiveNewsTickerService::CACHE_KEY);
 
         return response()->json(['success' => true]);
     }
