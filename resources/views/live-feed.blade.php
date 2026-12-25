@@ -177,7 +177,7 @@
 
                 <!-- Live Countdown to Ebonyi 2027 Governorship Election -->
                 <div class="px-3.5 py-2.5 rounded-2xl bg-black/50 border border-amber-400/30 shrink-0">
-                    <div class="text-[9px] font-black uppercase tracking-widest text-amber-300 text-center mb-1.5">⏳ Countdown to Ebonyi 2027 Governorship</div>
+                    <div class="text-[9px] font-black uppercase tracking-widest text-amber-300 text-center mb-1.5">⏳ Countdown to Feb 6, 2027 Election</div>
                     <div class="grid grid-cols-4 gap-2 text-center">
                         <div class="px-2 py-1 rounded-xl bg-white/[0.04]">
                             <div id="cd-days" class="font-mono-num text-sm sm:text-base font-extrabold text-white">--</div>
@@ -2259,9 +2259,9 @@
                 await window.loadFeed(true);
             };
 
-            // --- LIVE COUNTDOWN TO EBONYI 2027 GOVERNORSHIP ELECTION ---
+            // --- LIVE COUNTDOWN TO EBONYI GOVERNORSHIP ELECTION (FEB 6, 2027 • 8:00 AM WAT) ---
             (function initElectionCountdown() {
-                const target = new Date('2027-03-13T08:00:00+01:00').getTime();
+                const target = new Date('2027-02-06T08:00:00+01:00').getTime();
                 function tick() {
                     const diff = Math.max(0, target - Date.now());
                     const d = Math.floor(diff / 86400000);
