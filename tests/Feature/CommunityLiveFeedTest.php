@@ -156,23 +156,71 @@ test('go live camera broadcast enforces stream key auth and external URL allowli
     $upReplay->assertStatus(200)->assertJsonPath('complete', true)->assertJsonPath('media_type', 'video');
     $replayPath = $upReplay->json('media_path');
 
-    // First attach creates 1 replay post
+    // First attach creates 1 replay post + returns owner_token
     $attach1 = $this->postJson("/api/live-streams/{$streamId}/end", [
         'stream_key' => $streamKey,
         'replay_media_path' => $replayPath,
     ]);
     $attach1->assertStatus(200)->assertJsonPath('saved_post.media_path', $replayPath);
+    $replayOwnerToken = $attach1->json('owner_token');
+    expect($replayOwnerToken)->not->toBeEmpty();
+    $replayPostId = $attach1->json('saved_post.id');
 
     // Retry with same replay_media_path is idempotent (no duplicate post created)
     $attach2 = $this->postJson("/api/live-streams/{$streamId}/end", [
         'stream_key' => $streamKey,
         'replay_media_path' => $replayPath,
     ]);
-    $attach2->assertStatus(200)->assertJsonPath('saved_post.id', $attach1->json('saved_post.id'));
+    $attach2->assertStatus(200)->assertJsonPath('saved_post.id', $replayPostId);
     expect(CommunityPost::where('media_path', $replayPath)->count())->toBe(1);
 
-    @unlink(public_path(ltrim($replayPath, '/')));
+    // Stranger cannot delete the live replay video
+    $this->deleteJson("/api/live-feed/posts/{$replayPostId}", [], [
+        'X-Post-Owner-Token' => 'wrong_forged_token_123456',
+    ])->assertStatus(403);
+    expect(CommunityPost::find($replayPostId))->not->toBeNull();
+    expect(file_exists(public_path(ltrim($replayPath, '/'))))->toBeTrue();
+
+    // Original broadcaster deletes their own live replay video + file cleanly
+    $this->deleteJson("/api/live-feed/posts/{$replayPostId}", [], [
+        'X-Post-Owner-Token' => $replayOwnerToken,
+    ])->assertStatus(200)->assertJsonPath('deleted_id', $replayPostId);
+
+    expect(CommunityPost::find($replayPostId))->toBeNull();
+    expect(file_exists(public_path(ltrim($replayPath, '/'))))->toBeFalse();
+
     @unlink(public_path("uploads/live/stream_{$streamId}.png"));
+});
+
+test('original poster can delete their own post via owner token while strangers are blocked', function () {
+    $create = $this->postJson('/api/live-feed/posts', [
+        'author_name' => 'Chidi Ebonyi',
+        'lga' => 'Abakaliki',
+        'body' => 'Posting my video update from Abakaliki!',
+        'category' => 'ELECTION_UPDATE',
+    ]);
+    $create->assertStatus(201);
+    $postId = $create->json('post.id');
+    $ownerToken = $create->json('owner_token');
+    expect($ownerToken)->not->toBeEmpty();
+
+    // Public feed never leaks owner_token_hash
+    $feed = $this->getJson('/api/live-feed/posts');
+    $feed->assertStatus(200);
+    expect($feed->json('posts.0'))->not->toHaveKey('owner_token_hash');
+
+    // Missing or wrong token blocked with 403
+    $this->deleteJson("/api/live-feed/posts/{$postId}")->assertStatus(403);
+    $this->deleteJson("/api/live-feed/posts/{$postId}", [], [
+        'X-Post-Owner-Token' => 'forged-token',
+    ])->assertStatus(403);
+    expect(CommunityPost::find($postId))->not->toBeNull();
+
+    // Valid owner token deletes permanently
+    $this->deleteJson("/api/live-feed/posts/{$postId}", [], [
+        'X-Post-Owner-Token' => $ownerToken,
+    ])->assertStatus(200)->assertJsonPath('success', true);
+    expect(CommunityPost::find($postId))->toBeNull();
 });
 
 test('admin moderation endpoints enforce authentication and allow pin/verify/delete', function () {

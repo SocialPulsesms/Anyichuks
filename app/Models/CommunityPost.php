@@ -24,11 +24,13 @@ class CommunityPost extends Model
         'is_verified',
         'is_hidden',
         'ip_hash',
+        'owner_token_hash',
     ];
 
     protected $hidden = [
         'author_phone',
         'ip_hash',
+        'owner_token_hash',
     ];
 
     protected $casts = [

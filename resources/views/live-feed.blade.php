@@ -467,6 +467,29 @@
                 try { if (n && n.trim().length >= 2) localStorage.setItem('anyi_author_name', n.trim()); } catch {}
             }
 
+            // Per-post cryptographic owner tokens (allows the original poster to delete their own video/post)
+            function loadMyPostTokens() {
+                try {
+                    const parsed = JSON.parse(localStorage.getItem('anyi_my_post_tokens') || '{}');
+                    return (parsed && typeof parsed === 'object') ? parsed : {};
+                } catch {
+                    return {};
+                }
+            }
+            let myPostTokens = loadMyPostTokens();
+            function saveMyPostToken(postId, token) {
+                if (!postId || !token) return;
+                myPostTokens[String(postId)] = String(token);
+                try { localStorage.setItem('anyi_my_post_tokens', JSON.stringify(myPostTokens)); } catch {}
+            }
+            function removeMyPostToken(postId) {
+                delete myPostTokens[String(postId)];
+                try { localStorage.setItem('anyi_my_post_tokens', JSON.stringify(myPostTokens)); } catch {}
+            }
+            function getMyPostToken(postId) {
+                return myPostTokens[String(postId)] || '';
+            }
+
             // State
             let activeFilter = 'ALL';
             let selectedFile = null;
@@ -697,6 +720,10 @@
                         throw new Error(data.error || data.message || 'Could not publish post.');
                     }
 
+                    if (data.post?.id && data.owner_token) {
+                        saveMyPostToken(data.post.id, data.owner_token);
+                    }
+
                     document.getElementById('post-body').value = '';
                     document.getElementById('post-live-url').value = '';
                     window.clearSelectedMedia();
@@ -844,6 +871,15 @@
                         </div>
                     ` : '';
 
+                    const isMyPost = Boolean(getMyPostToken(p.id));
+                    const ownerDeleteBtn = isMyPost ? `
+                        <button type="button" onclick="window.deleteOwnPost(${p.id})"
+                            class="px-2.5 py-1 rounded-full bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/35 text-[10px] font-extrabold cursor-pointer transition-colors"
+                            title="Delete your post">
+                            🗑 Delete
+                        </button>
+                    ` : '';
+
                     return `
                         <article id="post-${p.id}" class="kp-card rounded-3xl p-4 sm:p-5 space-y-3.5 ${p.is_pinned ? 'border-amber-400/45' : ''}">
                             <!-- Header -->
@@ -855,6 +891,7 @@
                                     <div class="min-w-0">
                                         <div class="flex flex-wrap items-center gap-1.5">
                                             <span class="text-sm font-extrabold text-white truncate">${escapeHtml(p.author_name)}</span>
+                                            ${isMyPost ? '<span class="px-1.5 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[9px] font-black uppercase">You</span>' : ''}
                                             ${p.is_verified ? '<span class="px-1.5 py-0.5 rounded-full bg-[#22E57A]/15 text-[#22E57A] text-[9px] font-black uppercase">✓ Verified</span>' : ''}
                                             ${p.is_pinned ? '<span class="px-1.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[9px] font-black uppercase">📌 Pinned</span>' : ''}
                                         </div>
@@ -863,9 +900,12 @@
                                         </div>
                                     </div>
                                 </div>
-                                <span class="px-2.5 py-1 rounded-full border text-[10px] font-extrabold shrink-0 ${cat.cls}">
-                                    ${escapeHtml(cat.label)}
-                                </span>
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${ownerDeleteBtn}
+                                    <span class="px-2.5 py-1 rounded-full border text-[10px] font-extrabold ${cat.cls}">
+                                        ${escapeHtml(cat.label)}
+                                    </span>
+                                </div>
                             </div>
 
                             <!-- Body -->
@@ -1064,6 +1104,36 @@
                 document.getElementById('img-lightbox-src').src = src;
                 lb.classList.remove('hidden');
                 lb.classList.add('flex');
+            };
+
+            // --- AUTHOR SELF-DELETE (VERIFIED VIA PER-POST CRYPTOGRAPHIC OWNER TOKEN) ---
+            window.deleteOwnPost = async function (postId) {
+                const token = getMyPostToken(postId);
+                if (!token) {
+                    alert('Only the original poster can delete this post.');
+                    return;
+                }
+                if (!confirm('Delete your video/post permanently from the Live Feed?')) return;
+
+                try {
+                    const res = await fetch(`/api/live-feed/posts/${postId}`, {
+                        method: 'DELETE',
+                        headers: {
+                            'X-CSRF-TOKEN': CSRF,
+                            'X-Post-Owner-Token': token,
+                            'Accept': 'application/json',
+                        },
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        alert(data.error || data.message || 'Could not delete post.');
+                        return;
+                    }
+                    removeMyPostToken(postId);
+                    await window.loadFeed(true);
+                } catch {
+                    alert('Network error while deleting post. Please try again.');
+                }
             };
 
             // --- ADMIN INLINE ACTIONS ---
@@ -1436,6 +1506,10 @@
                 const endData = await endRes.json().catch(() => ({}));
                 if (!endRes.ok || !endData.success) {
                     throw new Error(endData.error || endData.message || 'Could not publish video replay to feed.');
+                }
+
+                if (endData.saved_post?.id && endData.owner_token) {
+                    saveMyPostToken(endData.saved_post.id, endData.owner_token);
                 }
 
                 if (stopBtn) stopBtn.textContent = '✓ Saved to Live Feed!';

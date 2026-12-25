@@ -287,6 +287,7 @@ class CommunityFeedController extends Controller
         }
 
         $isAdmin = session('admin_logged_in') === true;
+        [$rawOwnerToken, $ownerTokenHash] = $this->generateOwnerToken();
 
         $post = CommunityPost::create([
             'author_name' => trim($validated['author_name']),
@@ -301,14 +302,53 @@ class CommunityFeedController extends Controller
             'live_embed_url' => $liveEmbedUrl,
             'is_verified' => $isAdmin,
             'ip_hash' => $this->hashIp($request),
+            'owner_token_hash' => $ownerTokenHash,
         ]);
+
+        if ($isAdmin) {
+            Cache::forget(LiveNewsTickerService::CACHE_KEY);
+        }
 
         $post->load('visibleComments');
 
         return response()->json([
             'success' => true,
             'post' => $this->serializePost($post, false),
+            'owner_token' => $rawOwnerToken, // Revealed once to poster so they can delete their own post/video
         ], 201);
+    }
+
+    /**
+     * Allow the original poster (verified via cryptographic per-post owner_token)
+     * or a logged-in admin to permanently delete a post and its uploaded media.
+     */
+    public function destroyOwnPost(Request $request, int $id)
+    {
+        $post = CommunityPost::find($id);
+        if (!$post) {
+            return response()->json(['error' => 'Post not found.'], 404);
+        }
+
+        $isAdmin = session('admin_logged_in') === true;
+        $providedToken = trim((string) $request->header('X-Post-Owner-Token', $request->input('owner_token', '')));
+
+        $isOwner = $post->owner_token_hash !== null
+            && $providedToken !== ''
+            && strlen($providedToken) <= 128
+            && hash_equals($post->owner_token_hash, $this->hashOwnerToken($providedToken));
+
+        if (!$isAdmin && !$isOwner) {
+            return response()->json([
+                'error' => 'Only the person who posted this video/update (or an admin) can delete it.',
+            ], 403);
+        }
+
+        $this->deletePostAndMedia($post);
+
+        return response()->json([
+            'success' => true,
+            'deleted_id' => $id,
+        ]);
     }
 
     /**
@@ -555,6 +595,7 @@ class CommunityFeedController extends Controller
         $stream->save();
 
         $savedPost = null;
+        $ownerToken = null;
         $replayPath = trim((string) $request->input('replay_media_path', ''));
         if (
             $replayPath !== ''
@@ -567,6 +608,7 @@ class CommunityFeedController extends Controller
                 $existingPost->load('visibleComments');
                 $savedPost = $this->serializePost($existingPost, false);
             } else {
+                [$ownerToken, $ownerTokenHash] = $this->generateOwnerToken();
                 $post = CommunityPost::create([
                     'author_name' => $stream->broadcaster_name,
                     'lga' => $stream->lga,
@@ -578,6 +620,7 @@ class CommunityFeedController extends Controller
                     'media_path' => $replayPath,
                     'is_verified' => $isAdmin,
                     'ip_hash' => $this->hashIp($request),
+                    'owner_token_hash' => $ownerTokenHash,
                 ]);
                 if ($isAdmin) {
                     Cache::forget(LiveNewsTickerService::CACHE_KEY);
@@ -591,6 +634,7 @@ class CommunityFeedController extends Controller
             'success' => true,
             'stream_id' => $stream->id,
             'saved_post' => $savedPost,
+            'owner_token' => $ownerToken,
         ]);
     }
 
@@ -639,14 +683,7 @@ class CommunityFeedController extends Controller
         if (!$post) {
             return response()->json(['error' => 'Post not found.'], 404);
         }
-        if ($post->media_path && str_starts_with($post->media_path, '/uploads/community/')) {
-            $full = public_path(ltrim($post->media_path, '/'));
-            if (file_exists($full)) {
-                @unlink($full);
-            }
-        }
-        $post->delete();
-        Cache::forget(LiveNewsTickerService::CACHE_KEY);
+        $this->deletePostAndMedia($post);
 
         return response()->json(['success' => true]);
     }
@@ -668,6 +705,32 @@ class CommunityFeedController extends Controller
     // =========================================================================
     // INTERNAL HELPERS
     // =========================================================================
+
+    private function generateOwnerToken(): array
+    {
+        $raw = bin2hex(random_bytes(24));
+        return [$raw, $this->hashOwnerToken($raw)];
+    }
+
+    private function hashOwnerToken(string $raw): string
+    {
+        return hash('sha256', (string) config('app.key') . '|owner|' . $raw);
+    }
+
+    private function deletePostAndMedia(CommunityPost $post): void
+    {
+        $mediaPath = $post->media_path;
+        $post->delete();
+        Cache::forget(LiveNewsTickerService::CACHE_KEY);
+
+        if ($mediaPath && str_starts_with($mediaPath, '/uploads/community/')) {
+            $baseDir = realpath(public_path('uploads/community'));
+            $full = realpath(public_path(ltrim($mediaPath, '/')));
+            if ($baseDir && $full && str_starts_with($full, $baseDir . DIRECTORY_SEPARATOR)) {
+                @unlink($full);
+            }
+        }
+    }
 
     private function detectSafeMediaType(string $filePath): array
     {

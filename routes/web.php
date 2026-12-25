@@ -443,6 +443,7 @@ Route::get('/live-feed', [CommunityFeedController::class, 'index']);
 Route::get('/api/live-feed/posts', [CommunityFeedController::class, 'listPosts']);
 Route::post('/api/live-feed/upload-chunk', [CommunityFeedController::class, 'uploadChunk'])->middleware('throttle:120,1');
 Route::post('/api/live-feed/posts', [CommunityFeedController::class, 'storePost'])->middleware('throttle:20,1');
+Route::delete('/api/live-feed/posts/{id}', [CommunityFeedController::class, 'destroyOwnPost'])->middleware('throttle:20,1');
 Route::post('/api/live-feed/posts/{id}/like', [CommunityFeedController::class, 'toggleLike'])->middleware('throttle:60,1');
 Route::post('/api/live-feed/posts/{id}/comments', [CommunityFeedController::class, 'storeComment'])->middleware('throttle:30,1');
 Route::post('/api/live-feed/posts/{id}/share', [CommunityFeedController::class, 'recordShare'])->middleware('throttle:60,1');
