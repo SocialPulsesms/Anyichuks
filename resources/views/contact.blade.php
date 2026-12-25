@@ -51,8 +51,8 @@
          style="background: radial-gradient(55% 45% at 50% 0%, rgba(34,229,122,0.13) 0%, rgba(6,11,9,0) 70%), #060B09;"></div>
 
     <!-- Minimal Top Header -->
-    <header class="sticky top-0 z-30 w-full bg-[#060B09]/92 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 py-3">
-        <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+    <header class="sticky top-0 z-30 w-full bg-[#060B09]/92 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 lg:px-10 py-3">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <a href="/" class="inline-flex items-center gap-1.5 text-zinc-300 hover:text-[#22E57A] font-bold text-sm transition-colors shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
@@ -60,32 +60,30 @@
                 <span>Home</span>
             </a>
 
-            <!-- Clean Mode Switcher: AI Studio vs Contact Office -->
-            <div class="flex items-center p-1 rounded-2xl bg-white/[0.05] border border-white/10">
-                <button type="button" id="mode-btn-ai" onclick="window.switchContactMode('ai')"
-                    class="px-3.5 sm:px-5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[#22E57A] text-[#04120B] transition-all cursor-pointer">
-                    ⚡ Ask AI
-                </button>
-                <button type="button" id="mode-btn-form" onclick="window.switchContactMode('form')"
-                    class="px-3.5 sm:px-5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition-all cursor-pointer">
-                    ✉ Contact Office
-                </button>
-            </div>
-
-            <a href="/live-feed" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600/15 hover:bg-rose-600 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-extrabold transition-colors shrink-0">
-                <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
-                <span>Live Feed</span>
+            <a href="/" class="text-sm sm:text-base font-extrabold tracking-tight text-white uppercase truncate">
+                ANYI GA EMEYA <span class="text-[#22E57A]">2027</span>
             </a>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="/live-feed" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600/15 hover:bg-rose-600 border border-rose-500/40 text-rose-300 hover:text-white text-xs font-extrabold transition-colors">
+                    <span class="w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+                    <span>Live Feed</span>
+                </a>
+                <a href="/contacts-login" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-[#22E57A]/15 border border-white/10 hover:border-[#22E57A]/40 text-zinc-200 hover:text-[#22E57A] text-xs font-bold transition-colors">
+                    <span>Admin</span>
+                </a>
+            </div>
         </div>
     </header>
 
-    <!-- MAIN CONTENT -->
-    <main class="relative z-10 flex-grow w-full max-w-4xl mx-auto px-3.5 sm:px-6 py-4 sm:py-6 flex flex-col">
+    <!-- MAIN CONTENT: SIDE-BY-SIDE AI STUDIO + OFFICIAL CONTACT OFFICE -->
+    <main class="relative z-10 flex-grow w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-10 py-5 lg:py-8 flex items-center">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 w-full items-stretch">
 
         <!-- =================================================================== -->
-        <!-- TAB 1: CLEAN, SPACIOUS, INTERACTIVE ANYICHUKS EXECUTIVE AI STUDIO   -->
+        <!-- LEFT (7 COLS): CLEAN, SPACIOUS, INTERACTIVE ANYICHUKS AI STUDIO     -->
         <!-- =================================================================== -->
-        <section id="panel-ai" class="flex-1 flex flex-col bg-[#0A130F]/95 border border-[#22E57A]/22 rounded-3xl overflow-hidden shadow-2xl min-h-[76dvh] max-h-[82dvh]">
+        <section id="panel-ai" class="lg:col-span-7 flex flex-col bg-[#0A130F]/95 border border-[#22E57A]/22 rounded-3xl overflow-hidden shadow-2xl h-[600px] sm:h-[660px] lg:h-[700px]">
 
             <!-- Sleek Minimal AI Header -->
             <div class="px-4 sm:px-6 py-3.5 bg-gradient-to-r from-[#0F2119] to-[#0A140F] border-b border-white/[0.08] flex items-center justify-between gap-3 shrink-0">
@@ -193,70 +191,84 @@
         </section>
 
         <!-- =================================================================== -->
-        <!-- TAB 2: OFFICIAL EXECUTIVE CONTACT FORM (CLEAN & UNCLUTTERED)        -->
+        <!-- RIGHT (5 COLS): OFFICIAL EXECUTIVE CONTACT FORM (SIDE-BY-SIDE)      -->
         <!-- =================================================================== -->
-        <section id="panel-form" class="hidden bg-[#0A130F]/95 border border-white/12 rounded-3xl p-5 sm:p-8 shadow-2xl max-w-2xl w-full mx-auto relative overflow-hidden">
-            <div id="contact-form-container" class="space-y-5">
-                <div class="flex items-center justify-between gap-2">
+        <section id="panel-form" class="lg:col-span-5 flex flex-col justify-between bg-[#0A130F]/95 border border-white/12 rounded-3xl p-5 sm:p-7 shadow-2xl w-full relative overflow-hidden lg:h-[700px]">
+            <div id="contact-form-container" class="flex flex-col h-full justify-between space-y-4">
+                <div class="space-y-4 overflow-y-auto pr-0.5">
                     <div>
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Message Executive Office</h2>
-                        <p class="text-sm text-zinc-400 mt-1">Direct official inquiry to Dr. Ifeanyi Chukwuma Odii's team.</p>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Contact Office</h2>
+                        <p class="text-sm text-zinc-400 mt-1">Direct message to Dr. Ifeanyi Chukwuma Odii's executive team.</p>
                     </div>
-                    <a href="/contacts-login" class="px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-bold text-zinc-300 hover:text-[#22E57A] shrink-0">
-                        Admin
-                    </a>
+
+                    <form id="contact-form" class="space-y-3.5">
+                        <div>
+                            <label for="name" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1">Full Name</label>
+                            <input type="text" id="name" required placeholder="e.g. Chief John Doe"
+                                class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-2.5 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="email" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1">Email</label>
+                                <input type="email" id="email" required placeholder="john@example.com"
+                                    class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
+                            </div>
+                            <div>
+                                <label for="phone" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1">Phone / WhatsApp</label>
+                                <input type="tel" id="phone" required placeholder="+234 803..."
+                                    class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="location" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1">Local Government Area</label>
+                                <select id="location" required
+                                    class="w-full bg-[#0A130F] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-white focus:outline-none focus:border-[#22E57A]">
+                                    <option value="" disabled selected>Select LGA</option>
+                                    <option value="Abakaliki">Abakaliki</option>
+                                    <option value="Afikpo North">Afikpo North</option>
+                                    <option value="Afikpo South (Edda)">Afikpo South (Edda)</option>
+                                    <option value="Ebonyi">Ebonyi</option>
+                                    <option value="Ezza North">Ezza North</option>
+                                    <option value="Ezza South">Ezza South</option>
+                                    <option value="Ikwo">Ikwo</option>
+                                    <option value="Ishielu">Ishielu</option>
+                                    <option value="Ivo">Ivo</option>
+                                    <option value="Izzi">Izzi</option>
+                                    <option value="Ohaozara">Ohaozara</option>
+                                    <option value="Ohaukwu">Ohaukwu</option>
+                                    <option value="Onicha (Onicha Igboeze)">Onicha (Onicha Igboeze)</option>
+                                    <option value="Diaspora / Outside Ebonyi">Diaspora / Outside Ebonyi</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="reason" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1">Purpose</label>
+                                <select id="reason" required
+                                    class="w-full bg-[#0A130F] border border-white/12 rounded-xl px-3.5 py-2.5 text-sm sm:text-base text-white focus:outline-none focus:border-[#22E57A]">
+                                    <option value="" disabled selected>Select reason</option>
+                                    <option value="Business Partnership">Business Partnership</option>
+                                    <option value="Philanthropy / Sponsorship">Philanthropy / Sponsorship</option>
+                                    <option value="Political Engagement">Political Engagement</option>
+                                    <option value="Media & Press Inquiry">Media &amp; Press Inquiry</option>
+                                    <option value="Other Inquiries">Other Inquiries</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="message" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1">Your Message</label>
+                            <textarea id="message" required rows="4" placeholder="Write your message clearly..."
+                                class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-2.5 text-sm sm:text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A] resize-none"></textarea>
+                        </div>
+                    </form>
                 </div>
 
-                <form id="contact-form" class="space-y-4">
-                    <div>
-                        <label for="name" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1.5">Full Name</label>
-                        <input type="text" id="name" required placeholder="e.g. Chief John Doe"
-                            class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-3 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="email" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1.5">Email Address</label>
-                            <input type="email" id="email" required placeholder="john@example.com"
-                                class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-3 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
-                        </div>
-                        <div>
-                            <label for="phone" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1.5">Phone / WhatsApp</label>
-                            <input type="tel" id="phone" required placeholder="+234 803..."
-                                class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-3 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
-                        </div>
-                    </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label for="location" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1.5">Location / LGA</label>
-                            <input type="text" id="location" required placeholder="e.g. Abakaliki, Lagos"
-                                class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-3 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
-                        </div>
-                        <div>
-                            <label for="reason" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1.5">Purpose</label>
-                            <select id="reason" required
-                                class="w-full bg-[#0A130F] border border-white/12 rounded-xl px-4 py-3 text-base text-white focus:outline-none focus:border-[#22E57A]">
-                                <option value="" disabled selected>Select reason</option>
-                                <option value="Business Partnership">Business Partnership</option>
-                                <option value="Philanthropy / Sponsorship">Philanthropy / Sponsorship</option>
-                                <option value="Political Engagement">Political Engagement</option>
-                                <option value="Media & Press Inquiry">Media &amp; Press Inquiry</option>
-                                <option value="Other Inquiries">Other Inquiries</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div>
-                        <label for="message" class="text-xs font-bold text-[#22E57A] uppercase tracking-wider block mb-1.5">Your Message</label>
-                        <textarea id="message" required rows="4" placeholder="Write your message clearly..."
-                            class="w-full bg-white/[0.05] border border-white/12 rounded-xl px-4 py-3 text-base text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A] resize-y"></textarea>
-                    </div>
-                </form>
-
-                <div id="contact-inline-error" class="hidden px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-sm font-bold"></div>
-
-                <button type="button" id="submit-contact-btn"
-                    class="w-full py-3.5 bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold tracking-wider uppercase rounded-xl text-sm shadow-xl shadow-[#22E57A]/20 transition-all cursor-pointer">
-                    Submit Official Inquiry &rarr;
-                </button>
+                <div class="pt-3 border-t border-white/[0.08] space-y-2.5 shrink-0">
+                    <div id="contact-inline-error" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs sm:text-sm font-bold"></div>
+                    <button type="button" id="submit-contact-btn"
+                        class="w-full py-3.5 bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold tracking-wider uppercase rounded-xl text-sm shadow-xl shadow-[#22E57A]/20 transition-all cursor-pointer">
+                        Submit Official Inquiry &rarr;
+                    </button>
+                </div>
             </div>
 
             <!-- Sending Overlay -->
@@ -282,25 +294,12 @@
                 </button>
             </div>
         </section>
+
+        </div>
     </main>
 
     <script>
         (function () {
-            window.switchContactMode = function (mode) {
-                const pAi = document.getElementById('panel-ai');
-                const pForm = document.getElementById('panel-form');
-                const bAi = document.getElementById('mode-btn-ai');
-                const bForm = document.getElementById('mode-btn-form');
-                const isAi = mode === 'ai';
-                pAi.classList.toggle('hidden', !isAi);
-                pForm.classList.toggle('hidden', isAi);
-                bAi.className = isAi
-                    ? 'px-3.5 sm:px-5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[#22E57A] text-[#04120B] transition-all cursor-pointer'
-                    : 'px-3.5 sm:px-5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition-all cursor-pointer';
-                bForm.className = !isAi
-                    ? 'px-3.5 sm:px-5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold bg-[#22E57A] text-[#04120B] transition-all cursor-pointer'
-                    : 'px-3.5 sm:px-5 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-zinc-300 hover:text-white transition-all cursor-pointer';
-            };
 
             const chatMessages = document.getElementById('ai-chat-messages');
             const chatForm = document.getElementById('ai-chat-form');
