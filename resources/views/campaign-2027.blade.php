@@ -1414,7 +1414,7 @@
                         AI
                     </div>
                     <div class="max-w-full sm:max-w-xl space-y-2 flex-1 min-w-0">
-                        <div class="bg-white/[0.05] border border-white/10 p-4 rounded-2xl rounded-tl-none text-zinc-200 text-xs sm:text-sm leading-relaxed space-y-2 break-words select-text shadow-lg">
+                        <div class="bg-white/[0.05] border border-white/10 p-4 rounded-2xl rounded-tl-none text-zinc-100 text-sm sm:text-[15px] leading-relaxed space-y-2 break-words select-text shadow-lg">
                             ${badgeHtml}
                             ${formatAiMd(reply)}
                             ${chartHtml}
