@@ -8,19 +8,13 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Cache;
 use App\Models\Mention;
 
-if (!function_exists('fetchBreakingNewsHeadlines')) {
-    function fetchBreakingNewsHeadlines() {
-        return app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
-    }
-}
-
 Route::get('/', function () {
-    $breakingNews = fetchBreakingNewsHeadlines();
+    $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
     return view('welcome', compact('breakingNews'));
 });
 
 Route::get('/api/breaking-news', function () {
-    $breakingNews = fetchBreakingNewsHeadlines();
+    $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
     return response()->json([
         'status' => 'success',
         'count' => count($breakingNews),
@@ -468,7 +462,7 @@ Route::get('/api/campaign/volunteer-stats', function () {
 
 // Dedicated Campaign Hub 2027
 Route::get('/campaign-2027', function () {
-    $breakingNews = fetchBreakingNewsHeadlines();
+    $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
     return view('campaign-2027', compact('breakingNews'));
 });
 
