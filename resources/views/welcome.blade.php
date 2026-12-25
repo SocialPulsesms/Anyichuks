@@ -889,30 +889,18 @@
                         </div>
                     </div>
 
-                    <!-- Small title on the far left (Exact Desktop Layout from Screenshot) -->
+                    <!-- Clean unobstructed Home view: compact Home trigger tucked at bottom-left on desktop so the banner & portrait stay 100% clear -->
                     <div
-                        class="summary-text-container relative md:absolute left-0 md:left-12 top-auto md:top-1/2 transform-none md:-translate-y-1/2 flex flex-col gap-3 md:gap-4 z-10 w-full md:max-w-[460px] lg:max-w-[540px] text-left">
-                        <p
-                            class="stylish-reveal-text text-sm md:text-base lg:text-lg font-light text-gray-200 leading-relaxed tracking-wide">
-                            Dr. Ifeanyi Chukwuma Odii is a businessman and philanthropist with vast experience spanning
-                            over 20 years in building and managing businesses across various sectors. He is the
-                            Founder/Chairman of Orient Global Group with subsidiary companies; Orient Global
-                            Manufacturing, Orient Haulage & Logistics, and Purity Agro-Allied Ltd. He is also the
-                            President/CEO of Ultimus Holdings with subsidiary companies; Ultimus Construction, Ultimus
-                            Properties, and Ultimus Global Integrated (owners of The Classroom by Ultimus, Viarmor
-                            Healthcare Ltd.) With investment portfolios that cut across sectors like – manufacturing,
-                            logistics, construction, real estate, healthcare, trade, and services, Dr. Ifeanyi has
-                            successfully grown these businesses outside the shores of Nigeria to Sub-Saharan Africa.
-                        </p>
+                        class="summary-text-container relative md:absolute left-0 md:left-12 top-auto md:bottom-10 flex flex-col gap-3 z-10 w-full md:w-auto text-left">
                         <div class="flex items-start gap-4">
                             <img loading="lazy" decoding="async" src="{{ asset('images/pointer.png') }}" alt="Pointer"
                                 class="w-8 h-8 md:w-10 md:h-10 object-contain shrink-0 mt-0.5">
                             <div class="flex flex-col items-center gap-1">
                                 <span
-                                    class="text-xs md:text-sm font-bold tracking-widest uppercase text-amber-400 leading-relaxed">
+                                    class="text-xs md:text-sm font-bold tracking-widest uppercase text-amber-400 leading-relaxed drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
                                     Home
                                 </span>
-                                <svg class="hero-chevron-arrow w-8 h-5 md:w-[22vw] md:max-w-[260px] h-auto text-white opacity-95 transition-transform duration-500 group-open:rotate-180"
+                                <svg class="hero-chevron-arrow w-8 h-5 md:w-[14vw] md:max-w-[160px] h-auto text-white opacity-95 transition-transform duration-500 group-open:rotate-180 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
                                     viewBox="0 0 100 60" fill="none" stroke="currentColor" stroke-width="18"
                                     stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M10 12 L50 48 L90 12" />
