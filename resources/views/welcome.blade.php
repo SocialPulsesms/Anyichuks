@@ -672,9 +672,9 @@
         </div>
     </div>
 
-    <!-- World Clock Panel (Left Sidebar on Home — Thick Dark Emerald Card, Crisp White Text, Hidden on mobile) -->
+    <!-- World Clock Panel (Permanent Left Sidebar — Thick Dark Emerald Card, Crisp White Text) -->
     <div id="world-clocks-panel"
-        class="hidden md:flex fixed left-4 lg:left-6 z-[30] flex-col gap-2.5 p-4 bg-[#042316]/95 backdrop-blur-md border-2 border-[#22E57A]/45 rounded-2xl w-[240px] shadow-[0_18px_45px_rgba(0,0,0,0.7)] text-white transition-opacity duration-300"
+        class="hidden md:flex fixed left-4 lg:left-6 z-[30] flex-col gap-2.5 p-4 bg-[#042316]/95 backdrop-blur-md border-2 border-[#22E57A]/45 rounded-2xl w-[240px] shadow-[0_18px_45px_rgba(0,0,0,0.7)] text-white"
         style="top: 108px;">
         <div class="flex items-center justify-between pb-2 border-b border-emerald-400/25">
             <h3 class="text-[11px] font-extrabold tracking-widest text-white uppercase">WORLD CLOCK</h3>
@@ -3188,31 +3188,6 @@
                     .catch(() => {});
             }
             setInterval(refreshBreakingNews, 60000);
-        })();
-
-        // Keep left-sidebar World Clock visible cleanly on Home & smoothly hide when scrolled down over lower left-aligned sections or when Home drawer opens
-        (function() {
-            const clockPanel = document.getElementById('world-clocks-panel');
-            const homeDetails = document.getElementById('section-home');
-            const homeSummary = homeDetails ? homeDetails.querySelector('summary') : null;
-            if (!clockPanel || !homeDetails || !homeSummary) return;
-
-            let isHomeSummaryVisible = true;
-            function syncClockVisibility() {
-                const shouldShow = isHomeSummaryVisible && !homeDetails.open;
-                clockPanel.style.opacity = shouldShow ? '1' : '0';
-                clockPanel.style.pointerEvents = shouldShow ? 'auto' : 'none';
-            }
-
-            if ('IntersectionObserver' in window) {
-                const obs = new IntersectionObserver((entries) => {
-                    isHomeSummaryVisible = Boolean(entries[0] && entries[0].isIntersecting);
-                    syncClockVisibility();
-                }, { threshold: 0.45 });
-                obs.observe(homeSummary);
-            }
-            homeDetails.addEventListener('toggle', syncClockVisibility);
-            syncClockVisibility();
         })();
     </script>
 

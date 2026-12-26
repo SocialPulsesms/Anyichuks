@@ -65,6 +65,21 @@ return [
         })(),
     ],
 
+    'war_room' => [
+        'password' => (function() {
+            if (file_exists(base_path('.env'))) {
+                $lines = file(base_path('.env'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+                foreach ($lines as $line) {
+                    if (str_starts_with(trim($line), 'WAR_ROOM_PASSWORD=')) {
+                        $parts = explode('=', $line, 2);
+                        return trim($parts[1] ?? '', "\"' ");
+                    }
+                }
+            }
+            return env('WAR_ROOM_PASSWORD', '');
+        })(),
+    ],
+
     'media' => [
         'gemini_key' => env('MONITORING_AI_API_KEY'),
         'news_key' => env('NEWS_PROVIDER_API_KEY'),

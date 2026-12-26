@@ -75,10 +75,61 @@ class ExecutiveWarRoomDashboardController extends Controller
         return $clean;
     }
 
+    private function isWarRoomUnlocked(): bool
+    {
+        return session('war_room_logged_in') === true;
+    }
+
+    private function sanitizeNextPath(?string $raw): string
+    {
+        $clean = trim((string) $raw);
+        return $clean === '/admin/ohanivo-war-room' ? '/admin/ohanivo-war-room' : '/admin/war-room';
+    }
+
+    public function showLogin(Request $request)
+    {
+        $next = $this->sanitizeNextPath($request->query('next'));
+        if ($this->isWarRoomUnlocked()) {
+            return redirect($next);
+        }
+
+        return view('war-room-login', [
+            'next' => $next,
+        ]);
+    }
+
+    public function authenticate(Request $request)
+    {
+        $password = (string) $request->input('password', '');
+        $correctPassword = (string) config('services.war_room.password', '');
+        $next = $this->sanitizeNextPath((string) $request->input('next', '/admin/war-room'));
+
+        if ($correctPassword !== '' && hash_equals($correctPassword, $password)) {
+            $request->session()->regenerate();
+            session(['war_room_logged_in' => true]);
+            return response()->json([
+                'success' => true,
+                'redirect' => $next,
+            ]);
+        }
+
+        return response()->json([
+            'success' => false,
+            'error' => 'Incorrect War Room passcode. Access denied.',
+        ], 422);
+    }
+
+    public function logout(Request $request)
+    {
+        session()->forget('war_room_logged_in');
+        $next = $this->sanitizeNextPath((string) $request->input('next', '/admin/war-room'));
+        return redirect('/war-room-login?next=' . urlencode($next));
+    }
+
     public function index()
     {
-        if (session('admin_logged_in') !== true) {
-            return redirect('/contacts-login');
+        if (!$this->isWarRoomUnlocked()) {
+            return redirect('/war-room-login?next=' . urlencode('/admin/war-room'));
         }
 
         return view('admin-war-room', [
@@ -99,8 +150,8 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function ohanivoIndex()
     {
-        if (session('admin_logged_in') !== true) {
-            return redirect('/contacts-login');
+        if (!$this->isWarRoomUnlocked()) {
+            return redirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
         }
 
         return view('admin-war-room', [
@@ -171,7 +222,7 @@ class ExecutiveWarRoomDashboardController extends Controller
         $file->move($dir, $filename);
         $sheetPath = '/uploads/community/' . $filename;
 
-        $isAdmin = session('admin_logged_in') === true;
+        $isAdmin = $this->isWarRoomUnlocked() || session('admin_logged_in') === true;
 
         $result = DB::transaction(function () use ($isAdmin, $lga, $validated, $sheetPath, $request) {
             if ($isAdmin) {
@@ -215,7 +266,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function liveState(Request $request)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
@@ -610,7 +661,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function drilldown(Request $request)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
@@ -856,7 +907,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function verifyAgentSheet(Request $request, int $id)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
@@ -913,7 +964,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function storeAdminAgentResult(Request $request)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
@@ -992,9 +1043,35 @@ class ExecutiveWarRoomDashboardController extends Controller
         ], 201);
     }
 
+    public function deleteAgentSheet(int $id)
+    {
+        if (!$this->isWarRoomUnlocked()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+
+        $row = ElectionResult::find($id);
+        if (!$row) {
+            return response()->json(['error' => 'Form EC8A entry not found.'], 404);
+        }
+
+        $imgPath = $row->sheet_image_path;
+        $row->delete();
+        $this->bustCaches();
+
+        if ($imgPath && str_starts_with($imgPath, '/uploads/community/')) {
+            $baseDir = realpath(public_path('uploads/community'));
+            $full = realpath(public_path(ltrim($imgPath, '/')));
+            if ($baseDir && $full && str_starts_with($full, $baseDir . DIRECTORY_SEPARATOR)) {
+                @unlink($full);
+            }
+        }
+
+        return response()->json(['success' => true]);
+    }
+
     public function storeInecResult(Request $request)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
@@ -1106,7 +1183,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function deleteInecResult(int $id)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
@@ -1130,7 +1207,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
     public function scanEc8a(Request $request)
     {
-        if (session('admin_logged_in') !== true) {
+        if (!$this->isWarRoomUnlocked()) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 

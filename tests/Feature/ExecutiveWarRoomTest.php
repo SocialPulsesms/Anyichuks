@@ -7,17 +7,61 @@ use Illuminate\Http\UploadedFile;
 
 uses(RefreshDatabase::class);
 
-test('executive war room and INEC endpoints strictly enforce admin authentication', function () {
-    $this->get('/admin/war-room')->assertRedirect('/contacts-login');
+test('executive war room and INEC endpoints strictly enforce dedicated shared War Room password separate from CRM admin', function () {
+    config(['services.war_room.password' => 'test-warroom-secret-2027']);
+
+    // Guests are redirected straight to /war-room-login with target room preserved
+    $this->get('/admin/war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/war-room'));
+    $this->get('/admin/ohanivo-war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
     $this->getJson('/api/admin/war-room/state')->assertStatus(403);
     $this->getJson('/api/admin/war-room/drilldown?lga=Onicha')->assertStatus(403);
     $this->postJson('/api/admin/war-room/agent-entry', [])->assertStatus(403);
+    $this->deleteJson('/api/admin/war-room/agent-sheet/1')->assertStatus(403);
     $this->postJson('/api/admin/war-room/inec-entry', [])->assertStatus(403);
     $this->postJson('/api/admin/war-room/scan-ec8a', [])->assertStatus(403);
+
+    // Even a logged-in CRM Admin CANNOT open either War Room without the dedicated War Room password!
+    $crmOnly = $this->withSession(['admin_logged_in' => true]);
+    $crmOnly->get('/admin/war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/war-room'));
+    $crmOnly->get('/admin/ohanivo-war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
+    $crmOnly->getJson('/api/admin/war-room/state')->assertStatus(403);
+
+    // Clear CRM session to test a War-Room-only clerk from a clean guest session
+    $this->flushSession();
+
+    // Wrong password rejected with 422
+    $this->postJson('/war-room-login', [
+        'password' => 'wrong-password',
+        'next' => '/admin/ohanivo-war-room',
+    ])->assertStatus(422);
+
+    // Open-redirect attack in `next` is safely sanitized back to /admin/war-room
+    $this->postJson('/war-room-login', [
+        'password' => 'test-warroom-secret-2027',
+        'next' => 'https://evil.example.com/steal',
+    ])->assertStatus(200)
+      ->assertJsonPath('success', true)
+      ->assertJsonPath('redirect', '/admin/war-room');
+
+    // Unlocked War Room session can access BOTH Governor & OHANIVO War Rooms, but CANNOT access CRM /contacts-dashboard!
+    $this->get('/admin/war-room')->assertStatus(200);
+    $this->get('/admin/ohanivo-war-room')->assertStatus(200);
+    $this->get('/contacts-dashboard')->assertRedirect('/contacts-login');
+
+    // Locking the War Room immediately revokes access
+    $this->post('/war-room-logout', ['next' => '/admin/ohanivo-war-room'])
+        ->assertRedirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
+    $this->getJson('/api/admin/war-room/state')->assertStatus(403);
+
+    // Home page renders the permanent World Clock without the old scroll auto-hide script
+    $this->get('/')
+        ->assertStatus(200)
+        ->assertSee('id="world-clocks-panel"', false)
+        ->assertDontSee('syncClockVisibility');
 });
 
 test('executive war room tracks 25% spread, prevents PU double-counting, detects INEC discrepancies, and scans EC8A safely', function () {
-    $admin = $this->withSession(['admin_logged_in' => true]);
+    $admin = $this->withSession(['admin_logged_in' => true, 'war_room_logged_in' => true]);
 
     // War Room dashboard renders cleanly for authenticated admin
     $admin->get('/admin/war-room')
@@ -175,8 +219,8 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
 });
 
 test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Ivo with strict race isolation from Governorship', function () {
-    // Guest redirected on /admin/ohanivo-war-room, public /ohanivo-upload returns 200 and allows Camera OR Gallery
-    $this->get('/admin/ohanivo-war-room')->assertRedirect('/contacts-login');
+    // Guest redirected on /admin/ohanivo-war-room to /war-room-login, public /ohanivo-upload returns 200 and allows Camera OR Gallery
+    $this->get('/admin/ohanivo-war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
     $this->get('/ohanivo-upload')
         ->assertStatus(200)
         ->assertSee('OHANIVO')
@@ -211,7 +255,7 @@ test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Iv
     $ohResId = (int) $pub->json('result_id');
     $uploadedFile = (string) ElectionResult::find($ohResId)->sheet_image_path;
 
-    $admin = $this->withSession(['admin_logged_in' => true]);
+    $admin = $this->withSession(['admin_logged_in' => true, 'war_room_logged_in' => true]);
     $admin->get('/admin/ohanivo-war-room')
         ->assertStatus(200)
         ->assertSee('OHANIVO ELECTION WAR ROOM')
@@ -261,7 +305,8 @@ test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Iv
         ->assertSee('OHANIVO')
         ->assertSee('NDC');
 
-    // Clean up test uploaded file
-    $admin->deleteJson("/api/admin/election/ec8a/{$ohResId}")->assertStatus(200);
+    // Clean up test uploaded file via War-Room-scoped delete endpoint (works even without CRM admin_logged_in!)
+    $warRoomOnly = $this->withSession(['war_room_logged_in' => true]);
+    $warRoomOnly->deleteJson("/api/admin/war-room/agent-sheet/{$ohResId}")->assertStatus(200);
     expect(file_exists(public_path(ltrim($uploadedFile, '/'))))->toBeFalse();
 });

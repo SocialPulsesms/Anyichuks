@@ -55,9 +55,15 @@
     <header class="sticky top-0 z-40 w-full bg-[#050C09]/95 backdrop-blur-xl border-b border-[#22E57A]/20 px-4 sm:px-6 lg:px-8 py-3">
         <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
-                <a href="/contacts-dashboard" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-200 transition-colors shrink-0">
-                    &larr; CRM
-                </a>
+                @if(session('admin_logged_in') === true)
+                    <a href="/contacts-dashboard" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-200 transition-colors shrink-0">
+                        &larr; CRM
+                    </a>
+                @else
+                    <a href="/" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-200 transition-colors shrink-0">
+                        &larr; Home
+                    </a>
+                @endif
                 <!-- 1-Click Race Switcher -->
                 <div class="inline-flex items-center p-1 rounded-xl bg-black/60 border border-white/10 shrink-0">
                     <a href="/admin/ohanivo-war-room"
@@ -103,10 +109,11 @@
                 <a href="/contacts-dashboard" id="hdr-sos-pill" class="hidden px-3 py-1.5 rounded-xl bg-rose-600/20 border border-rose-500/45 text-rose-300 text-xs font-extrabold">
                     🚨 <span id="hdr-sos-count">0</span> SOS
                 </a>
-                <form action="/contacts-logout" method="POST" class="inline">
+                <form action="/war-room-logout" method="POST" class="inline">
                     @csrf
+                    <input type="hidden" name="next" value="{{ $isOhanivo ? '/admin/ohanivo-war-room' : '/admin/war-room' }}">
                     <button type="submit" class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-rose-600/25 border border-white/10 text-xs font-bold text-zinc-300 hover:text-rose-200 cursor-pointer">
-                        Sign Out
+                        🔒 Lock Room
                     </button>
                 </form>
             </div>
@@ -539,6 +546,7 @@
             const TOTAL_WARDS = {{ (int) $totalOfficialWards }};
             const ELECTION_ISO = @json($electionDateIso);
             const AGENT_UPLOAD_PATH = @json($agentUploadUrl);
+            const WAR_ROOM_LOGIN_URL = '/war-room-login?next=' + encodeURIComponent(IS_OHANIVO ? '/admin/ohanivo-war-room' : '/admin/war-room');
 
             let lastState = null;
             let drillLevel = 'LGA';
@@ -749,7 +757,7 @@
                 `;
                 document.getElementById('drill-tbody').innerHTML = '<tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading wards...</td></tr>';
                 const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga), { headers: { Accept: 'application/json' } });
-                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                 const d = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     document.getElementById('drill-tbody').innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-300">${esc(d.error || 'Could not load wards.')}</td></tr>`;
@@ -791,7 +799,7 @@
                 `;
                 document.getElementById('drill-tbody').innerHTML = '<tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading official Polling Units...</td></tr>';
                 const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga) + '&ward=' + encodeURIComponent(ward), { headers: { Accept: 'application/json' } });
-                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                 const d = await res.json().catch(() => ({}));
                 if (!res.ok) {
                     document.getElementById('drill-tbody').innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-300">${esc(d.error || 'Could not load Polling Units.')}</td></tr>`;
@@ -967,7 +975,7 @@
             window.refreshWarRoom = async function (forceDrillRefresh = false) {
                 try {
                     const res = await fetch('/api/admin/war-room/state?race=' + encodeURIComponent(RACE), { headers: { Accept: 'application/json' } });
-                    if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                     const data = await res.json();
                     if (data.status !== 'ok') return;
                     lastState = data;
@@ -1021,7 +1029,7 @@
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
                     body: JSON.stringify(payload),
                 });
-                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                 if (res.ok) {
                     await window.refreshWarRoom(true);
                 } else {
@@ -1032,11 +1040,11 @@
 
             window.deleteAgentSheet = async function (id, label) {
                 if (!confirm(`Permanently delete this uploaded Form EC8A sheet${label ? ' (' + label + ')' : ''} and its image file?`)) return;
-                const res = await fetch(`/api/admin/election/ec8a/${id}`, {
+                const res = await fetch(`/api/admin/war-room/agent-sheet/${id}`, {
                     method: 'DELETE',
                     headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
                 });
-                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                 if (res.ok) {
                     await window.refreshWarRoom(true);
                 } else {
@@ -1213,7 +1221,7 @@
                     method: 'DELETE',
                     headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
                 });
-                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                 if (res.ok) {
                     await window.refreshWarRoom(true);
                 } else {

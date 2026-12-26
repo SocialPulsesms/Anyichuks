@@ -69,9 +69,9 @@ Route::post('/contacts-login', function (Request $request) {
     ], 422);
 })->middleware('throttle:10,1');
 
-// POST /contacts-logout: log out the administrator
+// POST /contacts-logout: log out the administrator (locks CRM & War Rooms)
 Route::post('/contacts-logout', function () {
-    session()->forget('admin_logged_in');
+    session()->forget(['admin_logged_in', 'war_room_logged_in']);
     return redirect('/');
 });
 
@@ -343,7 +343,11 @@ Route::delete('/api/admin/election/ec8a/{id}', [ElectionWarRoomController::class
 Route::post('/api/admin/election/incidents/{id}/status', [ElectionWarRoomController::class, 'adminUpdateIncidentStatus']);
 Route::delete('/api/admin/election/incidents/{id}', [ElectionWarRoomController::class, 'adminDeleteIncident']);
 
-// Executive Side-by-Side Election War Rooms (Ebonyi Governorship Feb 6 & OHANIVO Federal Constituency Jan 16)
+// Executive Side-by-Side Election War Rooms (Dedicated Shared War Room Password Lock)
+Route::get('/war-room-login', [ExecutiveWarRoomDashboardController::class, 'showLogin']);
+Route::post('/war-room-login', [ExecutiveWarRoomDashboardController::class, 'authenticate'])->middleware('throttle:10,1');
+Route::post('/war-room-logout', [ExecutiveWarRoomDashboardController::class, 'logout']);
+
 Route::get('/admin/war-room', [ExecutiveWarRoomDashboardController::class, 'index']);
 Route::get('/admin/ohanivo-war-room', [ExecutiveWarRoomDashboardController::class, 'ohanivoIndex']);
 Route::get('/ohanivo-upload', [ExecutiveWarRoomDashboardController::class, 'ohanivoUploadPage']);
@@ -353,6 +357,7 @@ Route::get('/api/admin/war-room/state', [ExecutiveWarRoomDashboardController::cl
 Route::get('/api/admin/war-room/drilldown', [ExecutiveWarRoomDashboardController::class, 'drilldown']);
 Route::post('/api/admin/war-room/verify/{id}', [ExecutiveWarRoomDashboardController::class, 'verifyAgentSheet']);
 Route::post('/api/admin/war-room/agent-entry', [ExecutiveWarRoomDashboardController::class, 'storeAdminAgentResult']);
+Route::delete('/api/admin/war-room/agent-sheet/{id}', [ExecutiveWarRoomDashboardController::class, 'deleteAgentSheet']);
 Route::post('/api/admin/war-room/inec-entry', [ExecutiveWarRoomDashboardController::class, 'storeInecResult']);
 Route::delete('/api/admin/war-room/inec-entry/{id}', [ExecutiveWarRoomDashboardController::class, 'deleteInecResult']);
 Route::post('/api/admin/war-room/scan-ec8a', [ExecutiveWarRoomDashboardController::class, 'scanEc8a'])->middleware('throttle:20,1');
