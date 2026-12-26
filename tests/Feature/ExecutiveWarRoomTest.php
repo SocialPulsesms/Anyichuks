@@ -152,4 +152,24 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
         ->assertStatus(200)
         ->assertJsonPath('is_verified', true);
     expect(ElectionResult::where('is_verified', true)->count())->toBe(1);
+
+    // Regression 5: /agent-upload shortcut redirects straight to /live-feed?upload=ec8a
+    $this->get('/agent-upload')->assertRedirect('/live-feed?upload=ec8a');
+
+    // Regression 6: INEC entry saves & cleans up uploaded sheet_image safely
+    $inecSheet = UploadedFile::fake()->image('inec_ec8c.jpg', 500, 700);
+    $inecWithImg = $admin->post('/api/admin/war-room/inec-entry', [
+        'level' => 'LGA',
+        'lga' => 'Ikwo',
+        'pdp_votes' => 12000,
+        'apc_votes' => 8000,
+        'sheet_image' => $inecSheet,
+    ])->assertStatus(200);
+    $savedPath = (string) $inecWithImg->json('entry.sheet_image_path');
+    expect($savedPath)->toStartWith('/uploads/community/inec_');
+    expect(file_exists(public_path(ltrim($savedPath, '/'))))->toBeTrue();
+
+    $savedId = (int) $inecWithImg->json('entry.id');
+    $admin->deleteJson("/api/admin/war-room/inec-entry/{$savedId}")->assertStatus(200);
+    expect(file_exists(public_path(ltrim($savedPath, '/'))))->toBeFalse();
 });

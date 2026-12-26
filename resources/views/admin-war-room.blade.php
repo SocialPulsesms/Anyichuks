@@ -245,6 +245,13 @@
                         </label>
                     </div>
                     <div id="agent-entry-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+                    <div id="agent-preview-wrap" class="hidden p-2.5 rounded-2xl bg-black/55 border border-[#22E57A]/35 flex items-center gap-3">
+                        <img id="agent-preview-img" src="" alt="Scanned Agent Sheet" onclick="window.openSheetLightbox(this.src)" class="w-24 h-24 rounded-xl object-cover border border-white/15 cursor-pointer shrink-0">
+                        <div class="text-xs space-y-1 min-w-0">
+                            <div class="font-extrabold text-[#22E57A]">Attached Agent Form EC8A Preview</div>
+                            <div class="text-[11px] text-zinc-300">Tap thumbnail to zoom fullscreen while confirming numbers below.</div>
+                        </div>
+                    </div>
 
                     <form id="admin-agent-form" class="space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -383,6 +390,13 @@
                         </label>
                     </div>
                     <div id="inec-entry-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+                    <div id="inec-preview-wrap" class="hidden p-2.5 rounded-2xl bg-black/55 border border-cyan-400/35 flex items-center gap-3">
+                        <img id="inec-preview-img" src="" alt="Scanned INEC Sheet" onclick="window.openSheetLightbox(this.src)" class="w-24 h-24 rounded-xl object-cover border border-white/15 cursor-pointer shrink-0">
+                        <div class="text-xs space-y-1 min-w-0">
+                            <div class="font-extrabold text-cyan-300">Attached Official INEC Sheet Preview</div>
+                            <div class="text-[11px] text-zinc-300">This photo will be saved in the INEC Ledger. Tap thumbnail to zoom.</div>
+                        </div>
+                    </div>
 
                     <form id="admin-inec-form" class="space-y-3">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -465,6 +479,7 @@
             let drillLga = '';
             let drillWard = '';
             let lastAgentFile = null;
+            let lastInecFile = null;
 
             const esc = (s) => String(s ?? '')
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -806,20 +821,26 @@
                     ? '<div class="p-6 text-center text-xs text-zinc-400 rounded-2xl bg-white/[0.02] border border-white/10">No official INEC entries logged yet. Use "Log / Scan INEC" to enter Form EC8C / IReV results.</div>'
                     : rows.map((e) => `
                         <div class="p-3 rounded-2xl bg-black/45 border border-white/10 flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2">
-                                    <span class="px-1.5 py-0.5 rounded bg-cyan-400/20 text-cyan-300 text-[9px] font-black">${esc(e.level)}</span>
-                                    <span class="text-xs font-extrabold text-white truncate">${esc(e.lga)}${e.ward ? ' • ' + esc(e.ward) : ''}</span>
-                                </div>
-                                ${e.polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">${esc(e.polling_unit)}</div>` : ''}
-                                <div class="text-[11px] font-mono-num pt-1">
-                                    <span class="text-[#22E57A] font-bold">PDP: ${fmt(e.pdp_votes)}</span> •
-                                    <span class="text-sky-300">APC: ${fmt(e.apc_votes)}</span> •
-                                    <span class="text-amber-300">LP: ${fmt(e.lp_votes)}</span>
-                                    <span class="text-zinc-500 ml-1">(${esc(e.updated_at)})</span>
+                            <div class="flex items-center gap-3 min-w-0">
+                                ${e.sheet_image_path ? `<img src="${esc(e.sheet_image_path)}" data-src="${esc(e.sheet_image_path)}" onclick="window.openSheetLightbox(this.dataset.src)" class="w-14 h-14 rounded-xl object-cover border border-cyan-400/35 cursor-pointer shrink-0" title="Click to view full INEC sheet">` : ''}
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-1.5 py-0.5 rounded bg-cyan-400/20 text-cyan-300 text-[9px] font-black">${esc(e.level)}</span>
+                                        <span class="text-xs font-extrabold text-white truncate">${esc(e.lga)}${e.ward ? ' • ' + esc(e.ward) : ''}</span>
+                                    </div>
+                                    ${e.polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">${esc(e.polling_unit)}</div>` : ''}
+                                    <div class="text-[11px] font-mono-num pt-1">
+                                        <span class="text-[#22E57A] font-bold">PDP: ${fmt(e.pdp_votes)}</span> •
+                                        <span class="text-sky-300">APC: ${fmt(e.apc_votes)}</span> •
+                                        <span class="text-amber-300">LP: ${fmt(e.lp_votes)}</span>
+                                        <span class="text-zinc-500 ml-1">(${esc(e.updated_at)})</span>
+                                    </div>
                                 </div>
                             </div>
-                            <button type="button" onclick="window.deleteInecEntry(${e.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer shrink-0">Delete</button>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                ${e.sheet_image_path ? `<button type="button" data-src="${esc(e.sheet_image_path)}" onclick="window.openSheetLightbox(this.dataset.src)" class="px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 text-[10px] font-bold cursor-pointer">View Sheet</button>` : ''}
+                                <button type="button" onclick="window.deleteInecEntry(${e.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[10px] font-bold cursor-pointer">Delete</button>
+                            </div>
                         </div>
                     `).join('');
             }
@@ -890,6 +911,19 @@
                 const file = inputEl.files && inputEl.files[0];
                 if (!file) return;
                 if (target === 'agent') lastAgentFile = file;
+                else lastInecFile = file;
+
+                // Show instant visual preview right inside the form
+                const prevWrap = document.getElementById(target === 'agent' ? 'agent-preview-wrap' : 'inec-preview-wrap');
+                const prevImg = document.getElementById(target === 'agent' ? 'agent-preview-img' : 'inec-preview-img');
+                if (prevWrap && prevImg) {
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                        prevImg.src = ev.target.result;
+                        prevWrap.classList.remove('hidden');
+                    };
+                    reader.readAsDataURL(file);
+                }
                 const alertEl = document.getElementById(target === 'agent' ? 'agent-entry-alert' : 'inec-entry-alert');
                 alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-amber-400/15 border border-amber-400/35 text-amber-200';
                 alertEl.textContent = '✨ Gemini Vision is reading Form EC8A/EC8C sheet...';
@@ -955,6 +989,7 @@
                     alertEl.textContent = '✓ ' + d.message;
                     alertEl.classList.remove('hidden');
                     lastAgentFile = null;
+                    document.getElementById('agent-preview-wrap')?.classList.add('hidden');
                     document.getElementById('wr-agent-pdp').value = 0;
                     document.getElementById('wr-agent-apc').value = 0;
                     document.getElementById('wr-agent-lp').value = 0;
@@ -976,27 +1011,33 @@
                 btn.disabled = true; btn.textContent = 'Saving Official INEC Tally...';
                 try {
                     const lvl = document.getElementById('inec-level').value;
+                    const fd = new FormData();
+                    fd.append('level', lvl);
+                    fd.append('lga', document.getElementById('inec-lga').value);
+                    if (lvl !== 'LGA') fd.append('ward', window.getSelectedWardValue('inec-ward', 'inec-ward-other'));
+                    if (lvl === 'PU') fd.append('polling_unit', window.getSelectedPollingUnitValue('inec-pu', 'inec-pu-other'));
+                    fd.append('pdp_votes', document.getElementById('inec-pdp').value || '0');
+                    fd.append('apc_votes', document.getElementById('inec-apc').value || '0');
+                    fd.append('lp_votes', document.getElementById('inec-lp').value || '0');
+                    fd.append('other_votes', document.getElementById('inec-other').value || '0');
+                    const srcUrl = document.getElementById('inec-url').value.trim();
+                    if (srcUrl) fd.append('source_url', srcUrl);
+                    const notesVal = document.getElementById('inec-notes').value.trim();
+                    if (notesVal) fd.append('notes', notesVal);
+                    if (lastInecFile) fd.append('sheet_image', lastInecFile);
+
                     const res = await fetch('/api/admin/war-room/inec-entry', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: JSON.stringify({
-                            level: lvl,
-                            lga: document.getElementById('inec-lga').value,
-                            ward: lvl !== 'LGA' ? window.getSelectedWardValue('inec-ward', 'inec-ward-other') : undefined,
-                            polling_unit: lvl === 'PU' ? window.getSelectedPollingUnitValue('inec-pu', 'inec-pu-other') : undefined,
-                            pdp_votes: Number(document.getElementById('inec-pdp').value || 0),
-                            apc_votes: Number(document.getElementById('inec-apc').value || 0),
-                            lp_votes: Number(document.getElementById('inec-lp').value || 0),
-                            other_votes: Number(document.getElementById('inec-other').value || 0),
-                            source_url: document.getElementById('inec-url').value.trim() || undefined,
-                            notes: document.getElementById('inec-notes').value.trim() || undefined,
-                        }),
+                        headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: fd,
                     });
                     const d = await res.json();
                     if (!res.ok || !d.success) throw new Error(d.error || d.message || 'Could not save INEC tally.');
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200';
                     alertEl.textContent = '✓ ' + d.message;
                     alertEl.classList.remove('hidden');
+                    lastInecFile = null;
+                    document.getElementById('inec-preview-wrap')?.classList.add('hidden');
                     await window.refreshWarRoom(true);
                 } catch (err) {
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';

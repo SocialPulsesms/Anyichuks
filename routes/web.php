@@ -306,6 +306,7 @@ use App\Http\Controllers\SystemHealthController;
 
 // --- COMMUNITY SOCIAL FEED & ELECTION DAY GO-LIVE SITUATION ROOM ---
 Route::get('/live-feed', [CommunityFeedController::class, 'index']);
+Route::get('/agent-upload', fn () => redirect('/live-feed?upload=ec8a'));
 Route::get('/api/live-feed/posts', [CommunityFeedController::class, 'listPosts']);
 Route::post('/api/live-feed/upload-chunk', [CommunityFeedController::class, 'uploadChunk'])->middleware('throttle:240,1');
 Route::post('/api/live-feed/posts', [CommunityFeedController::class, 'storePost'])->middleware('throttle:30,1');

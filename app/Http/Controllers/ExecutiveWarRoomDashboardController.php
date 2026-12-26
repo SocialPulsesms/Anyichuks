@@ -359,6 +359,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'lp_votes' => $ir->lp_votes,
             'other_votes' => $ir->other_votes,
             'source_url' => $ir->source_url,
+            'sheet_image_path' => $ir->sheet_image_path,
             'notes' => $ir->notes,
             'updated_at' => $ir->updated_at?->diffForHumans() ?? 'Just now',
         ])->values();
@@ -520,6 +521,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                         'apc' => (int) $inecRec->apc_votes,
                         'lp' => (int) $inecRec->lp_votes,
                         'other' => (int) $inecRec->other_votes,
+                        'sheet_image_path' => $inecRec->sheet_image_path,
                     ] : null,
                     'has_discrepancy' => ($agentRec && $agentRec->is_verified && $inecRec && ($diffPdp !== 0 || (int) $inecRec->apc_votes !== (int) $agentRec->apc_votes)),
                     'pdp_diff' => $diffPdp,
@@ -780,6 +782,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'total_accredited' => 'nullable|integer|min:0|max:1000000',
             'source_url' => 'nullable|url|max:255',
             'notes' => 'nullable|string|max:600',
+            'sheet_image' => 'nullable|image|max:10240',
         ]);
 
         $level = strtoupper($validated['level']);
@@ -797,6 +800,45 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json(['error' => 'Please select both Ward and Polling Unit for a PU-level INEC entry.'], 422);
         }
 
+        $uploadedSheetPath = null;
+        if ($request->hasFile('sheet_image')) {
+            $file = $request->file('sheet_image');
+            $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+            if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+                $ext = 'jpg';
+            }
+            $dir = public_path('uploads/community');
+            if (!is_dir($dir)) {
+                mkdir($dir, 0755, true);
+            }
+            $filename = 'inec_' . Str::uuid() . '.' . $ext;
+            $file->move($dir, $filename);
+            $uploadedSheetPath = '/uploads/community/' . $filename;
+        }
+
+        $existing = InecOfficialResult::where('level', $level)
+            ->where('lga', $lga)
+            ->where('ward', $ward)
+            ->where('polling_unit', $pu)
+            ->first();
+
+        $oldSheetPath = ($uploadedSheetPath !== null && $existing && $existing->sheet_image_path)
+            ? $existing->sheet_image_path
+            : null;
+
+        $updatePayload = [
+            'pdp_votes' => (int) $validated['pdp_votes'],
+            'apc_votes' => (int) $validated['apc_votes'],
+            'lp_votes' => (int) ($validated['lp_votes'] ?? 0),
+            'other_votes' => (int) ($validated['other_votes'] ?? 0),
+            'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
+            'source_url' => trim((string) ($validated['source_url'] ?? '')) ?: null,
+            'notes' => trim((string) ($validated['notes'] ?? '')) ?: null,
+        ];
+        if ($uploadedSheetPath !== null) {
+            $updatePayload['sheet_image_path'] = $uploadedSheetPath;
+        }
+
         $entry = InecOfficialResult::updateOrCreate(
             [
                 'level' => $level,
@@ -804,16 +846,16 @@ class ExecutiveWarRoomDashboardController extends Controller
                 'ward' => $ward,
                 'polling_unit' => $pu,
             ],
-            [
-                'pdp_votes' => (int) $validated['pdp_votes'],
-                'apc_votes' => (int) $validated['apc_votes'],
-                'lp_votes' => (int) ($validated['lp_votes'] ?? 0),
-                'other_votes' => (int) ($validated['other_votes'] ?? 0),
-                'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
-                'source_url' => trim((string) ($validated['source_url'] ?? '')) ?: null,
-                'notes' => trim((string) ($validated['notes'] ?? '')) ?: null,
-            ]
+            $updatePayload
         );
+
+        if ($oldSheetPath && str_starts_with($oldSheetPath, '/uploads/community/inec_')) {
+            $baseDir = realpath(public_path('uploads/community'));
+            $full = realpath(public_path(ltrim($oldSheetPath, '/')));
+            if ($baseDir && $full && str_starts_with($full, $baseDir . DIRECTORY_SEPARATOR)) {
+                @unlink($full);
+            }
+        }
 
         return response()->json([
             'success' => true,
@@ -832,7 +874,16 @@ class ExecutiveWarRoomDashboardController extends Controller
         if (!$entry) {
             return response()->json(['error' => 'INEC entry not found.'], 404);
         }
+        $imgPath = $entry->sheet_image_path;
         $entry->delete();
+
+        if ($imgPath && str_starts_with($imgPath, '/uploads/community/inec_')) {
+            $baseDir = realpath(public_path('uploads/community'));
+            $full = realpath(public_path(ltrim($imgPath, '/')));
+            if ($baseDir && $full && str_starts_with($full, $baseDir . DIRECTORY_SEPARATOR)) {
+                @unlink($full);
+            }
+        }
 
         return response()->json(['success' => true]);
     }

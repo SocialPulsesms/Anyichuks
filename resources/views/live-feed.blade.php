@@ -2810,6 +2810,13 @@
                 puPlaceholder: 'Select Polling Unit (optional)'
             });
         }
+        // Auto-open Form EC8A Agent Upload modal when arriving via /agent-upload or /live-feed?upload=ec8a
+        try {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('upload') === 'ec8a' && typeof window.openEc8aModal === 'function') {
+                setTimeout(() => window.openEc8aModal(), 250);
+            }
+        } catch {}
     </script>
 </body>
 </html>
