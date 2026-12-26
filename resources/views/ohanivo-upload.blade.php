@@ -46,7 +46,7 @@
                     Polling Unit Agent Portal • Jan 16
                 </span>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-white">Upload OHANIVO Form EC8A Sheet</h1>
-                <p class="text-xs sm:text-sm text-zinc-400">Snap a clear photo of the signed INEC Form EC8A sheet at your Polling Unit and send directly to the OHANIVO Situation Room.</p>
+                <p class="text-xs sm:text-sm text-zinc-400">Snap a clear photo of the signed INEC Form EC8A sheet at your Polling Unit and send it directly to the OHANIVO Collation Team.</p>
             </div>
 
             <div id="oh-alert" class="hidden px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold"></div>
@@ -128,7 +128,7 @@
 
                 <button type="submit" id="oh-submit"
                     class="w-full py-3.5 rounded-2xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold text-sm uppercase tracking-wider shadow-xl shadow-[#22E57A]/25 cursor-pointer">
-                    Send Form EC8A to OHANIVO War Room &rarr;
+                    Send OHANIVO Result Sheet &rarr;
                 </button>
             </form>
         </div>
@@ -211,7 +211,7 @@
                     alertEl.classList.remove('hidden');
                 } finally {
                     btn.disabled = false;
-                    btn.textContent = 'Send Form EC8A to OHANIVO War Room →';
+                    btn.textContent = 'Send OHANIVO Result Sheet →';
                 }
             });
         })();

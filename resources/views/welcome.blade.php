@@ -599,7 +599,7 @@
             <a href="/campaign-2027" class="flex items-center justify-between p-3.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-amber-600/10 border border-amber-400/50 text-amber-300 font-bold transition-all shadow-lg shadow-amber-500/10">
                 <span class="flex items-center gap-3">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span>• 2027 Campaign (War Room)</span>
+                    <span>• 2027 Campaign</span>
                 </span>
                 <span class="px-2 py-0.5 rounded-md bg-amber-400 text-black text-[10px] font-black uppercase">Active</span>
             </a>
@@ -881,7 +881,7 @@
                         <!-- Header with dynamic accents -->
                         <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-white/10 pb-4 shrink-0">
                             <div>
-                                <span class="text-xs font-bold tracking-widest text-cyan-400 uppercase block mb-1">Interactive Executive Profile</span>
+                                <span class="text-xs font-bold tracking-widest text-cyan-400 uppercase block mb-1">About Dr. Ifeanyi Chukwuma Odii</span>
                                 <h2 class="text-2xl md:text-3xl lg:text-4xl font-extrabold text-white tracking-wide">Dr. Ifeanyi Chukwuma Odii</h2>
                             </div>
                             <p class="text-xs text-gray-400 max-w-md mt-2 md:mt-0 leading-relaxed">
@@ -901,7 +901,7 @@
                                     <div class="flex items-center gap-3">
                                         <div class="w-8 h-8 rounded-full bg-cyan-400/20 flex items-center justify-center text-cyan-400 text-sm font-bold">1</div>
                                         <div class="flex flex-col">
-                                            <span class="text-sm font-bold tracking-wide">Executive Profile</span>
+                                            <span class="text-sm font-bold tracking-wide">About Him</span>
                                             <span class="text-[9px] font-medium text-cyan-300/80 uppercase tracking-wider mt-0.5">Overview & Career</span>
                                         </div>
                                     </div>
@@ -2165,7 +2165,7 @@
             <!-- Modal Footer -->
             <div
                 class="px-6 md:px-10 py-4 border-t border-white/10 bg-black/35 text-center text-xs text-gray-500 shrink-0">
-                Ifeanyi Chukwuma Odii • Portfolio & Biography
+                Ifeanyi Chukwuma Odii • Official Website
             </div>
         </div>
     </div>
@@ -3137,8 +3137,8 @@
                 titleEl.textContent = "ANYICHUKS FOR GOVERNOR EBONYI STATE 2027";
                 descEl.textContent = "Official Gubernatorial Blueprint: 40,000 industrial jobs, 3 Senatorial Tech Hubs, prompt civil service salaries on 25th.";
             } else if (type === 'banner') {
-                titleEl.textContent = "ANYI GA EMEYA 2027 Campaign War Room";
-                descEl.textContent = "A unified grassroots victory engine mobilizing all 13 LGAs, 171 wards, and 24,800+ accredited ambassadors.";
+                titleEl.textContent = "ANYI GA EMEYA 2027 Campaign";
+                descEl.textContent = "A united people's movement reaching all 13 LGAs, 171 wards, and over 24,800 supporters across Ebonyi State.";
             }
         };
 
@@ -3202,7 +3202,7 @@
             </div>
             <div class="flex items-center gap-2">
                 <a href="/campaign-2027" class="px-3.5 py-1 rounded-full bg-amber-400 text-black text-[11px] font-black uppercase tracking-wider hover:bg-amber-300 transition-colors shadow-md">
-                    War Room &rarr;
+                    2027 Campaign &rarr;
                 </a>
                 <button type="button" onclick="window.closeLandscapeCinema()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-red-500/30 text-gray-300 hover:text-white flex items-center justify-center font-bold text-sm cursor-pointer">
                     ✕

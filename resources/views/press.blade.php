@@ -90,9 +90,9 @@
         <div id="press-mobile-menu" class="hidden md:hidden border-t border-white/10 bg-[#08120E] px-4 py-3 space-y-2 text-sm font-bold">
             <a href="/" class="block px-3 py-2.5 rounded-xl bg-white/[0.04] text-white">Home</a>
             <a href="/live-feed" class="block px-3 py-2.5 rounded-xl bg-rose-500/15 text-rose-300">🔴 Live Feed &amp; Go Live</a>
-            <a href="/campaign-2027" class="block px-3 py-2.5 rounded-xl bg-amber-400/10 text-amber-300">2027 Campaign War Room</a>
+            <a href="/campaign-2027" class="block px-3 py-2.5 rounded-xl bg-amber-400/10 text-amber-300">2027 Campaign</a>
             <a href="/press" class="block px-3 py-2.5 rounded-xl bg-[#22E57A]/15 text-[#22E57A]">Official Press Centre</a>
-            <a href="/contact" class="block px-3 py-2.5 rounded-xl bg-[#22E57A] text-[#04120B] text-center font-extrabold">Contact Executive Office</a>
+            <a href="/contact" class="block px-3 py-2.5 rounded-xl bg-[#22E57A] text-[#04120B] text-center font-extrabold">Contact Office</a>
         </div>
     </header>
 
@@ -102,11 +102,11 @@
         <!-- Header Banner -->
         <div class="text-center max-w-3xl mx-auto space-y-3">
             <span class="inline-flex items-center gap-1.5 text-[#22E57A] text-[11px] font-extrabold uppercase tracking-wider bg-[#22E57A]/10 border border-[#22E57A]/25 px-3 py-1 rounded-full">
-                Executive Media Portal
+                Media &amp; Press
             </span>
             <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white">Official Press Centre</h1>
             <p class="text-zinc-400 text-sm sm:text-base leading-relaxed">
-                Authoritative media resources, official executive biographies, approved high-resolution portraits, verified factsheets, and media contact details for Dr. Ifeanyi Chukwuma Odii.
+                Official biography, approved high-quality photos, verified facts, and press contact details for journalists and media houses covering Dr. Ifeanyi Chukwuma Odii.
             </p>
         </div>
 
@@ -124,7 +124,7 @@
                 </div>
                 <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-2.5">
                     <h3 class="text-amber-300 text-xs font-extrabold uppercase tracking-wider">Business &amp; Leadership Bio</h3>
-                    <p class="text-zinc-300 text-sm leading-relaxed">With over two decades of entrepreneurial leadership, Dr. Odii has built Sub-Saharan African conglomerates providing jobs to thousands. His corporate portfolio includes Orient Global Manufacturing, Orient Haulage &amp; Logistics, Ultimus Construction, Ultimus Properties, and Viarmor Healthcare. He holds honorary doctorates and national business excellence awards for his role in industrialization.</p>
+                    <p class="text-zinc-300 text-sm leading-relaxed">With over two decades of entrepreneurial leadership, Dr. Odii has built Sub-Saharan African conglomerates providing jobs to thousands. His group of companies includes Orient Global Manufacturing, Orient Haulage &amp; Logistics, Ultimus Construction, Ultimus Properties, and Viarmor Healthcare. He holds honorary doctorates and national business excellence awards for his role in industrialization.</p>
                 </div>
                 <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.07] space-y-2.5">
                     <h3 class="text-cyan-300 text-xs font-extrabold uppercase tracking-wider">Philanthropic Bio</h3>
@@ -136,8 +136,8 @@
         <!-- Section 2: Downloadable Press Assets -->
         <section class="space-y-5">
             <div>
-                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Approved Media Assets</h2>
-                <p class="text-zinc-400 text-xs sm:text-sm mt-1">Authorized high-resolution photography, press kits, and corporate profiles.</p>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Photos &amp; Press Downloads</h2>
+                <p class="text-zinc-400 text-xs sm:text-sm mt-1">Approved high-resolution photos, press kits, and profiles ready to download.</p>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -153,7 +153,7 @@
                     </div>
                     <a href="/press/download/{{ $asset->id }}" target="_blank" rel="noopener noreferrer"
                        class="w-full bg-white/[0.05] hover:bg-[#22E57A] hover:text-[#04120B] text-[#22E57A] font-extrabold text-xs py-2.5 rounded-xl border border-[#22E57A]/30 transition-all flex items-center justify-center gap-2">
-                        <i data-lucide="download" class="w-4 h-4"></i> Download Asset
+                        <i data-lucide="download" class="w-4 h-4"></i> Download
                     </a>
                 </div>
                 @endforeach
@@ -164,7 +164,7 @@
         <section class="kp-obsidian-card rounded-3xl p-5 sm:p-8 space-y-5">
             <div class="flex items-center gap-3">
                 <i data-lucide="shield-check" class="w-5 h-5 text-[#22E57A] shrink-0"></i>
-                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Verified Factual Claims</h2>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-white">Verified Facts</h2>
             </div>
 
             <div class="space-y-3.5">
@@ -208,7 +208,7 @@
         <section class="kp-obsidian-card rounded-3xl p-6 sm:p-9 text-center border border-[#22E57A]/25 space-y-4">
             <h2 class="text-xl sm:text-2xl font-extrabold text-white">Media &amp; Interview Enquiries</h2>
             <p class="text-zinc-300 text-xs sm:text-sm max-w-xl mx-auto leading-relaxed">
-                For official commentary, press interview requests, or speaking engagements, reach out directly to the Executive Communications Team.
+                For interviews, official comments, or speaking invitations, reach out directly to our Media &amp; Communications Team.
             </p>
             <a href="/contact" class="inline-flex items-center gap-2 bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold px-6 py-3 rounded-xl text-xs sm:text-sm transition-all shadow-lg shadow-[#22E57A]/20">
                 <i data-lucide="mail" class="w-4 h-4"></i> Submit Press Enquiry

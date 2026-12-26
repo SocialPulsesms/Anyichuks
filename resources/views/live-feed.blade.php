@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>Live Community Feed &amp; Election Situation Room — ANYI GA EMEYA 2027</title>
+    <title>Ebonyi Live Community Feed — ANYI GA EMEYA 2027</title>
     <meta name="description" content="Post live photos, videos, eyewitness reports, and go live from your polling unit across all 13 LGAs of Ebonyi State.">
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -59,7 +59,7 @@
 <body class="antialiased min-h-screen flex flex-col bg-[#060B09] pb-20 md:pb-0">
 
     <!-- STICKY TOP NAVIGATION + KREATORPAY ELECTRIC LIGHTNING LIVE NEWS RAIL -->
-    <header class="sticky top-0 z-40 w-full bg-[#060B09]/92 backdrop-blur-xl border-b border-white/[0.08]">
+    <header class="sticky top-0 z-40 w-full bg-[#060B09]/95 backdrop-blur-xl border-b border-white/[0.08]">
         <div class="max-w-5xl mx-auto px-3.5 sm:px-6 h-15 py-2.5 flex items-center justify-between gap-2">
             <a href="/" class="flex items-center gap-2.5 shrink-0 min-w-0">
                 <div class="w-9 h-9 rounded-full bg-black border-2 border-[#22E57A] flex items-center justify-center shrink-0">
@@ -67,19 +67,19 @@
                 </div>
                 <div class="min-w-0 leading-tight">
                     <div class="text-xs sm:text-sm font-extrabold tracking-tight text-white truncate">
-                        EBONYI <span class="text-[#22E57A]">COMMAND ROOM</span>
+                        EBONYI <span class="text-[#22E57A]">LIVE FEED</span>
                     </div>
-                    <div class="text-[10px] text-zinc-400 font-semibold hidden sm:block">ANYI GA EMEYA 2027 Live Feed &amp; Situation Room</div>
+                    <div class="text-[10px] text-zinc-400 font-semibold hidden sm:block">ANYI GA EMEYA 2027 • Community Updates &amp; Live Video</div>
                 </div>
             </a>
 
             <nav class="hidden md:flex items-center gap-5 text-xs font-bold text-zinc-300">
                 <a href="/" class="hover:text-[#22E57A] transition-colors">Home</a>
-                <a href="/campaign-2027" class="hover:text-amber-300 transition-colors">2027 War Room</a>
+                <a href="/campaign-2027" class="hover:text-amber-300 transition-colors">2027 Campaign</a>
                 <a href="/press" class="hover:text-[#22E57A] transition-colors">Press</a>
                 <a href="/contact" class="hover:text-[#22E57A] transition-colors">Contact &amp; AI</a>
                 @if($isAdmin)
-                    <a href="/contacts-dashboard" class="text-amber-300 hover:underline">Admin CRM</a>
+                    <a href="/contacts-dashboard" class="text-amber-300 hover:underline">Admin</a>
                 @endif
             </nav>
 
@@ -138,13 +138,13 @@
                 <div class="space-y-1.5">
                     <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#22E57A]/12 border border-[#22E57A]/30 text-[10px] font-extrabold uppercase tracking-wider text-[#22E57A]">
                         <span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] animate-pulse"></span>
-                        ANYI GA EMEYA 2027 • 13-LGA Election Situation Room
+                        ANYI GA EMEYA 2027 • Live Updates Across All 13 LGAs
                     </div>
                     <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                        Ebonyi Live Feed, Go-Live &amp; Form EC8A Portal
+                        Ebonyi Live Feed, Go-Live &amp; Result Uploads
                     </h1>
                     <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-                        Watch accredited polling-unit broadcasts, upload Form EC8A result sheets, report incidents in real time, and download your branded 2027 Supporter Card.
+                        Watch live videos from polling units, upload Form EC8A result sheets, report any election problem right away, and download your 2027 Supporter Card.
                     </p>
                 </div>
 
@@ -494,8 +494,8 @@
                 <div class="kp-card rounded-3xl p-5 space-y-3">
                     <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Quick Links</h3>
                     <div class="flex flex-col gap-2 text-xs font-bold">
-                        <a href="/campaign-2027" class="px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-white flex justify-between"><span>2027 Campaign War Room</span><span>&rarr;</span></a>
-                        <a href="/contact" class="px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-white flex justify-between"><span>Ask Anyichuks AI Agent</span><span>&rarr;</span></a>
+                        <a href="/campaign-2027" class="px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-white flex justify-between"><span>2027 Campaign Page</span><span>&rarr;</span></a>
+                        <a href="/contact" class="px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-white flex justify-between"><span>Ask Anyichuks AI</span><span>&rarr;</span></a>
                         <a href="/press" class="px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/10 text-white flex justify-between"><span>Official Press Centre</span><span>&rarr;</span></a>
                     </div>
                 </div>
@@ -1797,7 +1797,7 @@
                         if (ln && !ln.value) ln.value = broadcasterAuth.member.name;
                         if (ll && broadcasterAuth.member.lga) ll.value = broadcasterAuth.member.lga;
                     } else if (IS_ADMIN && bar && lbl) {
-                        lbl.textContent = 'Campaign Situation Room Admin';
+                        lbl.textContent = 'Campaign Admin';
                         bar.classList.remove('hidden');
                     }
                 } else {
@@ -2040,7 +2040,7 @@
                     }
 
                     if (liveMode === 'EXTERNAL_LIVE') {
-                        showLiveAlert('ok', 'Your external Live Broadcast is now featured in the Ebonyi Live Situation Room!');
+                        showLiveAlert('ok', 'Your Live Broadcast is now showing on the Ebonyi Live Feed!');
                         document.getElementById('go-live-form').reset();
                         await window.loadFeed(true);
                         setTimeout(() => window.closeGoLiveModal(), 1200);

@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-    <title>Anyichuks Executive AI &amp; Contact — Dr. Ifeanyi Chukwuma Odii</title>
+    <title>Ask Anyichuks AI &amp; Contact Office — Dr. Ifeanyi Chukwuma Odii</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -51,7 +51,7 @@
          style="background: radial-gradient(55% 45% at 50% 0%, rgba(34,229,122,0.13) 0%, rgba(6,11,9,0) 70%), #060B09;"></div>
 
     <!-- Minimal Top Header -->
-    <header class="sticky top-0 z-30 w-full bg-[#060B09]/92 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 lg:px-10 py-3">
+    <header class="sticky top-0 z-30 w-full bg-[#060B09]/95 backdrop-blur-xl border-b border-white/[0.08] px-4 sm:px-6 lg:px-10 py-3">
         <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <a href="/" class="inline-flex items-center gap-1.5 text-zinc-300 hover:text-[#22E57A] font-bold text-sm transition-colors shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
@@ -95,9 +95,9 @@
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <h1 class="text-sm sm:text-base font-extrabold text-white truncate">Anyichuks AI</h1>
-                            <span class="px-2 py-0.5 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[10px] font-black text-[#22E57A] uppercase">Gemini 2.5</span>
+                            <span class="px-2 py-0.5 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/35 text-[10px] font-black text-[#22E57A] uppercase">Online</span>
                         </div>
-                        <p class="text-xs text-zinc-400 truncate">Dr. Ifeanyi Chukwuma Odii • Official Executive Assistant</p>
+                        <p class="text-xs text-zinc-400 truncate">Dr. Ifeanyi Chukwuma Odii • Official Helper</p>
                     </div>
                 </div>
 
@@ -137,7 +137,7 @@
                             <span class="w-10 h-10 rounded-xl bg-[#22E57A]/15 text-lg flex items-center justify-center shrink-0">📊</span>
                             <div>
                                 <div class="text-sm font-extrabold text-white group-hover:text-[#22E57A]">40,000 Jobs Plan</div>
-                                <div class="text-xs text-zinc-400">Funding &amp; sector chart</div>
+                                <div class="text-xs text-zinc-400">How the jobs will be created</div>
                             </div>
                         </button>
 
@@ -146,7 +146,7 @@
                             <span class="w-10 h-10 rounded-xl bg-amber-400/15 text-lg flex items-center justify-center shrink-0">🏠</span>
                             <div>
                                 <div class="text-sm font-extrabold text-white group-hover:text-[#22E57A]">140+ Free Homes</div>
-                                <div class="text-xs text-zinc-400">Philanthropy proof</div>
+                                <div class="text-xs text-zinc-400">Charity work &amp; free houses</div>
                             </div>
                         </button>
 
@@ -155,7 +155,7 @@
                             <span class="w-10 h-10 rounded-xl bg-cyan-400/15 text-lg flex items-center justify-center shrink-0">📰</span>
                             <div>
                                 <div class="text-sm font-extrabold text-white group-hover:text-[#22E57A]">Latest 2027 News</div>
-                                <div class="text-xs text-zinc-400">Live synced headlines</div>
+                                <div class="text-xs text-zinc-400">Recent headlines &amp; updates</div>
                             </div>
                         </button>
 
@@ -197,8 +197,8 @@
             <div id="contact-form-container" class="flex flex-col h-full justify-between space-y-4">
                 <div class="space-y-4 overflow-y-auto pr-0.5">
                     <div>
-                        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Contact Office</h2>
-                        <p class="text-sm text-zinc-400 mt-1">Direct message to Dr. Ifeanyi Chukwuma Odii's executive team.</p>
+                        <h2 class="text-xl sm:text-2xl font-extrabold text-white">Contact Us</h2>
+                        <p class="text-sm text-zinc-400 mt-1">Send a direct message to Dr. Ifeanyi Chukwuma Odii's team.</p>
                     </div>
 
                     <form id="contact-form" class="space-y-3.5">
@@ -266,7 +266,7 @@
                     <div id="contact-inline-error" class="hidden px-4 py-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 text-xs sm:text-sm font-bold"></div>
                     <button type="button" id="submit-contact-btn"
                         class="w-full py-3.5 bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold tracking-wider uppercase rounded-xl text-sm shadow-xl shadow-[#22E57A]/20 transition-all cursor-pointer">
-                        Submit Official Inquiry &rarr;
+                        Send Message &rarr;
                     </button>
                 </div>
             </div>
@@ -274,7 +274,7 @@
             <!-- Sending Overlay -->
             <div id="contact-sending-container" class="hidden absolute inset-0 bg-black/90 flex flex-col items-center justify-center p-8 text-center rounded-3xl z-20">
                 <div class="w-14 h-14 rounded-full border-4 border-[#22E57A]/20 border-t-[#22E57A] animate-spin mb-4"></div>
-                <h3 class="text-lg font-extrabold text-white">Sending Inquiry...</h3>
+                <h3 class="text-lg font-extrabold text-white">Sending Message...</h3>
             </div>
 
             <!-- Success Receipt -->
@@ -285,7 +285,7 @@
                     <p class="text-sm text-zinc-300">Thank you, <span id="success-client-name" class="font-bold text-[#22E57A]">---</span>.</p>
                 </div>
                 <div class="w-full max-w-sm bg-white/[0.04] border border-white/10 rounded-2xl p-4 text-left space-y-2 text-sm">
-                    <div class="flex justify-between"><span class="text-zinc-400">Ref ID:</span><span id="success-ref-id" class="font-mono-num text-[#22E57A] font-bold">---</span></div>
+                    <div class="flex justify-between"><span class="text-zinc-400">Reference No.:</span><span id="success-ref-id" class="font-mono-num text-[#22E57A] font-bold">---</span></div>
                     <div class="flex justify-between"><span class="text-zinc-400">Purpose:</span><span id="success-purpose" class="text-white font-semibold">---</span></div>
                     <div class="flex justify-between"><span class="text-zinc-400">Email:</span><span id="success-email" class="text-zinc-200 truncate max-w-[200px]">---</span></div>
                 </div>

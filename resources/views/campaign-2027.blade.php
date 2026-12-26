@@ -4,9 +4,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>ANYI GA EMEYA 2027 • Official Digital Campaign War Room | Dr. Ifeanyi Chukwuma Odii</title>
+    <title>ANYI GA EMEYA 2027 • Official Campaign Website | Dr. Ifeanyi Chukwuma Odii</title>
     <meta name="description"
-        content="The official election campaign and voter mobilization headquarters for Dr. Ifeanyi Chukwuma Odii (Anyichuks) for Ebonyi State 2027. Ground game, AI media war room, interactive manifesto, PU finder, and ambassador network.">
+        content="The official 2027 campaign website for Dr. Ifeanyi Chukwuma Odii (Anyichuks) in Ebonyi State. Read his plans for Ebonyi, check verified facts, ask questions in English or Igbo, and join the movement.">
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
 
     <!-- Fonts -->
@@ -198,23 +198,23 @@
                         <span class="font-black text-sm sm:text-lg tracking-tight text-white group-hover:text-[#22E57A] transition-colors truncate">ANYI GA EMEYA</span>
                         <span class="px-1.5 sm:px-2 py-0.5 bg-[#22E57A]/15 border border-[#22E57A]/40 rounded-md text-[#22E57A] text-[9px] sm:text-[10px] font-extrabold tracking-widest shrink-0">2027</span>
                     </div>
-                    <p class="text-[10px] font-medium text-gray-400 tracking-wider hidden sm:block">DR. IFEANYI CHUKWUMA ODII • CAMPAIGN WAR ROOM</p>
+                    <p class="text-[10px] font-medium text-gray-400 tracking-wider hidden sm:block">DR. IFEANYI CHUKWUMA ODII • 2027 CAMPAIGN</p>
                 </div>
             </a>
 
-            <!-- Pillar Navigation Links -->
+            <!-- Navigation Links -->
             <nav class="hidden lg:flex items-center gap-7 text-xs font-semibold uppercase tracking-wider text-gray-300">
                 <a href="#pillar-war-room" class="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                    <span class="text-amber-400 font-mono">01.</span> Media Defense
+                    <span class="text-amber-400 font-mono">01.</span> Fact Checks
                 </a>
                 <a href="#pillar-ai-townhall" class="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                    <span class="text-amber-400 font-mono">02.</span> AI Town Hall
+                    <span class="text-amber-400 font-mono">02.</span> Ask AI
                 </a>
                 <a href="#pillar-manifesto" class="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                    <span class="text-amber-400 font-mono">03.</span> Governance Blueprint
+                    <span class="text-amber-400 font-mono">03.</span> Our Plan
                 </a>
                 <a href="#pillar-ambassadors" class="hover:text-amber-400 transition-colors flex items-center gap-1.5">
-                    <span class="text-amber-400 font-mono">04.</span> Ambassadors
+                    <span class="text-amber-400 font-mono">04.</span> Join Us
                 </a>
                 <a href="/live-feed" class="text-rose-400 hover:text-rose-300 transition-colors flex items-center gap-1.5 font-extrabold">
                     <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span> Live Feed
@@ -223,8 +223,8 @@
 
             <!-- Actions -->
             <div class="flex items-center gap-2 sm:gap-3">
-                <a href="/" class="hidden sm:inline-flex items-center gap-1 text-xs text-gray-400 hover:text-white px-3 py-2 rounded-lg border border-white/10 hover:border-white/20 transition-colors">
-                    &larr; Portfolio Site
+                <a href="/" class="hidden sm:inline-flex items-center gap-1 text-xs text-gray-300 hover:text-white px-3 py-2 rounded-lg border border-white/10 hover:border-white/20 transition-colors">
+                    &larr; Home Page
                 </a>
                 <a href="#pillar-ambassadors"
                     class="gold-btn px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5 cursor-pointer shadow-lg shadow-amber-500/20">
@@ -327,7 +327,7 @@
             <a href="/" onclick="window.closeMobileCampaignNav()" class="flex items-center justify-between p-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold transition-all">
                 <span class="flex items-center gap-3">
                     <span class="text-base">🏠</span>
-                    <span>Home & Executive Profile</span>
+                    <span>Home Page</span>
                 </span>
                 <span class="text-gray-400 text-xs">&rarr;</span>
             </a>
@@ -351,7 +351,7 @@
             <a href="/campaign-2027" class="flex items-center justify-between p-3.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-amber-600/10 border border-amber-400/50 text-amber-300 font-bold transition-all shadow-lg shadow-amber-500/10">
                 <span class="flex items-center gap-3">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
-                    <span>• 2027 Campaign (War Room Active)</span>
+                    <span>• 2027 Campaign</span>
                 </span>
                 <span class="px-2 py-0.5 rounded-md bg-amber-400 text-black text-[10px] font-black uppercase">Current</span>
             </a>
@@ -408,7 +408,7 @@
                     <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#092117] border border-[#22E57A]/40 shadow-sm">
                         <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-ping"></span>
                         <span class="text-[#22E57A] text-xs font-extrabold uppercase tracking-widest">
-                            2027 Election Victory Engine • 13 LGAs • 171 Wards
+                            2027 Ebonyi Governorship Campaign • 13 LGAs • 171 Wards
                         </span>
                     </div>
 
@@ -418,35 +418,34 @@
                     </h1>
 
                     <p class="text-base sm:text-lg text-zinc-200 font-normal leading-relaxed max-w-2xl">
-                        Elections are won on the ground through data, truth, and unified grassroots force.
-                        Dr. Ifeanyi Chukwuma Odii’s 2027 Digital Campaign Platform integrates real-time narrative defense,
-                        bilingual AI voter intelligence, and verifiable industrial blueprints across all 13 LGAs.
+                        Elections are won by standing with the people, speaking the truth, and working together in every community.
+                        Read Dr. Ifeanyi Chukwuma Odii’s clear plans for Ebonyi State, get the real facts, ask questions in English or Igbo, and join supporters across all 13 LGAs.
                     </p>
 
                     <!-- Real-Time Metrics Badges -->
                     <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-1">
                         <div class="bg-[#091812] border border-white/10 border-l-4 border-l-amber-400 p-4 rounded-2xl shadow-lg">
                             <div class="text-2xl sm:text-3xl font-black text-white font-mono" id="hero-ambassador-count">24,819</div>
-                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">Ambassadors Joined</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">Supporters Joined</div>
                         </div>
                         <div class="bg-[#091812] border border-white/10 border-l-4 border-l-[#22E57A] p-4 rounded-2xl shadow-lg">
                             <div class="text-2xl sm:text-3xl font-black text-white font-mono">13 / 13</div>
-                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">LGAs Mobilized</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">LGAs Active</div>
                         </div>
                         <div class="bg-[#091812] border border-white/10 border-l-4 border-l-cyan-400 p-4 rounded-2xl shadow-lg">
                             <div class="text-2xl sm:text-3xl font-black text-white font-mono">140+</div>
-                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">Free Built Homes</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">Free Homes Built</div>
                         </div>
                     </div>
 
-                    <!-- Quick War Room Buttons (100% High Contrast) -->
+                    <!-- Action Buttons (100% High Contrast) -->
                     <div class="flex flex-wrap gap-3.5 pt-2">
                         <a href="#pillar-manifesto"
                             class="gold-btn px-6 sm:px-7 py-3.5 sm:py-4 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider flex items-center gap-2.5">
                             <svg class="w-5 h-5 text-black shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
-                            <span>Explore Governance Blueprint</span>
+                            <span>Read Our 2027 Plan</span>
                         </a>
 
                         <a href="#pillar-ai-townhall"
@@ -500,44 +499,43 @@
         </div>
     </section>
 
-    <!-- SECTION QUICK-JUMP BAR (Clean Non-Colliding Dark Emerald Strip) -->
+    <!-- SECTION QUICK-JUMP BAR -->
     <div class="border-y border-[#22E57A]/15 bg-[#07140F] overflow-x-auto py-3.5 px-4">
         <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 min-w-[760px]">
             <div class="flex items-center gap-2 text-xs font-extrabold text-amber-400 tracking-wider">
                 <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse"></span>
-                THE 4 STRATEGIC CAMPAIGN PILLARS:
+                EXPLORE THIS PAGE:
             </div>
             <div class="flex items-center gap-3 text-xs font-bold text-zinc-200">
-                <a href="#pillar-war-room" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">01. Media Intelligence &amp; Defense</a>
-                <a href="#pillar-ai-townhall" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">02. AI Town Hall &amp; WhatsApp</a>
-                <a href="#pillar-manifesto" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">03. Governance Blueprint</a>
-                <a href="#pillar-ambassadors" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">04. Ambassadors Club</a>
+                <a href="#pillar-war-room" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">01. Fact Checks &amp; Truth</a>
+                <a href="#pillar-ai-townhall" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">02. Ask AI &amp; WhatsApp</a>
+                <a href="#pillar-manifesto" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">03. Our Plan for Ebonyi</a>
+                <a href="#pillar-ambassadors" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">04. Join the Movement</a>
             </div>
         </div>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- PILLAR 1: AI MEDIA INTELLIGENCE & CRISIS WAR ROOM -->
+    <!-- PILLAR 1: TRUTH & FACT CHECKS -->
     <!-- ========================================================================= -->
     <section id="pillar-war-room" class="py-20 sm:py-24 relative border-b border-white/10 bg-[#060F0B]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
                 <div>
                     <div class="flex items-center gap-2 text-amber-400 text-xs font-extrabold uppercase tracking-widest mb-2">
-                        <span class="font-mono text-base">01.</span> AI Media Intelligence & Rapid Response System
+                        <span class="font-mono text-base">01.</span> Truth &amp; Fact Checks
                     </div>
                     <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                        Real-Time Narrative Defense & <span class="gold-gradient-text">Instant Rebuttal Kits</span>
+                        Clear Answers &amp; <span class="gold-gradient-text">Verified Facts</span>
                     </h2>
-                    <p class="text-gray-400 text-sm sm:text-base mt-2 max-w-2xl">
-                        Protecting the campaign against propaganda and misinformation. 1-click verified talking points,
-                        fact-check kits, and automated social sentiment monitoring.
+                    <p class="text-zinc-300 text-sm sm:text-base mt-2 max-w-2xl">
+                        Don't fall for false rumours. Read the real facts about Dr. Ifeanyi Odii's work and share them with family and friends in one tap.
                     </p>
                 </div>
 
                 <div class="flex items-center gap-3">
                     <a href="/press" class="px-4 py-2.5 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-300 hover:bg-amber-400/30 text-xs font-bold uppercase tracking-wider transition-colors">
-                        Spokesperson Kit &rarr;
+                        Press &amp; Media &rarr;
                     </a>
                 </div>
             </div>
@@ -550,7 +548,7 @@
                         <span class="text-gray-500 text-[11px]">Updated 2h ago</span>
                     </div>
                     <h4 class="font-bold text-white text-base leading-snug">
-                        Narrative: "Are Dr. Odii's business investments outside of Ebonyi?"
+                        Question: "Are Dr. Odii's business investments outside of Ebonyi?"
                     </h4>
                     <p class="text-xs text-gray-300 leading-relaxed">
                         <strong class="text-amber-400">The Verified Fact:</strong> Dr. Odii has already built over 140 free modern homes, awarded 1,000+ scholarships, and established agro-processing centers right inside Ebonyi communities as a private citizen. His 2027 plan replicates the Orient Global industrial model directly in Ebonyi.
@@ -558,7 +556,7 @@
                     <div class="pt-2 border-t border-white/10 flex items-center justify-between">
                         <button onclick="window.copyRebuttal(this, 'FACT CHECK: Dr. Ifeanyi Chukwuma Odii has already invested hundreds of millions as a private citizen in Ebonyi—building 140+ free homes for widows, funding 1,000+ university scholarships, and creating agro-jobs. Imagine what he will accomplish with state governance!')"
                             class="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5 cursor-pointer">
-                            <span>📋 Copy Talking Point</span>
+                            <span>📋 Copy Message</span>
                         </button>
                         <a href="https://api.whatsapp.com/send?text=FACT%20CHECK%202027:%20Dr.%20Ifeanyi%20Chukwuma%20Odii%20has%20already%20built%20140+%20free%20homes%20and%201,000+%20scholarships%20in%20Ebonyi.%20Read%20more:%20https://anyigaemeya.org/campaign-2027" target="_blank"
                             class="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
@@ -574,7 +572,7 @@
                         <span class="text-gray-500 text-[11px]">Policy Commitment</span>
                     </div>
                     <h4 class="font-bold text-white text-base leading-snug">
-                        Narrative: "What is Anyichuks' guarantee on civil service salaries and pensions?"
+                        Question: "What is Anyichuks' guarantee on civil service salaries and pensions?"
                     </h4>
                     <p class="text-xs text-gray-300 leading-relaxed">
                         <strong class="text-amber-400">The Sacred Vow:</strong> No cosmetics over human welfare. Dr. Odii commits to prompt 25th-of-the-month salary payments, full backlog pension clearance, and merit-based promotion in the first 100 days.
@@ -582,7 +580,7 @@
                     <div class="pt-2 border-t border-white/10 flex items-center justify-between">
                         <button onclick="window.copyRebuttal(this, 'POLICY PLEDGE 2027: Dr. Ifeanyi Odii has given his sacred word: human welfare comes before cosmetic projects. Salaries will be paid on the 25th, backlogged pensions settled, and civil service dignity restored in Ebonyi State.')"
                             class="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5 cursor-pointer">
-                            <span>📋 Copy Talking Point</span>
+                            <span>📋 Copy Message</span>
                         </button>
                         <a href="https://api.whatsapp.com/send?text=POLICY%20PLEDGE%202027:%20Salaries%20on%20the%2025th,%20pension%20backlogs%20cleared,%20and%20civil%20servants%20dignified%20by%20Dr.%20Odii:%20https://anyigaemeya.org/campaign-2027" target="_blank"
                             class="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
@@ -598,7 +596,7 @@
                         <span class="text-gray-500 text-[11px]">Economic Vision</span>
                     </div>
                     <h4 class="font-bold text-white text-base leading-snug">
-                        Narrative: "How will ANYI GA EMEYA solve youth unemployment?"
+                        Question: "How will ANYI GA EMEYA solve youth unemployment?"
                     </h4>
                     <p class="text-xs text-gray-300 leading-relaxed">
                         <strong class="text-amber-400">The Blueprint:</strong> Creation of 3 Senatorial Technology & Creative Hubs (coding, robotics, AI, digital arts), combined with Orient Global vendor-financing grants for 10,000 Ebonyi youth entrepreneurs.
@@ -606,7 +604,7 @@
                     <div class="pt-2 border-t border-white/10 flex items-center justify-between">
                         <button onclick="window.copyRebuttal(this, 'YOUTH BLUEPRINT 2027: Dr. Odii is establishing 3 digital technology hubs across Ebonyi senatorial zones, alongside funding grants for 10,000 young entrepreneurs. Real enterprise skills, not temporary tokenism.')"
                             class="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1.5 cursor-pointer">
-                            <span>📋 Copy Talking Point</span>
+                            <span>📋 Copy Message</span>
                         </button>
                         <a href="https://api.whatsapp.com/send?text=YOUTH%20BLUEPRINT%202027:%203%20Digital%20Hubs%20and%2010,000%20youth%20grants%20for%20Ebonyi%20under%20Dr.%20Odii:%20https://anyigaemeya.org/campaign-2027" target="_blank"
                             class="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
@@ -640,7 +638,7 @@
                                         <h4 class="font-extrabold text-white text-xs sm:text-sm truncate">Anyichuks Executive AI Strategist</h4>
                                         <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse shrink-0"></span>
                                     </div>
-                                    <p class="text-[11px] text-zinc-400 truncate">Gemini 2.5 • English, Igbo &amp; Pidgin • Charts &amp; Memory</p>
+                                    <p class="text-[11px] text-zinc-400 truncate">English, Igbo &amp; Pidgin • Ask Any Question</p>
                                 </div>
                             </div>
                             <button type="button" onclick="window.resetCampaignAiChat()"
@@ -657,8 +655,8 @@
                                     Odii
                                 </div>
                                 <div class="bg-white/5 border border-white/10 p-4 rounded-2xl rounded-tl-none text-gray-200 text-xs sm:text-sm leading-relaxed max-w-full sm:max-w-xl space-y-2 break-words select-text">
-                                    <p><strong>Ndewo! Welcome to the ANYI GA EMEYA 2027 AI Town Hall.</strong></p>
-                                    <p>I am Dr. Ifeanyi Chukwuma Odii's executive AI representative. You can ask me any question in English or Igbo regarding his 2027 blueprints for roads, jobs, agriculture, civil service welfare, or his track record.</p>
+                                    <p><strong>Ndewo! Welcome to Ask Anyichuks AI.</strong></p>
+                                    <p>I am Dr. Ifeanyi Chukwuma Odii's AI assistant. Ask me any question in English, Igbo, or Pidgin about his 2027 plans for roads, jobs, farming, salaries, schools, or his past charity work.</p>
                                 </div>
                             </div>
                         </div>
@@ -701,14 +699,13 @@
                 <div class="lg:col-span-5 space-y-6">
                     <div>
                         <div class="flex items-center gap-2 text-emerald-400 text-xs font-extrabold uppercase tracking-widest mb-2">
-                            <span class="font-mono text-base">02.</span> Direct Grassroots Mobilization
+                            <span class="font-mono text-base">02.</span> Stay Connected Directly
                         </div>
                         <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                            WhatsApp War Room & <span class="gold-gradient-text">SMS Rally Alerts</span>
+                            WhatsApp Updates &amp; <span class="gold-gradient-text">SMS Rally Alerts</span>
                         </h2>
-                        <p class="text-gray-400 text-sm mt-2 leading-relaxed">
-                            Grassroots momentum thrives on direct communication. Connect to our verified WhatsApp campaign line
-                            or subscribe to real-time rally tour notifications.
+                        <p class="text-zinc-300 text-sm mt-2 leading-relaxed">
+                            Get direct messages from our campaign team on WhatsApp or sign up for free SMS alerts whenever Dr. Odii visits your area.
                         </p>
                     </div>
 
@@ -765,14 +762,13 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-3xl mx-auto mb-16 space-y-4">
                 <div class="inline-flex items-center gap-2 text-amber-400 text-xs font-extrabold uppercase tracking-widest">
-                    <span class="font-mono text-base">03.</span> Actionable Governance Blueprint
+                    <span class="font-mono text-base">03.</span> Our Plan for Ebonyi
                 </div>
                 <h2 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
-                    Strategic Blueprint 2027: <span class="gold-gradient-text">Sectoral Transformation Agendas</span>
+                    Our 2027 Plan: <span class="gold-gradient-text">Real Work for Every Community</span>
                 </h2>
-                <p class="text-gray-400 text-sm sm:text-base">
-                    A clear, battle-tested governance roadmap. Explore how Dr. Odii’s enterprise track record translates
-                    into verifiable state-wide transformations across industry, youth tech, health, and agriculture.
+                <p class="text-zinc-300 text-sm sm:text-base">
+                    A clear, practical plan for Ebonyi State. See how Dr. Odii will create jobs, support youth and schools, improve hospitals, and help our farmers earn more.
                 </p>
             </div>
 
@@ -881,7 +877,7 @@
                         </div>
                         <h5 class="text-white font-bold text-sm">34 Free Homes & Water Boreholes</h5>
                         <p class="text-xs text-gray-400 leading-snug">Distributed in Kpirikpiri, Azuiyiokwu, and rural Izzi communities alongside school rehabilitation.</p>
-                        <div class="text-[11px] text-emerald-400 font-semibold pt-1">Status: Functional Infrastructure</div>
+                        <div class="text-[11px] text-emerald-400 font-semibold pt-1">Status: Completed &amp; In Use</div>
                     </div>
 
                     <div class="p-5 rounded-2xl bg-black/50 border border-white/10 space-y-2">
@@ -916,13 +912,13 @@
             <div class="space-y-8">
                 <div>
                     <div class="flex items-center gap-2 text-amber-400 text-xs font-extrabold uppercase tracking-widest mb-2">
-                        <span class="font-mono text-base">04.</span> Volunteer Network Gamification
+                        <span class="font-mono text-base">04.</span> Join the Movement
                     </div>
                     <h2 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-                        "Anyichuks 2027 Ambassadors" <span class="gold-gradient-text">Club</span>
+                        "Anyichuks 2027 Supporters" <span class="gold-gradient-text">Club</span>
                     </h2>
-                    <p class="text-gray-400 text-sm mt-2 leading-relaxed">
-                        Sign up as a verified campaign champion. Receive your official digital ambassador credential signed by Dr. Odii, recruit your network, and unlock campaign ranks.
+                    <p class="text-zinc-300 text-sm mt-2 leading-relaxed">
+                        Sign up to support Dr. Odii in your community. Get your free official 2027 Supporter Card and invite your friends and neighbours to join.
                     </p>
                 </div>
 
@@ -1048,7 +1044,7 @@
                         <div>
                             <h4 class="text-xl font-bold text-white" id="card-name">Ambassador Name</h4>
                             <div class="text-xs text-amber-400 font-semibold" id="card-role">Grassroots Mobilizer</div>
-                            <div class="text-[11px] text-gray-400">Jurisdiction: <span class="text-white" id="card-lga">Abakaliki LGA</span></div>
+                            <div class="text-[11px] text-gray-400">Location: <span class="text-white" id="card-lga">Abakaliki LGA</span></div>
                         </div>
                     </div>
 
@@ -1089,13 +1085,13 @@
             Dedicated to the economic revival, massive industrialization, healthcare reform, prompt civil service welfare, and youth empowerment of Ebonyi State.
         </p>
         <div class="flex justify-center gap-6 text-gray-400 pt-2">
-            <a href="/" class="hover:text-amber-400 transition-colors">Portfolio Home</a>
-            <a href="/contact" class="hover:text-amber-400 transition-colors">Campaign Contact</a>
-            <a href="/press" class="hover:text-amber-400 transition-colors">Press & Media Kit</a>
-            <a href="/campaign-2027" class="hover:text-amber-400 transition-colors">Campaign War Room</a>
+            <a href="/" class="hover:text-amber-400 transition-colors">Home Page</a>
+            <a href="/contact" class="hover:text-amber-400 transition-colors">Contact Us</a>
+            <a href="/press" class="hover:text-amber-400 transition-colors">Press &amp; Photos</a>
+            <a href="/campaign-2027" class="hover:text-amber-400 transition-colors">2027 Campaign</a>
         </div>
-        <p class="text-[11px] text-gray-600">
-            © 2026-2027 ANYI GA EMEYA Campaign Platform. Built with high-security data integrity for Dr. Ifeanyi Chukwuma Odii.
+        <p class="text-[11px] text-gray-500">
+            © 2026-2027 ANYI GA EMEYA 2027 Campaign • Dr. Ifeanyi Chukwuma Odii.
         </p>
     </footer>
 
