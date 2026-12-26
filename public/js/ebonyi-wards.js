@@ -1,6 +1,7 @@
 /**
  * Official 171 INEC Electoral Wards (Registration Areas) across all 13 LGAs of Ebonyi State.
- * Powers cascading LGA -> Ward / Community dropdowns across Join 2027 Movement & Live Feed forms.
+ * Always clickable: shows all 171 wards grouped by LGA until an LGA is chosen, filters on LGA change,
+ * and auto-selects the matching LGA if a user picks a ward directly first!
  */
 (function (global) {
     const WARDS_BY_LGA = {
@@ -226,38 +227,65 @@
         return '';
     }
 
-    function populateWards(lgaEl, wardEl, otherEl) {
+    function selectMatchingLgaOption(lgaEl, lgaKey) {
+        if (!lgaEl || !lgaKey) return;
+        for (const opt of Array.from(lgaEl.options)) {
+            if (resolveLgaKey(opt.value) === lgaKey) {
+                lgaEl.value = opt.value;
+                return;
+            }
+        }
+    }
+
+    function populateWards(lgaEl, wardEl, otherEl, preserveWard) {
         if (!lgaEl || !wardEl) return;
         const key = resolveLgaKey(lgaEl.value);
-        const list = key ? WARDS_BY_LGA[key] : [];
-
+        wardEl.disabled = false;
+        wardEl.removeAttribute('disabled');
         wardEl.innerHTML = '';
 
         const placeholder = document.createElement('option');
         placeholder.value = '';
-        placeholder.textContent = list.length
-            ? 'Select Ward / Community'
-            : 'Select LGA first';
+        placeholder.textContent = key
+            ? `Select Ward in ${key}`
+            : 'Select Ward / Community (All 171 Wards)';
         wardEl.appendChild(placeholder);
 
-        list.forEach((wardName) => {
-            const opt = document.createElement('option');
-            opt.value = wardName;
-            opt.textContent = wardName;
-            wardEl.appendChild(opt);
-        });
-
-        if (list.length) {
-            const otherOpt = document.createElement('option');
-            otherOpt.value = '__OTHER__';
-            otherOpt.textContent = 'Other / Type Community...';
-            wardEl.appendChild(otherOpt);
-            wardEl.disabled = false;
+        if (key && WARDS_BY_LGA[key]) {
+            WARDS_BY_LGA[key].forEach((wardName) => {
+                const opt = document.createElement('option');
+                opt.value = wardName;
+                opt.textContent = wardName;
+                opt.dataset.lga = key;
+                wardEl.appendChild(opt);
+            });
         } else {
-            wardEl.disabled = true;
+            Object.keys(WARDS_BY_LGA).forEach((lgaName) => {
+                const group = document.createElement('optgroup');
+                group.label = lgaName === 'Diaspora'
+                    ? 'Diaspora / Outside Ebonyi'
+                    : `${lgaName} LGA (${WARDS_BY_LGA[lgaName].length} Wards)`;
+                WARDS_BY_LGA[lgaName].forEach((wardName) => {
+                    const opt = document.createElement('option');
+                    opt.value = wardName;
+                    opt.textContent = wardName;
+                    opt.dataset.lga = lgaName;
+                    group.appendChild(opt);
+                });
+                wardEl.appendChild(group);
+            });
         }
 
-        if (otherEl) {
+        const otherOpt = document.createElement('option');
+        otherOpt.value = '__OTHER__';
+        otherOpt.textContent = 'Other / Type Community...';
+        wardEl.appendChild(otherOpt);
+
+        if (preserveWard) {
+            wardEl.value = preserveWard;
+        }
+
+        if (otherEl && wardEl.value !== '__OTHER__') {
             otherEl.value = '';
             otherEl.classList.add('hidden');
             otherEl.required = false;
@@ -272,10 +300,18 @@
         const otherEl = otherInputId ? document.getElementById(otherInputId) : null;
         if (!lgaEl || !wardEl) return;
 
-        lgaEl.addEventListener('change', () => populateWards(lgaEl, wardEl, otherEl));
+        lgaEl.addEventListener('change', () => populateWards(lgaEl, wardEl, otherEl, ''));
 
-        if (otherEl) {
-            wardEl.addEventListener('change', () => {
+        wardEl.addEventListener('change', () => {
+            const selectedOpt = wardEl.options[wardEl.selectedIndex];
+            const optLga = selectedOpt && selectedOpt.dataset ? selectedOpt.dataset.lga : '';
+            if (optLga && !resolveLgaKey(lgaEl.value)) {
+                const chosenWard = wardEl.value;
+                selectMatchingLgaOption(lgaEl, optLga);
+                populateWards(lgaEl, wardEl, otherEl, chosenWard);
+            }
+
+            if (otherEl) {
                 if (wardEl.value === '__OTHER__') {
                     otherEl.classList.remove('hidden');
                     otherEl.focus();
@@ -283,10 +319,10 @@
                     otherEl.classList.add('hidden');
                     otherEl.value = '';
                 }
-            });
-        }
+            }
+        });
 
-        populateWards(lgaEl, wardEl, otherEl);
+        populateWards(lgaEl, wardEl, otherEl, '');
     };
 
     global.getSelectedWardValue = function (wardSelectId, otherInputId) {

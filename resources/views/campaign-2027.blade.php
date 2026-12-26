@@ -1023,9 +1023,9 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">Ward / Community</label>
-                            <select id="amb-ward" disabled
-                                class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none disabled:opacity-60">
-                                <option value="">Select LGA first</option>
+                            <select id="amb-ward"
+                                class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none cursor-pointer">
+                                <option value="">Select Ward / Community (All 171 Wards)</option>
                             </select>
                             <input type="text" id="amb-ward-other" placeholder="Enter your community / ward name"
                                 class="hidden mt-2 w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none">
@@ -1654,7 +1654,7 @@
                 }
             });
     </script>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=1"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=2"></script>
     <script>
         if (window.bindEbonyiWardDropdown) {
             window.bindEbonyiWardDropdown('amb-lga', 'amb-ward', 'amb-ward-other');

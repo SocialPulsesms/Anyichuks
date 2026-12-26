@@ -2768,7 +2768,7 @@
             }, 15000);
         })();
     </script>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=1"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=2"></script>
     <script>
         if (window.bindEbonyiWardDropdown) {
             window.bindEbonyiWardDropdown('reg-lga', 'reg-ward', 'reg-ward-other');
