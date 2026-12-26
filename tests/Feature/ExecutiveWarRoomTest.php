@@ -175,12 +175,13 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
 });
 
 test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Ivo with strict race isolation from Governorship', function () {
-    // Guest redirected on /admin/ohanivo-war-room, public /ohanivo-upload returns 200
+    // Guest redirected on /admin/ohanivo-war-room, public /ohanivo-upload returns 200 and allows Camera OR Gallery
     $this->get('/admin/ohanivo-war-room')->assertRedirect('/contacts-login');
     $this->get('/ohanivo-upload')
         ->assertStatus(200)
         ->assertSee('OHANIVO')
-        ->assertSee('NDC Votes');
+        ->assertSee('NDC Votes')
+        ->assertDontSee('capture="environment"', false);
 
     // Public OHANIVO field agent rejects non-OHANIVO LGA (e.g., Abakaliki)
     $this->post('/api/ohanivo/ec8a', [
@@ -236,6 +237,29 @@ test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Iv
     $govState = $admin->getJson('/api/admin/war-room/state?race=EBONYI_GOV')->assertStatus(200);
     expect($govState->json('agent_totals.pdp'))->toBe(0);
     expect($govState->json('agent_totals.verified_pus'))->toBe(0);
+
+    // Regression 7: Discrepancy Alert surfaces APC / NDC inflation even when PDP matches exactly!
+    $admin->postJson('/api/admin/war-room/inec-entry', [
+        'race' => 'OHANIVO_REPS',
+        'level' => 'LGA',
+        'lga' => 'Ohaozara',
+        'pdp_votes' => 420,
+        'apc_votes' => 180,
+        'ndc_votes' => 295,
+        'other_votes' => 10,
+    ])->assertStatus(200);
+
+    $ohAlertState = $admin->getJson('/api/admin/war-room/state?race=OHANIVO_REPS')->assertStatus(200);
+    expect($ohAlertState->json('discrepancies'))->toHaveCount(1);
+    expect($ohAlertState->json('discrepancies.0.pdp_diff'))->toBe(0);
+    expect($ohAlertState->json('discrepancies.0.apc_diff'))->toBe(50);
+    expect($ohAlertState->json('discrepancies.0.third_diff'))->toBe(200);
+
+    // Regression 8: CRM Form EC8A Desk clearly labels OHANIVO sheets with OHANIVO badge & NDC (not LP)
+    $admin->get('/contacts-dashboard')
+        ->assertStatus(200)
+        ->assertSee('OHANIVO')
+        ->assertSee('NDC');
 
     // Clean up test uploaded file
     $admin->deleteJson("/api/admin/election/ec8a/{$ohResId}")->assertStatus(200);

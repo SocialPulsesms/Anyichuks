@@ -118,8 +118,8 @@
                 </div>
 
                 <div class="p-3.5 rounded-2xl bg-black/45 border border-dashed border-[#22E57A]/45 space-y-2">
-                    <label class="block text-xs font-extrabold text-[#22E57A]">📷 Snap / Upload Signed Form EC8A Photo *</label>
-                    <input type="file" id="oh-photo" accept="image/*" capture="environment" required class="w-full text-xs text-zinc-300">
+                    <label class="block text-xs font-extrabold text-[#22E57A]">📷 Snap Camera or Choose Signed Form EC8A from Gallery *</label>
+                    <input type="file" id="oh-photo" accept="image/*" required class="w-full text-xs text-zinc-300">
                     <img id="oh-preview" src="" alt="Preview" class="hidden w-full max-h-56 object-contain rounded-xl border border-white/15 bg-black/60">
                 </div>
 
@@ -171,12 +171,18 @@
                 alertEl.classList.add('hidden');
 
                 try {
+                    const wardVal = window.getSelectedWardValue('oh-ward', 'oh-ward-other');
+                    const puVal = window.getSelectedPollingUnitValue('oh-pu', 'oh-pu-other');
+                    if (!wardVal || !puVal) {
+                        throw new Error('Please select or type both your Official Ward and Polling Unit.');
+                    }
+
                     const fd = new FormData();
                     fd.append('submitter_name', document.getElementById('oh-name').value.trim());
                     fd.append('submitter_phone', document.getElementById('oh-phone').value.trim());
                     fd.append('lga', document.getElementById('oh-lga').value);
-                    fd.append('ward', window.getSelectedWardValue('oh-ward', 'oh-ward-other'));
-                    fd.append('polling_unit', window.getSelectedPollingUnitValue('oh-pu', 'oh-pu-other'));
+                    fd.append('ward', wardVal);
+                    fd.append('polling_unit', puVal);
                     fd.append('pdp_votes', document.getElementById('oh-pdp').value || '0');
                     fd.append('apc_votes', document.getElementById('oh-apc').value || '0');
                     fd.append('ndc_votes', document.getElementById('oh-ndc').value || '0');
@@ -196,6 +202,7 @@
                     alertEl.textContent = '✓ ' + d.message;
                     alertEl.classList.remove('hidden');
                     document.getElementById('oh-ec8a-form').reset();
+                    document.getElementById('oh-lga')?.dispatchEvent(new Event('change'));
                     document.getElementById('oh-preview')?.classList.add('hidden');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                 } catch (err) {

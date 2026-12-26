@@ -539,18 +539,24 @@
                                     <img src="{{ $ec->sheet_image_path }}" loading="lazy" alt="Form EC8A" class="w-full h-44 object-cover hover:opacity-90">
                                 </a>
                                 <div class="p-4 space-y-2 text-xs">
+                                    @php $isOhEc = ($ec->election_race ?? 'EBONYI_GOV') === 'OHANIVO_REPS'; @endphp
                                     <div class="flex items-center justify-between gap-2">
                                         <span class="font-bold text-white">{{ $ec->lga }} • {{ $ec->ward }}</span>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $ec->is_verified ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/20 text-amber-300' }}">
-                                            {{ $ec->is_verified ? '✓ VERIFIED' : 'PENDING' }}
-                                        </span>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black {{ $isOhEc ? 'bg-amber-400/20 text-amber-300 border border-amber-400/35' : 'bg-cyan-400/15 text-cyan-300 border border-cyan-400/30' }}">
+                                                {{ $isOhEc ? '⚡ OHANIVO' : '🏛️ GOV' }}
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $ec->is_verified ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-400/20 text-amber-300' }}">
+                                                {{ $ec->is_verified ? '✓ VERIFIED' : 'PENDING' }}
+                                            </span>
+                                        </div>
                                     </div>
                                     <div class="text-gray-300 font-semibold">{{ $ec->polling_unit }}</div>
                                     <div class="text-[11px] text-gray-400">By {{ $ec->submitter_name }} {{ $ec->submitter_phone ? '(' . $ec->submitter_phone . ')' : '' }}</div>
                                     <div class="grid grid-cols-4 gap-1.5 pt-1 text-center font-mono text-[11px]">
                                         <div class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-300 font-extrabold">PDP<br>{{ $ec->pdp_votes }}</div>
                                         <div class="p-1.5 rounded-lg bg-sky-500/15 text-sky-300 font-bold">APC<br>{{ $ec->apc_votes }}</div>
-                                        <div class="p-1.5 rounded-lg bg-amber-500/15 text-amber-300 font-bold">LP<br>{{ $ec->lp_votes }}</div>
+                                        <div class="p-1.5 rounded-lg bg-amber-500/15 text-amber-300 font-bold">{{ $isOhEc ? 'NDC' : 'LP' }}<br>{{ $ec->lp_votes }}</div>
                                         <div class="p-1.5 rounded-lg bg-white/10 text-gray-300 font-bold">OTH<br>{{ $ec->other_votes }}</div>
                                     </div>
                                     @if($ec->notes)<p class="text-[11px] text-gray-400 italic">{{ $ec->notes }}</p>@endif

@@ -111,6 +111,17 @@
                 </form>
             </div>
         </div>
+        <!-- Mobile / Tablet Race Status Strip (visible below lg) -->
+        <div class="lg:hidden max-w-[1680px] mx-auto mt-2 pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full bg-[#22E57A] shrink-0"></span>
+                <span class="font-extrabold text-white truncate">{{ $raceTitle }}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <span id="hdr-countdown-mob" class="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-[10px] font-mono-num font-black text-amber-300">{{ $electionDateLabel }}</span>
+                <span class="text-zinc-400">Sync: <span id="hdr-sync-time-mob" class="text-[#22E57A] font-mono-num">--:--</span></span>
+            </div>
+        </div>
     </header>
 
     <main class="relative z-10 flex-grow w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 space-y-5">
@@ -541,18 +552,15 @@
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             const fmt = (n) => Number(n || 0).toLocaleString();
 
-            // Live Election Countdown Pill
+            // Live Election Countdown Pill (desktop + mobile)
             (function updateCountdown() {
-                const el = document.getElementById('hdr-countdown');
-                if (!el) return;
+                const els = [document.getElementById('hdr-countdown'), document.getElementById('hdr-countdown-mob')].filter(Boolean);
+                if (!els.length) return;
                 const diff = new Date(ELECTION_ISO).getTime() - Date.now();
-                if (diff <= 0) {
-                    el.textContent = 'ELECTION DAY LIVE';
-                    return;
-                }
-                const days = Math.floor(diff / 86400000);
-                const hrs = Math.floor((diff % 86400000) / 3600000);
-                el.textContent = `${days}d ${hrs}h to Polls`;
+                const txt = diff <= 0
+                    ? 'ELECTION DAY LIVE'
+                    : `${Math.floor(diff / 86400000)}d ${Math.floor((diff % 86400000) / 3600000)}h to Polls`;
+                els.forEach((el) => { el.textContent = txt; });
             })();
 
             window.copyAgentUploadLink = function (btn) {
@@ -612,6 +620,8 @@
 
                 const syncEl = document.getElementById('hdr-sync-time');
                 if (syncEl) syncEl.textContent = data.synced_at || '--:--';
+                const syncMob = document.getElementById('hdr-sync-time-mob');
+                if (syncMob) syncMob.textContent = data.synced_at || '--:--';
                 const sosPill = document.getElementById('hdr-sos-pill');
                 if (data.open_sos_count > 0) {
                     document.getElementById('hdr-sos-count').textContent = data.open_sos_count;
@@ -649,7 +659,10 @@
                 pills.innerHTML = (data.lgas || []).map((row) => {
                     const hit = row.agent.has_25pct;
                     const shortName = row.lga.replace(' (Edda)', '').replace('Afikpo ', 'Af.');
-                    return `<span title="${esc(row.lga)}: ${row.agent.pdp_pct}% PDP" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${hit ? 'bg-[#22E57A] text-[#04120B]' : 'bg-white/[0.07] text-zinc-400'}">${esc(shortName)}</span>`;
+                    const tip = IS_OHANIVO
+                        ? `${row.lga}: PDP ${row.agent.pdp_pct}% (${hit ? 'Leading' : 'Not leading'})`
+                        : `${row.lga}: ${row.agent.pdp_pct}% PDP`;
+                    return `<span title="${esc(tip)}" class="px-1.5 py-0.5 rounded text-[9px] font-extrabold ${hit ? 'bg-[#22E57A] text-[#04120B]' : 'bg-white/[0.07] text-zinc-400'}">${esc(shortName)}</span>`;
                 }).join('');
 
                 document.getElementById('kpi-verified-pus').textContent = fmt(at.verified_pus);
@@ -735,8 +748,13 @@
                     <span class="text-[#22E57A]">${esc(lga)} Wards</span>
                 `;
                 document.getElementById('drill-tbody').innerHTML = '<tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading wards...</td></tr>';
-                const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga));
-                const d = await res.json();
+                const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga), { headers: { Accept: 'application/json' } });
+                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    document.getElementById('drill-tbody').innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-300">${esc(d.error || 'Could not load wards.')}</td></tr>`;
+                    return;
+                }
                 document.getElementById('drill-thead-row').innerHTML = `
                     <th class="px-3 py-2.5">Ward (Click to open PUs)</th>
                     <th class="px-2.5 py-2.5 text-right text-[#22E57A]">PDP</th>
@@ -772,8 +790,13 @@
                     <span class="text-[#22E57A]">${esc(ward)}</span>
                 `;
                 document.getElementById('drill-tbody').innerHTML = '<tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading official Polling Units...</td></tr>';
-                const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga) + '&ward=' + encodeURIComponent(ward));
-                const d = await res.json();
+                const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga) + '&ward=' + encodeURIComponent(ward), { headers: { Accept: 'application/json' } });
+                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    document.getElementById('drill-tbody').innerHTML = `<tr><td colspan="6" class="p-6 text-center text-rose-300">${esc(d.error || 'Could not load Polling Units.')}</td></tr>`;
+                    return;
+                }
                 document.getElementById('drill-thead-row').innerHTML = `
                     <th class="px-3 py-2.5">Official Polling Unit</th>
                     <th class="px-2.5 py-2.5 text-center">Status</th>
@@ -859,16 +882,21 @@
 
                 const alerts = data.discrepancies || [];
                 const box = document.getElementById('discrepancy-alert-box');
+                const fmtSigned = (n) => (n > 0 ? '+' : '') + fmt(n);
                 if (alerts.length > 0) {
                     box.classList.remove('hidden');
                     document.getElementById('discrepancy-alert-items').innerHTML = alerts.map((d) => {
-                        const sign = d.pdp_diff > 0 ? '+' : '';
                         const covNote = d.is_partial_agent
                             ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[9px] font-bold">Partial Agent ${d.agent_verified_pus}/${d.official_pus} PUs</span>`
                             : `<span class="px-1.5 py-0.5 rounded bg-rose-600/40 text-white text-[9px] font-black">100% PUs VERIFIED • EXACT MISMATCH</span>`;
+                        const diffs = [];
+                        if (d.pdp_diff !== 0) diffs.push(`PDP <span class="text-rose-300 font-black">${fmtSigned(d.pdp_diff)}</span> (Ag ${fmt(d.agent_pdp)} vs INEC ${fmt(d.inec_pdp)})`);
+                        if (d.apc_diff !== 0) diffs.push(`APC <span class="text-rose-300 font-black">${fmtSigned(d.apc_diff)}</span> (Ag ${fmt(d.agent_apc)} vs INEC ${fmt(d.inec_apc)})`);
+                        if ((d.third_diff || 0) !== 0) diffs.push(`${esc(THIRD)} <span class="text-rose-300 font-black">${fmtSigned(d.third_diff)}</span> (Ag ${fmt(d.agent_third)} vs INEC ${fmt(d.inec_third)})`);
+                        if (!diffs.length) diffs.push(`Total <span class="text-rose-300 font-black">${fmtSigned(d.total_diff)}</span>`);
                         return `<div class="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-2.5 py-1.5 rounded-lg">
                             <span class="font-extrabold text-white flex items-center gap-1.5">${esc(d.lga)} (${esc(d.inec_level)}) ${covNote}</span>
-                            <span class="font-mono-num">Agent PDP: <strong>${fmt(d.agent_pdp)}</strong> vs INEC PDP: <strong>${fmt(d.inec_pdp)}</strong> (<span class="text-rose-300 font-black">${sign}${fmt(d.pdp_diff)}</span>)</span>
+                            <span class="font-mono-num text-[11px]">${diffs.join(' • ')}</span>
                         </div>`;
                     }).join('');
                 } else {
@@ -881,8 +909,14 @@
                     const d = r.discrepancy;
                     let badge = '<span class="text-zinc-500 text-[10px]">Pending</span>';
                     if (d.has_alert) {
-                        const s = d.pdp_diff > 0 ? '+' : '';
-                        badge = `<span class="px-2 py-0.5 rounded-full bg-rose-600/30 border border-rose-500/60 text-rose-200 font-black text-[10px]">🚨 ${s}${fmt(d.pdp_diff)}</span>`;
+                        const badgeText = d.pdp_diff !== 0
+                            ? `PDP ${fmtSigned(d.pdp_diff)}`
+                            : (d.apc_diff !== 0
+                                ? `APC ${fmtSigned(d.apc_diff)}`
+                                : ((d.third_diff || 0) !== 0
+                                    ? `${esc(THIRD)} ${fmtSigned(d.third_diff)}`
+                                    : `TOT ${fmtSigned(d.total_diff)}`));
+                        badge = `<span class="px-2 py-0.5 rounded-full bg-rose-600/30 border border-rose-500/60 text-rose-200 font-black text-[10px] whitespace-nowrap">🚨 ${badgeText}</span>`;
                     } else if (i.entries_count > 0 && a.verified_pus > 0) {
                         badge = '<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] font-black text-[10px]">✓ MATCH</span>';
                     } else if (i.entries_count > 0) {
@@ -987,8 +1021,12 @@
                     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
                     body: JSON.stringify(payload),
                 });
+                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
                 if (res.ok) {
                     await window.refreshWarRoom(true);
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    alert(err.error || err.message || 'Could not verify this sheet. Please try again.');
                 }
             };
 
@@ -998,8 +1036,12 @@
                     method: 'DELETE',
                     headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
                 });
+                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
                 if (res.ok) {
                     await window.refreshWarRoom(true);
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    alert(err.error || 'Could not delete sheet. Please refresh and retry.');
                 }
             };
 
@@ -1104,6 +1146,7 @@
                     document.getElementById('wr-agent-apc').value = 0;
                     document.getElementById('wr-agent-lp').value = 0;
                     document.getElementById('wr-agent-other').value = 0;
+                    document.getElementById('wr-agent-notes').value = '';
                     await window.refreshWarRoom(true);
                 } catch (err) {
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
@@ -1148,6 +1191,12 @@
                     alertEl.textContent = '✓ ' + d.message;
                     alertEl.classList.remove('hidden');
                     window.clearScannedPreview('inec');
+                    document.getElementById('inec-pdp').value = 0;
+                    document.getElementById('inec-apc').value = 0;
+                    document.getElementById('inec-lp').value = 0;
+                    document.getElementById('inec-other').value = 0;
+                    document.getElementById('inec-url').value = '';
+                    document.getElementById('inec-notes').value = '';
                     await window.refreshWarRoom(true);
                 } catch (err) {
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
@@ -1164,7 +1213,13 @@
                     method: 'DELETE',
                     headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
                 });
-                if (res.ok) await window.refreshWarRoom(true);
+                if (res.status === 403) { window.location.href = '/contacts-login'; return; }
+                if (res.ok) {
+                    await window.refreshWarRoom(true);
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    alert(err.error || 'Could not remove INEC entry.');
+                }
             };
 
             window.exportWarRoomCsv = function () {

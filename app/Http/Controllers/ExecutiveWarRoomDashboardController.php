@@ -432,6 +432,9 @@ class ExecutiveWarRoomDashboardController extends Controller
                     'agent_apc' => $a['apc'],
                     'inec_apc' => $iApc,
                     'apc_diff' => $apcDiff,
+                    'agent_third' => $a['lp'],
+                    'inec_third' => $iLp,
+                    'third_diff' => $thirdDiff,
                     'total_diff' => $totalDiff,
                     'agent_verified_pus' => $a['verified_pus'],
                     'official_pus' => $meta['pus'],
@@ -477,6 +480,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                     'has_alert' => $hasAlert,
                     'pdp_diff' => $pdpDiff,
                     'apc_diff' => $apcDiff,
+                    'third_diff' => $thirdDiff,
                     'total_diff' => $totalDiff,
                 ],
             ];
@@ -506,7 +510,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             $statusCode = 'PROJECTED_PDP_VICTORY';
             $statusLabel = 'PROJECTED OHANIVO VICTORY — ENGR. FELIX OGBONNAYA IGBOKE (PDP)';
             $statusNote = 'Internal Parallel Collation Projection: PDP leads ' . $topOpponentLabel . ' by +' . number_format($leadVotes) . ' votes across ' . count($pdpLgasWon) . '/3 LGAs (' . $coveragePct . '% of 511 PUs). Subject to Official INEC Declaration.';
-        } elseif (!$isOhanivo && $coveragePct >= 55.0 && $leadVotes > 0 && count($pdpLgas25) >= 9 && $pdpShare >= ($apcShare + 5.0)) {
+        } elseif (!$isOhanivo && $coveragePct >= 55.0 && $leadVotes > 0 && count($pdpLgas25) >= 9 && $pdpShare >= ($topOppShare + 5.0)) {
             $statusCode = 'PROJECTED_PDP_VICTORY';
             $statusLabel = 'PROJECTED PDP VICTORY — DR. IFEANYI CHUKWUMA ODII';
             $statusNote = 'Internal Parallel Collation Projection: Constitutional 25% spread met in ' . count($pdpLgas25) . '/13 LGAs (9 required) with strong statewide margin. Subject to Official INEC Declaration.';
@@ -731,9 +735,15 @@ class ExecutiveWarRoomDashboardController extends Controller
                 if (isset($matchedKeys[$r->id]) || self::normalizeWardKey((string) $r->ward) !== $wardNorm) {
                     continue;
                 }
+                $dupCode = 'CUSTOM';
+                $dupNum = '---';
+                if (preg_match('/(11\/\d{2}\/\d{2}\/(\d{3}))/', (string) $r->polling_unit, $dm)) {
+                    $dupCode = $dm[1] . ' (EXTRA SHEET)';
+                    $dupNum = $dm[2];
+                }
                 $puItems[] = [
-                    'code' => 'CUSTOM',
-                    'pu_num' => '---',
+                    'code' => $dupCode,
+                    'pu_num' => $dupNum,
                     'name' => $r->polling_unit,
                     'full_label' => $r->polling_unit,
                     'status' => $r->is_verified ? 'VERIFIED' : 'PENDING',
