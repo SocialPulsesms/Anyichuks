@@ -173,3 +173,71 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
     $admin->deleteJson("/api/admin/war-room/inec-entry/{$savedId}")->assertStatus(200);
     expect(file_exists(public_path(ltrim($savedPath, '/'))))->toBeFalse();
 });
+
+test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Ivo with strict race isolation from Governorship', function () {
+    // Guest redirected on /admin/ohanivo-war-room, public /ohanivo-upload returns 200
+    $this->get('/admin/ohanivo-war-room')->assertRedirect('/contacts-login');
+    $this->get('/ohanivo-upload')
+        ->assertStatus(200)
+        ->assertSee('OHANIVO')
+        ->assertSee('NDC Votes');
+
+    // Public OHANIVO field agent rejects non-OHANIVO LGA (e.g., Abakaliki)
+    $this->post('/api/ohanivo/ec8a', [
+        'submitter_name' => 'Test Agent',
+        'lga' => 'Abakaliki',
+        'ward' => 'Abakpa',
+        'polling_unit' => 'PU 001',
+        'pdp_votes' => 100,
+        'apc_votes' => 50,
+        'ndc_votes' => 30,
+        'sheet_image' => UploadedFile::fake()->image('bad.jpg', 300, 300),
+    ])->assertStatus(422);
+
+    // Public OHANIVO field agent submits a valid Ohaozara PU sheet -> enters OHANIVO pending queue (NOT Governorship!)
+    $agentSheet = UploadedFile::fake()->image('oh_ec8a.jpg', 400, 500);
+    $pub = $this->post('/api/ohanivo/ec8a', [
+        'submitter_name' => 'Ohaozara Field Agent',
+        'lga' => 'Ohaozara',
+        'ward' => 'Obiozara',
+        'polling_unit' => 'PU 001 — Central School Obiozara (11/11/04/001)',
+        'pdp_votes' => 420,
+        'apc_votes' => 130,
+        'ndc_votes' => 95,
+        'other_votes' => 10,
+        'sheet_image' => $agentSheet,
+    ])->assertStatus(201);
+    $ohResId = (int) $pub->json('result_id');
+    $uploadedFile = (string) ElectionResult::find($ohResId)->sheet_image_path;
+
+    $admin = $this->withSession(['admin_logged_in' => true]);
+    $admin->get('/admin/ohanivo-war-room')
+        ->assertStatus(200)
+        ->assertSee('OHANIVO ELECTION WAR ROOM')
+        ->assertSee('Engr. Felix Igboke')
+        ->assertSee('NDC');
+
+    // Verify queued OHANIVO sheet -> counts ONLY in OHANIVO_REPS (511 PUs), ZERO bleed into EBONYI_GOV (2,946 PUs)!
+    $admin->postJson("/api/admin/war-room/verify/{$ohResId}", [
+        'pdp_votes' => 420,
+        'apc_votes' => 130,
+        'ndc_votes' => 95,
+        'other_votes' => 10,
+    ])->assertStatus(200);
+
+    $ohState = $admin->getJson('/api/admin/war-room/state?race=OHANIVO_REPS')->assertStatus(200);
+    expect($ohState->json('agent_totals.total_official_pus'))->toBe(511);
+    expect($ohState->json('agent_totals.total_official_wards'))->toBe(34);
+    expect($ohState->json('agent_totals.pdp'))->toBe(420);
+    expect($ohState->json('agent_totals.apc'))->toBe(130);
+    expect($ohState->json('agent_totals.ndc'))->toBe(95);
+    expect(count($ohState->json('lgas')))->toBe(3);
+
+    $govState = $admin->getJson('/api/admin/war-room/state?race=EBONYI_GOV')->assertStatus(200);
+    expect($govState->json('agent_totals.pdp'))->toBe(0);
+    expect($govState->json('agent_totals.verified_pus'))->toBe(0);
+
+    // Clean up test uploaded file
+    $admin->deleteJson("/api/admin/election/ec8a/{$ohResId}")->assertStatus(200);
+    expect(file_exists(public_path(ltrim($uploadedFile, '/'))))->toBeFalse();
+});

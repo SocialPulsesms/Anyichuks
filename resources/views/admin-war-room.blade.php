@@ -1,10 +1,24 @@
+@php
+    $race = $race ?? 'EBONYI_GOV';
+    $isOhanivo = ($race === 'OHANIVO_REPS');
+    $thirdPartyCode = $thirdPartyCode ?? ($isOhanivo ? 'NDC' : 'LP');
+    $totalOfficialPus = $totalOfficialPus ?? ($isOhanivo ? 511 : 2946);
+    $totalOfficialWards = $totalOfficialWards ?? ($isOhanivo ? 34 : 171);
+    $totalLgas = count($lgas ?? []);
+    $raceTitle = $raceTitle ?? ($isOhanivo ? 'OHANIVO ELECTION WAR ROOM' : 'EBONYI 2027 EXECUTIVE WAR ROOM');
+    $raceSubtitle = $raceSubtitle ?? ($isOhanivo ? 'OHANIVO Federal Constituency (Jan 16, 2027) • Chief Engr. Felix Ogbonnaya Igboke' : 'Ebonyi Governorship (Feb 6, 2027) • Dr. Ifeanyi Chukwuma Odii');
+    $pdpCandidate = $pdpCandidate ?? ($isOhanivo ? 'PDP • Engr. Felix Igboke' : 'PDP • Dr. Ifeanyi Odii');
+    $electionDateIso = $electionDateIso ?? ($isOhanivo ? '2027-01-16T08:00:00+01:00' : '2027-02-06T08:00:00+01:00');
+    $electionDateLabel = $electionDateLabel ?? ($isOhanivo ? 'Jan 16, 2027' : 'Feb 6, 2027');
+    $agentUploadUrl = $agentUploadUrl ?? ($isOhanivo ? '/ohanivo-upload' : '/agent-upload');
+@endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>Executive Election War Room &amp; INEC Monitor — ANYI GA EMEYA 2027</title>
+    <title>{{ $raceTitle }} — ANYI GA EMEYA 2027</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -42,38 +56,52 @@
         <div class="max-w-[1680px] mx-auto flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
                 <a href="/contacts-dashboard" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-bold text-zinc-200 transition-colors shrink-0">
-                    &larr; Admin CRM
+                    &larr; CRM
                 </a>
-                <div class="min-w-0">
+                <!-- 1-Click Race Switcher -->
+                <div class="inline-flex items-center p-1 rounded-xl bg-black/60 border border-white/10 shrink-0">
+                    <a href="/admin/ohanivo-war-room"
+                       class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors {{ $isOhanivo ? 'bg-amber-400 text-[#04120B]' : 'text-zinc-300 hover:text-white' }}">
+                        ⚡ OHANIVO (Jan 16)
+                    </a>
+                    <a href="/admin/war-room"
+                       class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-colors {{ !$isOhanivo ? 'bg-[#22E57A] text-[#04120B]' : 'text-zinc-300 hover:text-white' }}">
+                        🏛️ Ebonyi Gov (Feb 6)
+                    </a>
+                </div>
+                <div class="min-w-0 hidden lg:block">
                     <div class="flex items-center gap-2">
-                        <span class="relative flex h-2.5 w-2.5 shrink-0">
+                        <span class="relative flex h-2 w-2 shrink-0">
                             <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22E57A] opacity-85"></span>
-                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#22E57A]"></span>
+                            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#22E57A]"></span>
                         </span>
-                        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">
-                            EBONYI 2027 EXECUTIVE WAR ROOM
-                        </h1>
-                        <span class="hidden md:inline-flex px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-[10px] font-black text-amber-300 uppercase">CONFIDENTIAL • ADMIN ONLY</span>
+                        <h1 class="text-sm font-extrabold tracking-tight text-white truncate">{{ $raceTitle }}</h1>
+                        <span id="hdr-countdown" class="px-2 py-0.5 rounded-full bg-amber-400/15 border border-amber-400/35 text-[10px] font-mono-num font-black text-amber-300">{{ $electionDateLabel }}</span>
                     </div>
-                    <p class="text-[11px] text-zinc-400 hidden sm:block">13 LGAs • 171 Wards • 2,946 Official INEC Polling Units • Last Sync: <span id="hdr-sync-time" class="text-[#22E57A] font-mono-num">--:--</span></p>
+                    <p class="text-[11px] text-zinc-400 truncate">{{ $totalLgas }} LGAs • {{ $totalOfficialWards }} Wards • {{ number_format($totalOfficialPus) }} Official PUs • Sync: <span id="hdr-sync-time" class="text-[#22E57A] font-mono-num">--:--</span></p>
                 </div>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="window.copyAgentUploadLink(this)"
+                    class="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-extrabold text-amber-300 cursor-pointer"
+                    title="Copy direct phone upload link for field agents">
+                    🔗 Copy Agent Link
+                </button>
                 <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-bold text-zinc-300 cursor-pointer select-none">
                     <input type="checkbox" id="auto-refresh-toggle" checked class="accent-[#22E57A] cursor-pointer">
                     <span>Live 5s</span>
                 </label>
                 <button type="button" onclick="window.refreshWarRoom(true)"
                     class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-bold text-white cursor-pointer">
-                    ↻ Sync Now
+                    ↻ Sync
                 </button>
                 <button type="button" onclick="window.exportWarRoomCsv()"
                     class="px-3 py-1.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/35 text-xs font-extrabold text-[#22E57A] cursor-pointer">
-                    ⬇ Export CSV
+                    ⬇ CSV
                 </button>
                 <a href="/contacts-dashboard" id="hdr-sos-pill" class="hidden px-3 py-1.5 rounded-xl bg-rose-600/20 border border-rose-500/45 text-rose-300 text-xs font-extrabold">
-                    🚨 <span id="hdr-sos-count">0</span> Open SOS
+                    🚨 <span id="hdr-sos-count">0</span> SOS
                 </a>
                 <form action="/contacts-logout" method="POST" class="inline">
                     @csrf
@@ -88,17 +116,17 @@
     <main class="relative z-10 flex-grow w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 space-y-5">
 
         <!-- =================================================================== -->
-        <!-- DECISION-DESK SCOREBOARD, 25% SPREAD & PROJECTION ENGINE            -->
+        <!-- DECISION-DESK SCOREBOARD, SPREAD / LGAS WON & PROJECTION ENGINE     -->
         <!-- =================================================================== -->
         <section id="decision-banner" class="panel-card rounded-3xl p-5 sm:p-6 border border-[#22E57A]/25 space-y-5">
             <!-- Status Callout Ribbon -->
             <div id="projection-ribbon" class="rounded-2xl px-4 py-3 bg-white/[0.04] border border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
                 <div class="space-y-0.5">
-                    <div id="projection-label" class="text-sm sm:text-base font-extrabold text-white tracking-tight">Loading live Ebonyi collation data...</div>
-                    <div id="projection-note" class="text-xs text-zinc-300">Connecting to verified agent Form EC8A ledger &amp; INEC IReV monitor.</div>
+                    <div id="projection-label" class="text-sm sm:text-base font-extrabold text-white tracking-tight">Loading live collation data...</div>
+                    <div id="projection-note" class="text-xs text-zinc-300">{{ $raceSubtitle }}</div>
                 </div>
                 <div class="text-[10px] text-zinc-400 font-semibold shrink-0 lg:text-right max-w-sm">
-                    Internal Parallel Collation Projection • Only INEC State Returning Officer legally declares the winner (Electoral Act 2022).
+                    Internal Parallel Collation Projection • Only INEC Returning Officer legally declares the winner (Electoral Act 2022).
                 </div>
             </div>
 
@@ -107,17 +135,17 @@
                 <!-- PDP Score -->
                 <div class="p-4 rounded-2xl bg-[#052417]/90 border-2 border-[#22E57A]/45 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-extrabold uppercase tracking-wider text-[#22E57A]">PDP • Dr. Ifeanyi Odii</span>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-[#22E57A]">{{ $pdpCandidate }}</span>
                         <span id="kpi-pdp-share" class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] font-mono-num text-xs font-extrabold">0%</span>
                     </div>
                     <div id="kpi-pdp-votes" class="text-3xl sm:text-4xl font-black font-mono-num text-white">0</div>
-                    <div id="kpi-lead-delta" class="text-xs font-bold text-emerald-200/90">Lead vs APC: 0 votes</div>
+                    <div id="kpi-lead-delta" class="text-xs font-bold text-emerald-200/90">Margin vs APC: 0 votes</div>
                 </div>
 
-                <!-- APC & Others -->
+                <!-- APC & 3rd Party (NDC / LP) -->
                 <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/12 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">APC &amp; Other Parties</span>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-sky-300">APC &amp; {{ $thirdPartyCode }}</span>
                         <span id="kpi-apc-share" class="px-2 py-0.5 rounded-full bg-sky-400/15 text-sky-300 font-mono-num text-xs font-extrabold">0%</span>
                     </div>
                     <div class="flex items-baseline gap-3">
@@ -125,19 +153,23 @@
                         <span class="text-xs text-zinc-400 font-semibold">APC</span>
                     </div>
                     <div class="text-xs text-zinc-300 font-mono-num">
-                        LP: <span id="kpi-lp-votes" class="text-amber-300 font-bold">0</span> • Others: <span id="kpi-other-votes" class="text-zinc-200 font-bold">0</span>
+                        {{ $thirdPartyCode }}: <span id="kpi-lp-votes" class="text-amber-300 font-bold">0</span> (<span id="kpi-lp-share">0%</span>) • Others: <span id="kpi-other-votes" class="text-zinc-200 font-bold">0</span>
                     </div>
                 </div>
 
-                <!-- Constitutional 25% Spread Tracker -->
+                <!-- Spread / LGAs Leading Tracker -->
                 <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/12 space-y-2">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">25% Constitutional Spread</span>
-                        <span class="text-[10px] font-bold text-zinc-400">Need ≥ 9 / 13</span>
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-300">
+                            {{ $isOhanivo ? 'OHANIVO LGAs Leading' : '25% Constitutional Spread' }}
+                        </span>
+                        <span class="text-[10px] font-bold text-zinc-400">
+                            {{ $isOhanivo ? 'Plurality across 3 LGAs' : 'Need ≥ 9 / 13' }}
+                        </span>
                     </div>
                     <div class="flex items-baseline gap-2">
                         <span id="kpi-spread-count" class="text-3xl sm:text-4xl font-black font-mono-num text-white">0</span>
-                        <span class="text-sm font-bold text-zinc-400">/ 9 LGAs</span>
+                        <span class="text-sm font-bold text-zinc-400">/ {{ $isOhanivo ? '3 LGAs' : '9 LGAs' }}</span>
                     </div>
                     <div id="kpi-spread-pills" class="flex flex-wrap gap-1 pt-0.5"></div>
                 </div>
@@ -149,19 +181,19 @@
                         <span id="kpi-cov-pct" class="font-mono-num text-xs font-extrabold text-cyan-300">0%</span>
                     </div>
                     <div class="text-xl sm:text-2xl font-black font-mono-num text-white">
-                        <span id="kpi-verified-pus">0</span> <span class="text-sm font-semibold text-zinc-400">/ 2,946 PUs</span>
+                        <span id="kpi-verified-pus">0</span> <span class="text-sm font-semibold text-zinc-400">/ {{ number_format($totalOfficialPus) }} PUs</span>
                     </div>
                     <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
                         <div id="kpi-cov-bar" class="h-full rounded-full bg-gradient-to-r from-[#22E57A] to-cyan-400 transition-all duration-500" style="width: 0%"></div>
                     </div>
                     <div class="text-[11px] text-zinc-300 flex items-center justify-between">
-                        <span>Wards: <strong id="kpi-wards-rep" class="text-white font-mono-num">0/171</strong></span>
+                        <span>Wards: <strong id="kpi-wards-rep" class="text-white font-mono-num">0/{{ $totalOfficialWards }}</strong></span>
                         <span>Proj. PDP: <strong id="kpi-proj-pdp" class="text-[#22E57A] font-mono-num">0</strong></span>
                     </div>
                 </div>
             </div>
 
-            <!-- Senatorial Zone Momentum Strip (Predictive Blindspot View) -->
+            <!-- 3-Card Momentum Strip (Senatorial Zones on Gov / Ohaozara, Onicha, Ivo on OHANIVO) -->
             <div id="zone-momentum-row" class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1"></div>
         </section>
 
@@ -195,12 +227,11 @@
                     </div>
                 </div>
 
-                <!-- LEFT TAB 1: Interactive 3-Level Drilldown (13 LGAs -> 171 Wards -> 2,946 PUs) -->
+                <!-- LEFT TAB 1: Interactive 3-Level Drilldown -->
                 <div id="left-pane-drill" class="p-4 sm:p-5 space-y-3">
-                    <!-- Breadcrumb -->
                     <div id="drill-breadcrumb" class="flex items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-1.5 flex-wrap text-zinc-300 font-bold" id="drill-crumb-links">
-                            <span class="text-[#22E57A]">Ebonyi State (13 LGAs)</span>
+                            <span class="text-[#22E57A]">{{ $isOhanivo ? 'OHANIVO (3 LGAs)' : 'Ebonyi State (13 LGAs)' }}</span>
                         </div>
                         <span class="text-[11px] text-zinc-400">Click any LGA &rarr; Ward &rarr; PU</span>
                     </div>
@@ -212,22 +243,22 @@
                                     <th class="px-3 py-2.5">LGA</th>
                                     <th class="px-2.5 py-2.5 text-right text-[#22E57A]">PDP</th>
                                     <th class="px-2.5 py-2.5 text-right text-sky-300">APC</th>
-                                    <th class="px-2.5 py-2.5 text-right text-amber-300">LP</th>
+                                    <th class="px-2.5 py-2.5 text-right text-amber-300">{{ $thirdPartyCode }}</th>
                                     <th class="px-2.5 py-2.5 text-right">PUs</th>
-                                    <th class="px-2.5 py-2.5 text-center">25%</th>
+                                    <th class="px-2.5 py-2.5 text-center">{{ $isOhanivo ? 'Lead' : '25%' }}</th>
                                 </tr>
                             </thead>
                             <tbody id="drill-tbody" class="divide-y divide-white/[0.06]">
-                                <tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading 13 LGAs...</td></tr>
+                                <tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading LGAs...</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
 
-                <!-- LEFT TAB 2: Incoming Agent EC8A Verification Queue with Gemini Vision Check -->
+                <!-- LEFT TAB 2: Incoming Agent EC8A Verification Queue with Gemini Vision Check & Delete -->
                 <div id="left-pane-queue" class="hidden p-4 sm:p-5 space-y-3 max-h-[680px] overflow-y-auto">
                     <div class="text-xs text-zinc-400">
-                        Review incoming field Form EC8A sheets. Click <strong class="text-amber-300">✨ AI Read Sheet</strong> to verify handwritten numbers with Gemini Vision, then click <strong class="text-[#22E57A]">✓ Verify &amp; Count</strong>.
+                        Review incoming field Form EC8A sheets. Click <strong class="text-amber-300">✨ AI Read Sheet</strong> to verify handwritten numbers with Gemini Vision, click <strong class="text-[#22E57A]">✓ Verify &amp; Count</strong>, or <strong class="text-rose-300">🗑 Delete</strong> erroneous uploads.
                     </div>
                     <div id="pending-queue-list" class="space-y-3"></div>
                 </div>
@@ -237,7 +268,7 @@
                     <div class="p-3.5 rounded-2xl bg-[#22E57A]/10 border border-[#22E57A]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div>
                             <div class="text-xs font-extrabold text-[#22E57A]">✨ Gemini Vision Form EC8A Auto-Reader</div>
-                            <div class="text-[11px] text-zinc-300">Upload a Form EC8A photo from WhatsApp/Field to auto-fill vote counts.</div>
+                            <div class="text-[11px] text-zinc-300">Upload a Form EC8A photo to auto-fill PDP, APC &amp; {{ $thirdPartyCode }} votes.</div>
                         </div>
                         <label class="px-3.5 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold cursor-pointer shrink-0 text-center">
                             📷 Scan EC8A Photo
@@ -289,7 +320,7 @@
                                 <input type="number" id="wr-agent-apc" required min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm font-mono-num text-white">
                             </div>
                             <div>
-                                <label class="text-[10px] font-black text-amber-300 block mb-1">LP Votes</label>
+                                <label class="text-[10px] font-black text-amber-300 block mb-1">{{ $thirdPartyCode }} Votes</label>
                                 <input type="number" id="wr-agent-lp" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm font-mono-num text-white">
                             </div>
                             <div>
@@ -338,31 +369,35 @@
                 </div>
 
                 <!-- Compact INEC Official Scoreboard Strip -->
-                <div class="px-5 py-3.5 bg-black/40 border-b border-white/[0.08] grid grid-cols-3 gap-3 text-center">
-                    <div class="p-2.5 rounded-xl bg-white/[0.03] border border-[#22E57A]/25">
+                <div class="px-5 py-3.5 bg-black/40 border-b border-white/[0.08] grid grid-cols-4 gap-2.5 text-center">
+                    <div class="p-2 rounded-xl bg-white/[0.03] border border-[#22E57A]/25">
                         <div class="text-[10px] font-bold uppercase text-zinc-400">INEC PDP</div>
-                        <div id="inec-kpi-pdp" class="text-lg sm:text-xl font-black font-mono-num text-[#22E57A]">0</div>
+                        <div id="inec-kpi-pdp" class="text-base sm:text-lg font-black font-mono-num text-[#22E57A]">0</div>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-white/[0.03] border border-sky-400/25">
+                    <div class="p-2 rounded-xl bg-white/[0.03] border border-sky-400/25">
                         <div class="text-[10px] font-bold uppercase text-zinc-400">INEC APC</div>
-                        <div id="inec-kpi-apc" class="text-lg sm:text-xl font-black font-mono-num text-sky-300">0</div>
+                        <div id="inec-kpi-apc" class="text-base sm:text-lg font-black font-mono-num text-sky-300">0</div>
                     </div>
-                    <div class="p-2.5 rounded-xl bg-white/[0.03] border border-cyan-400/25">
-                        <div class="text-[10px] font-bold uppercase text-zinc-400">LGAs Announced</div>
-                        <div class="text-lg sm:text-xl font-black font-mono-num text-white"><span id="inec-kpi-lgas">0</span><span class="text-xs text-zinc-400">/13</span></div>
+                    <div class="p-2 rounded-xl bg-white/[0.03] border border-amber-400/25">
+                        <div class="text-[10px] font-bold uppercase text-zinc-400">INEC {{ $thirdPartyCode }}</div>
+                        <div id="inec-kpi-third" class="text-base sm:text-lg font-black font-mono-num text-amber-300">0</div>
+                    </div>
+                    <div class="p-2 rounded-xl bg-white/[0.03] border border-cyan-400/25">
+                        <div class="text-[10px] font-bold uppercase text-zinc-400">LGAs</div>
+                        <div class="text-base sm:text-lg font-black font-mono-num text-white"><span id="inec-kpi-lgas">0</span><span class="text-xs text-zinc-400">/{{ $totalLgas }}</span></div>
                     </div>
                 </div>
 
-                <!-- Red-Alert Discrepancy Box (Auto-Reveals whenever Agent vs INEC differs by >= 1 vote) -->
+                <!-- Red-Alert Discrepancy Box -->
                 <div id="discrepancy-alert-box" class="hidden mx-4 sm:mx-5 mt-4 p-3.5 rounded-2xl bg-rose-950/70 border-2 border-rose-500/60 space-y-1.5">
                     <div class="text-xs font-black text-rose-200 uppercase tracking-wider">🚨 Vote Discrepancy Alert (Agent Signed EC8A vs INEC Official)</div>
                     <div id="discrepancy-alert-items" class="space-y-1 text-xs text-rose-100"></div>
                 </div>
 
-                <!-- RIGHT TAB 1: Side-by-Side 13-LGA Agent vs INEC Comparison -->
+                <!-- RIGHT TAB 1: Side-by-Side Comparison -->
                 <div id="right-pane-compare" class="p-4 sm:p-5 space-y-3">
                     <div class="text-xs text-zinc-400">
-                        Automatically compares your agents' verified Form EC8A totals against Official INEC IReV / Collation figures across all 13 LGAs.
+                        Automatically compares your agents' verified Form EC8A totals against Official INEC IReV / Collation figures across all {{ $totalLgas }} LGAs.
                     </div>
                     <div class="overflow-x-auto max-h-[550px] overflow-y-auto rounded-2xl border border-white/10">
                         <table class="w-full text-left border-collapse text-xs">
@@ -372,11 +407,12 @@
                                     <th class="px-2.5 py-2.5 text-right text-[#22E57A]">Agent PDP</th>
                                     <th class="px-2.5 py-2.5 text-right text-cyan-300">INEC PDP</th>
                                     <th class="px-2.5 py-2.5 text-right text-sky-300">INEC APC</th>
+                                    <th class="px-2.5 py-2.5 text-right text-amber-300">INEC {{ $thirdPartyCode }}</th>
                                     <th class="px-2.5 py-2.5 text-center">Audit</th>
                                 </tr>
                             </thead>
                             <tbody id="inec-compare-tbody" class="divide-y divide-white/[0.06]">
-                                <tr><td colspan="5" class="p-6 text-center text-zinc-400">Loading comparison matrix...</td></tr>
+                                <tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading comparison matrix...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -387,7 +423,7 @@
                     <div class="p-3.5 rounded-2xl bg-cyan-400/10 border border-cyan-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div>
                             <div class="text-xs font-extrabold text-cyan-300">✨ Gemini Vision IReV / EC8C Sheet Scanner</div>
-                            <div class="text-[11px] text-zinc-300">Drop a downloaded INEC IReV sheet image to auto-fill official figures.</div>
+                            <div class="text-[11px] text-zinc-300">Drop an INEC IReV sheet image to auto-fill official PDP, APC &amp; {{ $thirdPartyCode }} figures.</div>
                         </div>
                         <label class="px-3.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#04120B] text-xs font-extrabold cursor-pointer shrink-0 text-center">
                             📷 Scan INEC Sheet
@@ -447,7 +483,7 @@
                                 <input type="number" id="inec-apc" required min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm font-mono-num text-white">
                             </div>
                             <div>
-                                <label class="text-[10px] font-black text-amber-300 block mb-1">INEC LP</label>
+                                <label class="text-[10px] font-black text-amber-300 block mb-1">INEC {{ $thirdPartyCode }}</label>
                                 <input type="number" id="inec-lp" min="0" value="0" class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm font-mono-num text-white">
                             </div>
                             <div>
@@ -480,12 +516,21 @@
         <img id="sheet-lightbox-img" src="" alt="Form EC8A Sheet" class="max-w-full max-h-[90dvh] rounded-2xl border border-white/20 shadow-2xl">
     </div>
 
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=4"></script>
     <script>
         (function () {
             const CSRF = '{{ csrf_token() }}';
+            const RACE = @json($race);
+            const IS_OHANIVO = RACE === 'OHANIVO_REPS';
+            const THIRD = @json($thirdPartyCode);
+            const ALLOWED_LGAS = @json($lgas);
+            const TOTAL_PUS = {{ (int) $totalOfficialPus }};
+            const TOTAL_WARDS = {{ (int) $totalOfficialWards }};
+            const ELECTION_ISO = @json($electionDateIso);
+            const AGENT_UPLOAD_PATH = @json($agentUploadUrl);
+
             let lastState = null;
-            let drillLevel = 'LGA'; // 'LGA' | 'WARD' | 'PU'
+            let drillLevel = 'LGA';
             let drillLga = '';
             let drillWard = '';
             let lastAgentFile = null;
@@ -495,6 +540,31 @@
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
             const fmt = (n) => Number(n || 0).toLocaleString();
+
+            // Live Election Countdown Pill
+            (function updateCountdown() {
+                const el = document.getElementById('hdr-countdown');
+                if (!el) return;
+                const diff = new Date(ELECTION_ISO).getTime() - Date.now();
+                if (diff <= 0) {
+                    el.textContent = 'ELECTION DAY LIVE';
+                    return;
+                }
+                const days = Math.floor(diff / 86400000);
+                const hrs = Math.floor((diff % 86400000) / 3600000);
+                el.textContent = `${days}d ${hrs}h to Polls`;
+            })();
+
+            window.copyAgentUploadLink = function (btn) {
+                const url = window.location.origin + AGENT_UPLOAD_PATH;
+                navigator.clipboard?.writeText(url).then(() => {
+                    const orig = btn.textContent;
+                    btn.textContent = '✓ Link Copied!';
+                    setTimeout(() => { btn.textContent = orig; }, 2000);
+                }).catch(() => {
+                    window.prompt('Copy this Agent Upload Link:', url);
+                });
+            };
 
             window.openSheetLightbox = function (src) {
                 const lb = document.getElementById('sheet-lightbox');
@@ -540,7 +610,8 @@
                 const sp = data.spread;
                 const pr = data.projection;
 
-                document.getElementById('hdr-sync-time').textContent = data.synced_at || '--:--';
+                const syncEl = document.getElementById('hdr-sync-time');
+                if (syncEl) syncEl.textContent = data.synced_at || '--:--';
                 const sosPill = document.getElementById('hdr-sos-pill');
                 if (data.open_sos_count > 0) {
                     document.getElementById('hdr-sos-count').textContent = data.open_sos_count;
@@ -549,7 +620,6 @@
                     sosPill.classList.add('hidden');
                 }
 
-                // Projection Ribbon styling
                 const rib = document.getElementById('projection-ribbon');
                 document.getElementById('projection-label').textContent = pr.label;
                 document.getElementById('projection-note').textContent = pr.note;
@@ -566,11 +636,12 @@
                 document.getElementById('kpi-pdp-votes').textContent = fmt(at.pdp);
                 document.getElementById('kpi-pdp-share').textContent = at.pdp_share + '%';
                 const leadSign = at.lead_votes >= 0 ? '+' : '';
-                document.getElementById('kpi-lead-delta').textContent = `Margin vs APC: ${leadSign}${fmt(at.lead_votes)} votes`;
+                document.getElementById('kpi-lead-delta').textContent = `Margin vs ${at.top_opponent || 'APC'}: ${leadSign}${fmt(at.lead_votes)} votes`;
 
                 document.getElementById('kpi-apc-votes').textContent = fmt(at.apc);
                 document.getElementById('kpi-apc-share').textContent = at.apc_share + '%';
                 document.getElementById('kpi-lp-votes').textContent = fmt(at.lp);
+                document.getElementById('kpi-lp-share').textContent = (at.lp_share || 0) + '%';
                 document.getElementById('kpi-other-votes').textContent = fmt(at.other);
 
                 document.getElementById('kpi-spread-count').textContent = sp.pdp_count;
@@ -584,28 +655,30 @@
                 document.getElementById('kpi-verified-pus').textContent = fmt(at.verified_pus);
                 document.getElementById('kpi-cov-pct').textContent = at.coverage_pct + '%';
                 document.getElementById('kpi-cov-bar').style.width = Math.min(100, at.coverage_pct) + '%';
-                document.getElementById('kpi-wards-rep').textContent = `${at.wards_reporting}/171`;
+                document.getElementById('kpi-wards-rep').textContent = `${at.wards_reporting}/${TOTAL_WARDS}`;
                 document.getElementById('kpi-proj-pdp').textContent = fmt(pr.projected_pdp);
 
-                // Senatorial Zones Momentum
                 const zWrap = document.getElementById('zone-momentum-row');
                 zWrap.innerHTML = Object.entries(data.zones || {}).map(([zName, z]) => {
                     const tot = z.pdp + z.apc + z.lp + z.other;
                     const pdpP = tot > 0 ? Math.round((z.pdp / tot) * 100) : 0;
                     const apcP = tot > 0 ? Math.round((z.apc / tot) * 100) : 0;
+                    const thirdP = tot > 0 ? Math.round((z.lp / tot) * 100) : 0;
                     return `
                         <div class="p-3 rounded-2xl bg-black/35 border border-white/[0.08] space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
                                 <span class="font-extrabold text-white">${esc(zName)}</span>
                                 <span class="font-mono-num text-[11px] text-zinc-400">${z.verified_pus}/${z.official_pus} PUs</span>
                             </div>
-                            <div class="flex items-center justify-between text-[11px] font-mono-num">
+                            <div class="flex flex-wrap items-center justify-between gap-1 text-[11px] font-mono-num">
                                 <span class="text-[#22E57A] font-bold">PDP ${fmt(z.pdp)} (${pdpP}%)</span>
                                 <span class="text-sky-300">APC ${fmt(z.apc)} (${apcP}%)</span>
+                                <span class="text-amber-300">${esc(THIRD)} ${fmt(z.lp)} (${thirdP}%)</span>
                             </div>
                             <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden flex">
                                 <div class="bg-[#22E57A]" style="width:${pdpP}%"></div>
                                 <div class="bg-sky-400" style="width:${apcP}%"></div>
+                                <div class="bg-amber-400" style="width:${thirdP}%"></div>
                             </div>
                         </div>
                     `;
@@ -613,14 +686,14 @@
             }
 
             function renderLgaDrillTable(lgas) {
-                document.getElementById('drill-crumb-links').innerHTML = '<span class="text-[#22E57A]">Ebonyi State (13 LGAs)</span>';
+                document.getElementById('drill-crumb-links').innerHTML = `<span class="text-[#22E57A]">${IS_OHANIVO ? 'OHANIVO (3 LGAs)' : 'Ebonyi State (13 LGAs)'}</span>`;
                 document.getElementById('drill-thead-row').innerHTML = `
                     <th class="px-3 py-2.5">LGA (Click to open Wards)</th>
                     <th class="px-2.5 py-2.5 text-right text-[#22E57A]">PDP</th>
                     <th class="px-2.5 py-2.5 text-right text-sky-300">APC</th>
-                    <th class="px-2.5 py-2.5 text-right text-amber-300">LP</th>
+                    <th class="px-2.5 py-2.5 text-right text-amber-300">${esc(THIRD)}</th>
                     <th class="px-2.5 py-2.5 text-right">PUs</th>
-                    <th class="px-2.5 py-2.5 text-center">25%</th>
+                    <th class="px-2.5 py-2.5 text-center">${IS_OHANIVO ? 'Lead' : '25%'}</th>
                 `;
                 document.getElementById('drill-tbody').innerHTML = lgas.map((r) => {
                     const a = r.agent;
@@ -628,7 +701,7 @@
                         <tr data-lga="${esc(r.lga)}" onclick="window.openWardDrill(this.dataset.lga)" class="hover:bg-[#22E57A]/10 cursor-pointer transition-colors">
                             <td class="px-3 py-2.5 font-bold text-white">
                                 <div>${esc(r.lga)}</div>
-                                <div class="text-[10px] text-zinc-400 font-normal">${esc(r.zone)} • ${a.wards_reporting}/${r.official_wards} wards</div>
+                                <div class="text-[10px] text-zinc-400 font-normal">${a.wards_reporting}/${r.official_wards} wards • ${a.coverage_pct}% PUs</div>
                             </td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num font-extrabold text-[#22E57A]">${fmt(a.pdp)}</td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num text-sky-300">${fmt(a.apc)}</td>
@@ -657,18 +730,18 @@
                 drillLga = lga;
                 drillWard = '';
                 document.getElementById('drill-crumb-links').innerHTML = `
-                    <button type="button" onclick="window.openLgaDrill()" class="text-zinc-300 hover:text-[#22E57A] underline cursor-pointer">13 LGAs</button>
+                    <button type="button" onclick="window.openLgaDrill()" class="text-zinc-300 hover:text-[#22E57A] underline cursor-pointer">${IS_OHANIVO ? '3 LGAs' : '13 LGAs'}</button>
                     <span>/</span>
                     <span class="text-[#22E57A]">${esc(lga)} Wards</span>
                 `;
                 document.getElementById('drill-tbody').innerHTML = '<tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading wards...</td></tr>';
-                const res = await fetch('/api/admin/war-room/drilldown?lga=' + encodeURIComponent(lga));
+                const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga));
                 const d = await res.json();
                 document.getElementById('drill-thead-row').innerHTML = `
                     <th class="px-3 py-2.5">Ward (Click to open PUs)</th>
                     <th class="px-2.5 py-2.5 text-right text-[#22E57A]">PDP</th>
                     <th class="px-2.5 py-2.5 text-right text-sky-300">APC</th>
-                    <th class="px-2.5 py-2.5 text-right text-amber-300">LP</th>
+                    <th class="px-2.5 py-2.5 text-right text-amber-300">${esc(THIRD)}</th>
                     <th class="px-2.5 py-2.5 text-right">PUs</th>
                     <th class="px-2.5 py-2.5 text-right text-cyan-300">INEC PDP</th>
                 `;
@@ -692,21 +765,21 @@
                 drillLga = lga;
                 drillWard = ward;
                 document.getElementById('drill-crumb-links').innerHTML = `
-                    <button type="button" onclick="window.openLgaDrill()" class="text-zinc-300 hover:text-[#22E57A] underline cursor-pointer">13 LGAs</button>
+                    <button type="button" onclick="window.openLgaDrill()" class="text-zinc-300 hover:text-[#22E57A] underline cursor-pointer">${IS_OHANIVO ? '3 LGAs' : '13 LGAs'}</button>
                     <span>/</span>
                     <button type="button" data-lga="${esc(lga)}" onclick="window.openWardDrill(this.dataset.lga)" class="text-zinc-300 hover:text-[#22E57A] underline cursor-pointer">${esc(lga)}</button>
                     <span>/</span>
                     <span class="text-[#22E57A]">${esc(ward)}</span>
                 `;
                 document.getElementById('drill-tbody').innerHTML = '<tr><td colspan="6" class="p-6 text-center text-zinc-400">Loading official Polling Units...</td></tr>';
-                const res = await fetch('/api/admin/war-room/drilldown?lga=' + encodeURIComponent(lga) + '&ward=' + encodeURIComponent(ward));
+                const res = await fetch('/api/admin/war-room/drilldown?race=' + encodeURIComponent(RACE) + '&lga=' + encodeURIComponent(lga) + '&ward=' + encodeURIComponent(ward));
                 const d = await res.json();
                 document.getElementById('drill-thead-row').innerHTML = `
                     <th class="px-3 py-2.5">Official Polling Unit</th>
                     <th class="px-2.5 py-2.5 text-center">Status</th>
                     <th class="px-2.5 py-2.5 text-right text-[#22E57A]">PDP</th>
                     <th class="px-2.5 py-2.5 text-right text-sky-300">APC</th>
-                    <th class="px-2.5 py-2.5 text-right text-cyan-300">INEC</th>
+                    <th class="px-2.5 py-2.5 text-right text-amber-300">${esc(THIRD)}</th>
                     <th class="px-2.5 py-2.5 text-center">Sheet</th>
                 `;
                 document.getElementById('drill-tbody').innerHTML = (d.items || []).map((pu) => {
@@ -725,7 +798,7 @@
                             <td class="px-2.5 py-2.5 text-center">${stBadge}</td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num font-extrabold text-[#22E57A]">${pu.agent ? fmt(pu.agent.pdp) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num text-sky-300">${pu.agent ? fmt(pu.agent.apc) : '—'}</td>
-                            <td class="px-2.5 py-2.5 text-right font-mono-num ${pu.has_discrepancy ? 'text-rose-300 font-black' : 'text-cyan-300'}">${pu.inec ? fmt(pu.inec.pdp) : '—'}</td>
+                            <td class="px-2.5 py-2.5 text-right font-mono-num text-amber-300">${pu.agent ? fmt(pu.agent.lp) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-center">
                                 ${pu.agent ? `<div class="inline-flex items-center gap-1">${pu.agent.sheet_image_path ? `<button type="button" data-src="${esc(pu.agent.sheet_image_path)}" onclick="window.openSheetLightbox(this.dataset.src)" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white cursor-pointer">View</button>` : ''}<button type="button" data-id="${pu.agent.id}" data-label="${esc(pu.full_label)}" onclick="window.deleteAgentSheet(Number(this.dataset.id), this.dataset.label)" title="Delete uploaded result &amp; photo" class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[10px] font-bold cursor-pointer">🗑</button></div>` : '—'}
                             </td>
@@ -758,7 +831,7 @@
                         <div class="grid grid-cols-4 gap-1.5">
                             <div><label class="text-[9px] text-[#22E57A] font-bold">PDP</label><input id="qpdp-${q.id}" type="number" min="0" value="${q.pdp_votes}" class="w-full px-2 py-1 rounded-lg bg-white/[0.06] border border-[#22E57A]/40 text-xs font-mono-num text-white"></div>
                             <div><label class="text-[9px] text-sky-300 font-bold">APC</label><input id="qapc-${q.id}" type="number" min="0" value="${q.apc_votes}" class="w-full px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-xs font-mono-num text-white"></div>
-                            <div><label class="text-[9px] text-amber-300 font-bold">LP</label><input id="qlp-${q.id}" type="number" min="0" value="${q.lp_votes}" class="w-full px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-xs font-mono-num text-white"></div>
+                            <div><label class="text-[9px] text-amber-300 font-bold">${esc(THIRD)}</label><input id="qlp-${q.id}" type="number" min="0" value="${q.lp_votes}" class="w-full px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-xs font-mono-num text-white"></div>
                             <div><label class="text-[9px] text-zinc-300 font-bold">Other</label><input id="qoth-${q.id}" type="number" min="0" value="${q.other_votes}" class="w-full px-2 py-1 rounded-lg bg-white/[0.06] border border-white/15 text-xs font-mono-num text-white"></div>
                         </div>
                         <div id="qai-${q.id}" class="hidden text-[11px] px-2.5 py-1.5 rounded-lg bg-amber-400/10 border border-amber-400/30 text-amber-200"></div>
@@ -781,9 +854,9 @@
                 const it = data.inec_totals;
                 document.getElementById('inec-kpi-pdp').textContent = fmt(it.pdp);
                 document.getElementById('inec-kpi-apc').textContent = fmt(it.apc);
+                document.getElementById('inec-kpi-third').textContent = fmt(it.lp);
                 document.getElementById('inec-kpi-lgas').textContent = it.lgas_reporting;
 
-                // Discrepancy Alert Banner
                 const alerts = data.discrepancies || [];
                 const box = document.getElementById('discrepancy-alert-box');
                 if (alerts.length > 0) {
@@ -802,7 +875,6 @@
                     box.classList.add('hidden');
                 }
 
-                // Side-by-Side 13-LGA Comparison Table
                 document.getElementById('inec-compare-tbody').innerHTML = (data.lgas || []).map((r) => {
                     const a = r.agent;
                     const i = r.inec;
@@ -822,12 +894,12 @@
                             <td class="px-2.5 py-2.5 text-right font-mono-num text-[#22E57A] font-bold">${a.verified_pus > 0 ? fmt(a.pdp) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num text-cyan-300 font-bold">${i.entries_count > 0 ? fmt(i.pdp) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num text-sky-300">${i.entries_count > 0 ? fmt(i.apc) : '—'}</td>
+                            <td class="px-2.5 py-2.5 text-right font-mono-num text-amber-300">${i.entries_count > 0 ? fmt(i.lp) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-center">${badge}</td>
                         </tr>
                     `;
                 }).join('');
 
-                // INEC Ledger List
                 const led = document.getElementById('inec-ledger-list');
                 const rows = data.recent_inec_entries || [];
                 led.innerHTML = rows.length === 0
@@ -845,7 +917,7 @@
                                     <div class="text-[11px] font-mono-num pt-1">
                                         <span class="text-[#22E57A] font-bold">PDP: ${fmt(e.pdp_votes)}</span> •
                                         <span class="text-sky-300">APC: ${fmt(e.apc_votes)}</span> •
-                                        <span class="text-amber-300">LP: ${fmt(e.lp_votes)}</span>
+                                        <span class="text-amber-300">${esc(THIRD)}: ${fmt(e.lp_votes)}</span>
                                         <span class="text-zinc-500 ml-1">(${esc(e.updated_at)})</span>
                                     </div>
                                 </div>
@@ -860,7 +932,7 @@
 
             window.refreshWarRoom = async function (forceDrillRefresh = false) {
                 try {
-                    const res = await fetch('/api/admin/war-room/state', { headers: { Accept: 'application/json' } });
+                    const res = await fetch('/api/admin/war-room/state?race=' + encodeURIComponent(RACE), { headers: { Accept: 'application/json' } });
                     if (res.status === 403) { window.location.href = '/contacts-login'; return; }
                     const data = await res.json();
                     if (data.status !== 'ok') return;
@@ -886,7 +958,7 @@
                     const res = await fetch('/api/admin/war-room/scan-ec8a', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: JSON.stringify({ sheet_image_path: path }),
+                        body: JSON.stringify({ race: RACE, sheet_image_path: path }),
                     });
                     const d = await res.json();
                     if (!res.ok || !d.success) {
@@ -897,7 +969,7 @@
                     document.getElementById('qapc-' + id).value = d.apc_votes;
                     document.getElementById('qlp-' + id).value = d.lp_votes;
                     document.getElementById('qoth-' + id).value = d.other_votes;
-                    box.textContent = `✓ AI Read (${d.confidence}): PDP ${d.pdp_votes}, APC ${d.apc_votes}, LP ${d.lp_votes}, Other ${d.other_votes}. ${d.notes || ''}`;
+                    box.textContent = `✓ AI Read (${d.confidence}): PDP ${d.pdp_votes}, APC ${d.apc_votes}, ${THIRD} ${d.lp_votes}, Other ${d.other_votes}. ${d.notes || ''}`;
                 } catch {
                     box.textContent = 'Network error scanning sheet.';
                 }
@@ -951,7 +1023,6 @@
                 if (target === 'agent') lastAgentFile = file;
                 else lastInecFile = file;
 
-                // Show instant visual preview right inside the form
                 const prevWrap = document.getElementById(target === 'agent' ? 'agent-preview-wrap' : 'inec-preview-wrap');
                 const prevImg = document.getElementById(target === 'agent' ? 'agent-preview-img' : 'inec-preview-img');
                 if (prevWrap && prevImg) {
@@ -968,6 +1039,7 @@
                 alertEl.classList.remove('hidden');
 
                 const fd = new FormData();
+                fd.append('race', RACE);
                 fd.append('image', file);
                 try {
                     const res = await fetch('/api/admin/war-room/scan-ec8a', {
@@ -989,7 +1061,7 @@
                     const noteEl = document.getElementById(prefix + 'notes');
                     if (noteEl && d.notes) noteEl.value = `[AI ${d.confidence}] ${d.notes}`;
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]';
-                    alertEl.textContent = `✓ Auto-filled (${d.confidence} confidence): PDP ${d.pdp_votes}, APC ${d.apc_votes}, LP ${d.lp_votes}, Other ${d.other_votes}${d.pu_code ? ' • PU ' + d.pu_code : ''}. Confirm & save below.`;
+                    alertEl.textContent = `✓ Auto-filled (${d.confidence}): PDP ${d.pdp_votes}, APC ${d.apc_votes}, ${THIRD} ${d.lp_votes}, Other ${d.other_votes}${d.pu_code ? ' • PU ' + d.pu_code : ''}. Confirm & save below.`;
                 } catch {
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
                     alertEl.textContent = 'Network error scanning sheet.';
@@ -1005,6 +1077,7 @@
                 btn.disabled = true; btn.textContent = 'Saving...';
                 try {
                     const fd = new FormData();
+                    fd.append('race', RACE);
                     fd.append('lga', document.getElementById('wr-agent-lga').value);
                     fd.append('ward', window.getSelectedWardValue('wr-agent-ward', 'wr-agent-ward-other'));
                     fd.append('polling_unit', window.getSelectedPollingUnitValue('wr-agent-pu', 'wr-agent-pu-other'));
@@ -1026,8 +1099,7 @@
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]';
                     alertEl.textContent = '✓ ' + d.message;
                     alertEl.classList.remove('hidden');
-                    lastAgentFile = null;
-                    document.getElementById('agent-preview-wrap')?.classList.add('hidden');
+                    window.clearScannedPreview('agent');
                     document.getElementById('wr-agent-pdp').value = 0;
                     document.getElementById('wr-agent-apc').value = 0;
                     document.getElementById('wr-agent-lp').value = 0;
@@ -1050,6 +1122,7 @@
                 try {
                     const lvl = document.getElementById('inec-level').value;
                     const fd = new FormData();
+                    fd.append('race', RACE);
                     fd.append('level', lvl);
                     fd.append('lga', document.getElementById('inec-lga').value);
                     if (lvl !== 'LGA') fd.append('ward', window.getSelectedWardValue('inec-ward', 'inec-ward-other'));
@@ -1074,8 +1147,7 @@
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-cyan-400/15 border border-cyan-400/35 text-cyan-200';
                     alertEl.textContent = '✓ ' + d.message;
                     alertEl.classList.remove('hidden');
-                    lastInecFile = null;
-                    document.getElementById('inec-preview-wrap')?.classList.add('hidden');
+                    window.clearScannedPreview('inec');
                     await window.refreshWarRoom(true);
                 } catch (err) {
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
@@ -1087,7 +1159,7 @@
             });
 
             window.deleteInecEntry = async function (id) {
-                if (!confirm('Remove this official INEC ledger entry?')) return;
+                if (!confirm('Remove this official INEC ledger entry and its saved sheet photo?')) return;
                 const res = await fetch(`/api/admin/war-room/inec-entry/${id}`, {
                     method: 'DELETE',
                     headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
@@ -1097,37 +1169,38 @@
 
             window.exportWarRoomCsv = function () {
                 if (!lastState || !lastState.lgas) return;
-                const headers = ['LGA', 'Zone', 'Official PUs', 'Verified PUs', 'Agent PDP', 'Agent APC', 'Agent LP', 'Agent Other', 'Agent PDP %', '25% Met', 'INEC Level', 'INEC PDP', 'INEC APC', 'PDP Variance'];
+                const headers = ['LGA', 'Official PUs', 'Verified PUs', 'Agent PDP', 'Agent APC', `Agent ${THIRD}`, 'Agent Other', 'Agent PDP %', 'INEC Level', 'INEC PDP', 'INEC APC', `INEC ${THIRD}`, 'PDP Variance'];
                 const q = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
                 const rows = [headers.map(q).join(',')];
                 lastState.lgas.forEach((r) => {
                     rows.push([
-                        r.lga, r.zone, r.official_pus, r.agent.verified_pus,
-                        r.agent.pdp, r.agent.apc, r.agent.lp, r.agent.other, r.agent.pdp_pct + '%', r.agent.has_25pct ? 'YES' : 'NO',
-                        r.inec.level || '', r.inec.pdp, r.inec.apc, r.discrepancy.pdp_diff
+                        r.lga, r.official_pus, r.agent.verified_pus,
+                        r.agent.pdp, r.agent.apc, r.agent.lp, r.agent.other, r.agent.pdp_pct + '%',
+                        r.inec.level || '', r.inec.pdp, r.inec.apc, r.inec.lp, r.discrepancy.pdp_diff
                     ].map(q).join(','));
                 });
                 const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = 'ebonyi-2027-war-room-collation.csv';
+                a.download = IS_OHANIVO ? 'ohanivo-jan16-2027-collation.csv' : 'ebonyi-feb6-2027-war-room.csv';
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
                 URL.revokeObjectURL(url);
             };
 
-            // Wire 3-level LGA -> Ward -> Official PU cascades on both forms
             if (window.bindEbonyiLocationCascade) {
                 window.bindEbonyiLocationCascade({
                     lgaId: 'wr-agent-lga', wardId: 'wr-agent-ward', wardOtherId: 'wr-agent-ward-other',
                     puId: 'wr-agent-pu', puOtherId: 'wr-agent-pu-other',
-                    puPlaceholder: 'Select Ward first (2,946 Official PUs)'
+                    allowedLgas: ALLOWED_LGAS,
+                    puPlaceholder: `Select Ward first (${fmt(TOTAL_PUS)} Official PUs)`
                 });
                 window.bindEbonyiLocationCascade({
                     lgaId: 'inec-lga', wardId: 'inec-ward', wardOtherId: 'inec-ward-other',
                     puId: 'inec-pu', puOtherId: 'inec-pu-other',
+                    allowedLgas: ALLOWED_LGAS,
                     puPlaceholder: 'Select Official Polling Unit'
                 });
             }

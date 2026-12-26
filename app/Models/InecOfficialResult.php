@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class InecOfficialResult extends Model
 {
     protected $fillable = [
+        'election_race',
         'level',
         'lga',
         'ward',

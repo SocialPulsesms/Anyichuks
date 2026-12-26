@@ -14,6 +14,9 @@ use Illuminate\Support\Str;
 
 class ExecutiveWarRoomDashboardController extends Controller
 {
+    public const RACE_EBONYI_GOV = 'EBONYI_GOV';
+    public const RACE_OHANIVO_REPS = 'OHANIVO_REPS';
+
     public const LGA_META = [
         'Abakaliki'           => ['zone' => 'Ebonyi North',   'wards' => 14, 'pus' => 297, 'slug' => 'abakaliki'],
         'Afikpo North'        => ['zone' => 'Ebonyi South',   'wards' => 12, 'pus' => 199, 'slug' => 'afikpo-north'],
@@ -30,8 +33,25 @@ class ExecutiveWarRoomDashboardController extends Controller
         'Onicha'              => ['zone' => 'Ebonyi South',   'wards' => 12, 'pus' => 217, 'slug' => 'onicha'],
     ];
 
+    public const OHANIVO_LGA_META = [
+        'Ohaozara' => ['zone' => 'OHANIVO Federal Constituency', 'wards' => 11, 'pus' => 170, 'slug' => 'ohaozara'],
+        'Onicha'   => ['zone' => 'OHANIVO Federal Constituency', 'wards' => 12, 'pus' => 217, 'slug' => 'onicha'],
+        'Ivo'      => ['zone' => 'OHANIVO Federal Constituency', 'wards' => 11, 'pus' => 124, 'slug' => 'ivo'],
+    ];
+
     public function __construct(private readonly Ec8aVisionReaderService $visionReader)
     {
+    }
+
+    private function resolveRace(Request $request): string
+    {
+        $raw = strtoupper(trim((string) $request->input('race', $request->query('race', self::RACE_EBONYI_GOV))));
+        return $raw === self::RACE_OHANIVO_REPS ? self::RACE_OHANIVO_REPS : self::RACE_EBONYI_GOV;
+    }
+
+    private function metaForRace(string $race): array
+    {
+        return $race === self::RACE_OHANIVO_REPS ? self::OHANIVO_LGA_META : self::LGA_META;
     }
 
     private function normalizeLga(string $raw): string
@@ -62,35 +82,167 @@ class ExecutiveWarRoomDashboardController extends Controller
         }
 
         return view('admin-war-room', [
+            'race' => self::RACE_EBONYI_GOV,
+            'raceTitle' => 'EBONYI 2027 EXECUTIVE WAR ROOM',
+            'raceSubtitle' => 'Ebonyi Governorship (Feb 6, 2027) • Dr. Ifeanyi Chukwuma Odii',
+            'pdpCandidate' => 'PDP • Dr. Ifeanyi Odii',
+            'thirdPartyCode' => 'LP',
+            'electionDateIso' => '2027-02-06T08:00:00+01:00',
+            'electionDateLabel' => 'Feb 6, 2027',
             'lgas' => array_keys(self::LGA_META),
             'lgaMeta' => self::LGA_META,
             'totalOfficialPus' => 2946,
             'totalOfficialWards' => 171,
+            'agentUploadUrl' => '/agent-upload',
         ]);
     }
 
-    public function liveState()
+    public function ohanivoIndex()
+    {
+        if (session('admin_logged_in') !== true) {
+            return redirect('/contacts-login');
+        }
+
+        return view('admin-war-room', [
+            'race' => self::RACE_OHANIVO_REPS,
+            'raceTitle' => 'OHANIVO ELECTION WAR ROOM',
+            'raceSubtitle' => 'OHANIVO Federal Constituency (Jan 16, 2027) • Chief Engr. Felix Ogbonnaya Igboke',
+            'pdpCandidate' => 'PDP • Engr. Felix Igboke',
+            'thirdPartyCode' => 'NDC',
+            'electionDateIso' => '2027-01-16T08:00:00+01:00',
+            'electionDateLabel' => 'Jan 16, 2027',
+            'lgas' => array_keys(self::OHANIVO_LGA_META),
+            'lgaMeta' => self::OHANIVO_LGA_META,
+            'totalOfficialPus' => 511,
+            'totalOfficialWards' => 34,
+            'agentUploadUrl' => '/ohanivo-upload',
+        ]);
+    }
+
+    /**
+     * Public mobile-first Form EC8A Upload Portal for OHANIVO Polling Unit Agents (Jan 16, 2027).
+     */
+    public function ohanivoUploadPage()
+    {
+        return view('ohanivo-upload', [
+            'lgas' => array_keys(self::OHANIVO_LGA_META),
+            'totalOfficialPus' => 511,
+            'totalOfficialWards' => 34,
+        ]);
+    }
+
+    /**
+     * Public field agent Form EC8A submission endpoint for OHANIVO Federal Constituency (PDP / APC / NDC).
+     */
+    public function storeOhanivoPublicEc8a(Request $request)
+    {
+        $validated = $request->validate([
+            'submitter_name' => 'required|string|min:2|max:120',
+            'submitter_phone' => 'nullable|string|max:40',
+            'lga' => 'required|string|max:80',
+            'ward' => 'required|string|min:1|max:120',
+            'polling_unit' => 'required|string|min:2|max:160',
+            'pdp_votes' => 'required|integer|min:0|max:50000',
+            'apc_votes' => 'required|integer|min:0|max:50000',
+            'ndc_votes' => 'nullable|integer|min:0|max:50000',
+            'other_votes' => 'nullable|integer|min:0|max:50000',
+            'total_accredited' => 'nullable|integer|min:0|max:100000',
+            'notes' => 'nullable|string|max:600',
+            'sheet_image' => 'required|image|max:12288',
+        ]);
+
+        $lga = $this->normalizeLga($validated['lga']);
+        if (!isset(self::OHANIVO_LGA_META[$lga])) {
+            return response()->json([
+                'error' => 'Please select one of the 3 OHANIVO LGAs: Ohaozara, Onicha, or Ivo.',
+            ], 422);
+        }
+
+        $file = $request->file('sheet_image');
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'jpg');
+        if (!in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $ext = 'jpg';
+        }
+        $dir = public_path('uploads/community');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $filename = 'img_' . Str::uuid() . '.' . $ext;
+        $file->move($dir, $filename);
+        $sheetPath = '/uploads/community/' . $filename;
+
+        $isAdmin = session('admin_logged_in') === true;
+
+        $result = DB::transaction(function () use ($isAdmin, $lga, $validated, $sheetPath, $request) {
+            if ($isAdmin) {
+                self::unverifyDuplicatePu(
+                    $lga,
+                    trim($validated['ward']),
+                    trim($validated['polling_unit']),
+                    null,
+                    self::RACE_OHANIVO_REPS
+                );
+            }
+
+            return ElectionResult::create([
+                'election_race' => self::RACE_OHANIVO_REPS,
+                'submitter_name' => trim($validated['submitter_name']),
+                'submitter_phone' => isset($validated['submitter_phone']) ? trim((string) $validated['submitter_phone']) : null,
+                'lga' => $lga,
+                'ward' => trim($validated['ward']),
+                'polling_unit' => trim($validated['polling_unit']),
+                'sheet_image_path' => $sheetPath,
+                'pdp_votes' => (int) $validated['pdp_votes'],
+                'apc_votes' => (int) $validated['apc_votes'],
+                'lp_votes' => (int) ($validated['ndc_votes'] ?? 0),
+                'other_votes' => (int) ($validated['other_votes'] ?? 0),
+                'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
+                'notes' => isset($validated['notes']) ? trim((string) $validated['notes']) : null,
+                'is_verified' => $isAdmin,
+                'verified_at' => $isAdmin ? now() : null,
+                'ip_hash' => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
+            ]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => $isAdmin
+                ? 'OHANIVO Form EC8A recorded & verified in the Situation Room.'
+                : 'Form EC8A uploaded successfully! Sent directly to the OHANIVO Situation Room verification queue.',
+            'result_id' => $result->id,
+        ], 201);
+    }
+
+    public function liveState(Request $request)
     {
         if (session('admin_logged_in') !== true) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
+        $race = $this->resolveRace($request);
+        $metaMap = $this->metaForRace($race);
+        $isOhanivo = ($race === self::RACE_OHANIVO_REPS);
+        $totalOfficialPus = array_sum(array_column($metaMap, 'pus'));
+        $totalOfficialWards = array_sum(array_column($metaMap, 'wards'));
+        $thirdPartyCode = $isOhanivo ? 'NDC' : 'LP';
+
         $agentRows = Schema::hasTable('election_results')
-            ? ElectionResult::orderByDesc('created_at')->get()
+            ? ElectionResult::where('election_race', $race)->orderByDesc('created_at')->get()
             : collect();
 
         $inecRows = Schema::hasTable('inec_official_results')
-            ? InecOfficialResult::orderByDesc('updated_at')->get()
+            ? InecOfficialResult::where('election_race', $race)->orderByDesc('updated_at')->get()
             : collect();
 
         $openSosCount = Schema::hasTable('election_incidents')
-            ? ElectionIncident::whereIn('status', ['OPEN', 'DISPATCHED'])->count()
+            ? ElectionIncident::whereIn('status', ['OPEN', 'DISPATCHED'])
+                ->when($isOhanivo, fn ($q) => $q->whereIn('lga', ['Ohaozara', 'Onicha', 'Onicha (Onicha Igboeze)', 'Ivo']))
+                ->count()
             : 0;
 
-        // Build per-LGA structures
         $lgaAgent = [];
         $lgaInecByLevel = [];
-        foreach (self::LGA_META as $lga => $meta) {
+        foreach ($metaMap as $lga => $meta) {
             $lgaAgent[$lga] = [
                 'pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'total' => 0,
                 'verified_pus' => 0, 'pending_pus' => 0, 'wards_set' => [],
@@ -98,7 +250,6 @@ class ExecutiveWarRoomDashboardController extends Controller
             $lgaInecByLevel[$lga] = ['LGA' => [], 'WARD' => [], 'PU' => []];
         }
 
-        // Track verified PU keys to flag pending duplicates cleanly
         $verifiedPuKeys = [];
         $pendingQueue = [];
 
@@ -107,7 +258,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             if (!isset($lgaAgent[$lga])) {
                 continue;
             }
-            $puKey = strtolower($lga . '|' . trim((string) $r->ward) . '|' . trim((string) $r->polling_unit));
+            $puKey = strtolower($lga . '|' . self::normalizeWardKey((string) $r->ward) . '|' . trim((string) $r->polling_unit));
             if ($r->is_verified) {
                 $lgaAgent[$lga]['pdp'] += (int) $r->pdp_votes;
                 $lgaAgent[$lga]['apc'] += (int) $r->apc_votes;
@@ -116,7 +267,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                 $lgaAgent[$lga]['total'] += (int) $r->pdp_votes + (int) $r->apc_votes + (int) $r->lp_votes + (int) $r->other_votes;
                 $lgaAgent[$lga]['verified_pus']++;
                 if (trim((string) $r->ward) !== '') {
-                    $lgaAgent[$lga]['wards_set'][strtolower(trim((string) $r->ward))] = true;
+                    $lgaAgent[$lga]['wards_set'][self::normalizeWardKey((string) $r->ward)] = true;
                 }
                 $verifiedPuKeys[$puKey] = true;
             } else {
@@ -133,6 +284,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                         'pdp_votes' => (int) $r->pdp_votes,
                         'apc_votes' => (int) $r->apc_votes,
                         'lp_votes' => (int) $r->lp_votes,
+                        'ndc_votes' => (int) $r->lp_votes,
                         'other_votes' => (int) $r->other_votes,
                         'notes' => $r->notes,
                         'pu_key' => $puKey,
@@ -142,7 +294,6 @@ class ExecutiveWarRoomDashboardController extends Controller
             }
         }
 
-        // Annotate pending duplicates cleanly
         foreach ($pendingQueue as &$pq) {
             $pq['has_verified_duplicate'] = isset($verifiedPuKeys[$pq['pu_key']]);
             unset($pq['pu_key']);
@@ -158,36 +309,45 @@ class ExecutiveWarRoomDashboardController extends Controller
             $lgaInecByLevel[$lga][$lvl][] = $ir;
         }
 
-        // Assemble LGA comparison, Senatorial Zone momentum, and Constitutional 25% Spread
         $agentTotals = ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'total' => 0, 'verified_pus' => 0, 'pending_pus' => 0, 'wards_reporting' => 0];
         $inecTotals = ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'total' => 0, 'lgas_reporting' => 0, 'entries_total' => $inecRows->count()];
 
-        $zones = [
-            'Ebonyi North'   => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 0],
-            'Ebonyi Central' => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 0],
-            'Ebonyi South'   => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 0],
-        ];
+        // For Ebonyi Gov: 3 Senatorial Zones; for OHANIVO Reps: 3 LGAs (Ohaozara, Onicha, Ivo) momentum cards!
+        $zones = $isOhanivo
+            ? [
+                'Ohaozara LGA' => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 170],
+                'Onicha LGA'   => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 217],
+                'Ivo LGA'      => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 124],
+            ]
+            : [
+                'Ebonyi North'   => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 0],
+                'Ebonyi Central' => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 0],
+                'Ebonyi South'   => ['pdp' => 0, 'apc' => 0, 'lp' => 0, 'other' => 0, 'verified_pus' => 0, 'official_pus' => 0],
+            ];
 
         $pdpLgas25 = [];
         $apcLgas25 = [];
+        $pdpLgasWon = [];
         $inecPdpLgas25 = [];
         $lgaTable = [];
         $discrepancyAlerts = [];
 
         $projPdp = 0.0;
         $projApc = 0.0;
-        $projLp = 0.0;
+        $projThird = 0.0;
         $projOther = 0.0;
 
-        foreach (self::LGA_META as $lga => $meta) {
+        foreach ($metaMap as $lga => $meta) {
             $a = $lgaAgent[$lga];
-            $zoneName = $meta['zone'];
-            $zones[$zoneName]['pdp'] += $a['pdp'];
-            $zones[$zoneName]['apc'] += $a['apc'];
-            $zones[$zoneName]['lp'] += $a['lp'];
-            $zones[$zoneName]['other'] += $a['other'];
-            $zones[$zoneName]['verified_pus'] += $a['verified_pus'];
-            $zones[$zoneName]['official_pus'] += $meta['pus'];
+            $zoneKey = $isOhanivo ? "{$lga} LGA" : $meta['zone'];
+            $zones[$zoneKey]['pdp'] += $a['pdp'];
+            $zones[$zoneKey]['apc'] += $a['apc'];
+            $zones[$zoneKey]['lp'] += $a['lp'];
+            $zones[$zoneKey]['other'] += $a['other'];
+            $zones[$zoneKey]['verified_pus'] += $a['verified_pus'];
+            if (!$isOhanivo) {
+                $zones[$zoneKey]['official_pus'] += $meta['pus'];
+            }
 
             $agentTotals['pdp'] += $a['pdp'];
             $agentTotals['apc'] += $a['apc'];
@@ -200,19 +360,23 @@ class ExecutiveWarRoomDashboardController extends Controller
 
             $aPdpPct = $a['total'] > 0 ? round(($a['pdp'] / $a['total']) * 100, 1) : 0.0;
             $aApcPct = $a['total'] > 0 ? round(($a['apc'] / $a['total']) * 100, 1) : 0.0;
+            $aThirdPct = $a['total'] > 0 ? round(($a['lp'] / $a['total']) * 100, 1) : 0.0;
+
             if ($a['total'] > 0 && $aPdpPct >= 25.0) {
                 $pdpLgas25[] = $lga;
             }
             if ($a['total'] > 0 && $aApcPct >= 25.0) {
                 $apcLgas25[] = $lga;
             }
+            if ($a['total'] > 0 && $a['pdp'] > $a['apc'] && $a['pdp'] > $a['lp']) {
+                $pdpLgasWon[] = $lga;
+            }
 
-            // Per-LGA mathematical projection from verified average votes per PU
             if ($a['verified_pus'] > 0) {
                 $scale = $meta['pus'] / $a['verified_pus'];
                 $projPdp += $a['pdp'] * $scale;
                 $projApc += $a['apc'] * $scale;
-                $projLp += $a['lp'] * $scale;
+                $projThird += $a['lp'] * $scale;
                 $projOther += $a['other'] * $scale;
             }
 
@@ -254,8 +418,9 @@ class ExecutiveWarRoomDashboardController extends Controller
 
             $pdpDiff = $iCount > 0 ? ($iPdp - $a['pdp']) : 0;
             $apcDiff = $iCount > 0 ? ($iApc - $a['apc']) : 0;
+            $thirdDiff = $iCount > 0 ? ($iLp - $a['lp']) : 0;
             $totalDiff = $iCount > 0 ? ($iTotal - $a['total']) : 0;
-            $hasAlert = ($iCount > 0 && $a['verified_pus'] > 0 && ($pdpDiff !== 0 || $apcDiff !== 0 || $totalDiff !== 0));
+            $hasAlert = ($iCount > 0 && $a['verified_pus'] > 0 && ($pdpDiff !== 0 || $apcDiff !== 0 || $thirdDiff !== 0 || $totalDiff !== 0));
 
             if ($hasAlert) {
                 $discrepancyAlerts[] = [
@@ -276,13 +441,14 @@ class ExecutiveWarRoomDashboardController extends Controller
 
             $lgaTable[] = [
                 'lga' => $lga,
-                'zone' => $zoneName,
+                'zone' => $meta['zone'],
                 'official_wards' => $meta['wards'],
                 'official_pus' => $meta['pus'],
                 'agent' => [
                     'pdp' => $a['pdp'],
                     'apc' => $a['apc'],
                     'lp' => $a['lp'],
+                    'ndc' => $a['lp'],
                     'other' => $a['other'],
                     'total' => $a['total'],
                     'verified_pus' => $a['verified_pus'],
@@ -291,7 +457,10 @@ class ExecutiveWarRoomDashboardController extends Controller
                     'coverage_pct' => round(($a['verified_pus'] / $meta['pus']) * 100, 1),
                     'pdp_pct' => $aPdpPct,
                     'apc_pct' => $aApcPct,
-                    'has_25pct' => ($a['total'] > 0 && $aPdpPct >= 25.0),
+                    'third_pct' => $aThirdPct,
+                    'has_25pct' => $isOhanivo
+                        ? ($a['total'] > 0 && $a['pdp'] > $a['apc'] && $a['pdp'] > $a['lp'])
+                        : ($a['total'] > 0 && $aPdpPct >= 25.0),
                 ],
                 'inec' => [
                     'level' => $inecSourceLevel,
@@ -299,6 +468,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                     'pdp' => $iPdp,
                     'apc' => $iApc,
                     'lp' => $iLp,
+                    'ndc' => $iLp,
                     'other' => $iOther,
                     'total' => $iTotal,
                     'pdp_pct' => $iTotal > 0 ? round(($iPdp / $iTotal) * 100, 1) : 0.0,
@@ -312,40 +482,54 @@ class ExecutiveWarRoomDashboardController extends Controller
             ];
         }
 
-        // Compute Mathematical Projection & Win-Condition Banner
-        $coveragePct = round(($agentTotals['verified_pus'] / 2946) * 100, 2);
-        $leadVotes = $agentTotals['pdp'] - $agentTotals['apc'];
+        $coveragePct = round(($agentTotals['verified_pus'] / $totalOfficialPus) * 100, 2);
+        $topOpponentVotes = max($agentTotals['apc'], $agentTotals['lp']);
+        $topOpponentLabel = $agentTotals['lp'] > $agentTotals['apc'] ? $thirdPartyCode : 'APC';
+        $leadVotes = $agentTotals['pdp'] - $topOpponentVotes;
         $pdpShare = $agentTotals['total'] > 0 ? round(($agentTotals['pdp'] / $agentTotals['total']) * 100, 2) : 0.0;
         $apcShare = $agentTotals['total'] > 0 ? round(($agentTotals['apc'] / $agentTotals['total']) * 100, 2) : 0.0;
-        $lpShare = $agentTotals['total'] > 0 ? round(($agentTotals['lp'] / $agentTotals['total']) * 100, 2) : 0.0;
+        $thirdShare = $agentTotals['total'] > 0 ? round(($agentTotals['lp'] / $agentTotals['total']) * 100, 2) : 0.0;
+        $topOppShare = max($apcShare, $thirdShare);
 
-        $projTotal = $projPdp + $projApc + $projLp + $projOther;
-        $projMargin = (int) round($projPdp - $projApc);
+        $projTotal = $projPdp + $projApc + $projThird + $projOther;
+        $projMargin = (int) round($projPdp - max($projApc, $projThird));
 
         if ($agentTotals['verified_pus'] === 0) {
             $statusCode = 'AWAITING_RETURNS';
-            $statusLabel = 'Awaiting First Verified Polling Unit Returns';
-            $statusNote = 'Upload or verify Form EC8A sheets as polls close to activate live Ebonyi projections.';
-        } elseif ($coveragePct >= 55.0 && $leadVotes > 0 && count($pdpLgas25) >= 9 && $pdpShare >= ($apcShare + 5.0)) {
+            $statusLabel = $isOhanivo
+                ? 'Awaiting First Verified OHANIVO Polling Unit Returns (Jan 16)'
+                : 'Awaiting First Verified Polling Unit Returns';
+            $statusNote = $isOhanivo
+                ? 'Share /ohanivo-upload with agents across Ohaozara, Onicha & Ivo (511 PUs) to watch live PDP vs APC vs NDC collation.'
+                : 'Upload or verify Form EC8A sheets as polls close to activate live Ebonyi projections.';
+        } elseif ($isOhanivo && $coveragePct >= 55.0 && $leadVotes > 0 && $pdpShare >= ($topOppShare + 5.0)) {
+            $statusCode = 'PROJECTED_PDP_VICTORY';
+            $statusLabel = 'PROJECTED OHANIVO VICTORY — ENGR. FELIX OGBONNAYA IGBOKE (PDP)';
+            $statusNote = 'Internal Parallel Collation Projection: PDP leads ' . $topOpponentLabel . ' by +' . number_format($leadVotes) . ' votes across ' . count($pdpLgasWon) . '/3 LGAs (' . $coveragePct . '% of 511 PUs). Subject to Official INEC Declaration.';
+        } elseif (!$isOhanivo && $coveragePct >= 55.0 && $leadVotes > 0 && count($pdpLgas25) >= 9 && $pdpShare >= ($apcShare + 5.0)) {
             $statusCode = 'PROJECTED_PDP_VICTORY';
             $statusLabel = 'PROJECTED PDP VICTORY — DR. IFEANYI CHUKWUMA ODII';
             $statusNote = 'Internal Parallel Collation Projection: Constitutional 25% spread met in ' . count($pdpLgas25) . '/13 LGAs (9 required) with strong statewide margin. Subject to Official INEC Declaration.';
         } elseif ($coveragePct < 15.0) {
             $statusCode = 'TOO_EARLY';
             $statusLabel = $leadVotes >= 0 ? 'Early Returns — PDP Ahead (Too Early to Project)' : 'Early Returns — Monitoring Incoming PUs';
-            $statusNote = "Early trend from {$agentTotals['verified_pus']} of 2,946 official Polling Units ({$coveragePct}%). Need ≥15% statewide sample for reliable trajectory.";
+            $statusNote = "Early trend from {$agentTotals['verified_pus']} of " . number_format($totalOfficialPus) . " official Polling Units ({$coveragePct}%). Need ≥15% sample for reliable projection.";
         } elseif ($leadVotes > 0) {
             $statusCode = 'PDP_LEADING';
-            $statusLabel = 'PDP Leading Statewide — Tracking Toward Win Threshold';
-            $statusNote = 'PDP meets 25% spread in ' . count($pdpLgas25) . '/9 required LGAs. Continue verifying pending Form EC8A sheets.';
+            $statusLabel = $isOhanivo
+                ? 'PDP Leading OHANIVO Constituency — Ahead of ' . $topOpponentLabel
+                : 'PDP Leading Statewide — Tracking Toward Win Threshold';
+            $statusNote = $isOhanivo
+                ? 'PDP leading in ' . count($pdpLgasWon) . '/3 LGAs (Ohaozara, Onicha, Ivo) across ' . $agentTotals['verified_pus'] . '/511 PUs.'
+                : 'PDP meets 25% spread in ' . count($pdpLgas25) . '/9 required LGAs. Continue verifying pending Form EC8A sheets.';
         } elseif ($leadVotes === 0) {
             $statusCode = 'TIGHT_RACE';
             $statusLabel = 'Dead Heat — Mobilize Remaining Polling Units';
             $statusNote = 'Every verified Form EC8A sheet matters right now.';
         } else {
             $statusCode = 'OPPOSITION_LEADING';
-            $statusLabel = 'Trailing in Reported PUs — Focus on Silent Stronghold Wards';
-            $statusNote = 'Check unreported stronghold LGAs/Wards below and verify pending agent sheets immediately.';
+            $statusLabel = "Trailing {$topOpponentLabel} in Reported PUs — Check Silent Stronghold Wards";
+            $statusNote = 'Inspect unreported stronghold Wards below and verify pending agent sheets immediately.';
         }
 
         $recentInecEntries = $inecRows->take(25)->map(fn (InecOfficialResult $ir) => [
@@ -357,6 +541,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'pdp_votes' => $ir->pdp_votes,
             'apc_votes' => $ir->apc_votes,
             'lp_votes' => $ir->lp_votes,
+            'ndc_votes' => $ir->lp_votes,
             'other_votes' => $ir->other_votes,
             'source_url' => $ir->source_url,
             'sheet_image_path' => $ir->sheet_image_path,
@@ -366,26 +551,34 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         return response()->json([
             'status' => 'ok',
+            'race' => $race,
+            'third_party_code' => $thirdPartyCode,
             'synced_at' => now('Africa/Lagos')->format('h:i:s A') . ' WAT',
             'agent_totals' => array_merge($agentTotals, [
-                'total_official_pus' => 2946,
-                'total_official_wards' => 171,
+                'ndc' => $agentTotals['lp'],
+                'total_official_pus' => $totalOfficialPus,
+                'total_official_wards' => $totalOfficialWards,
                 'coverage_pct' => $coveragePct,
                 'pdp_share' => $pdpShare,
                 'apc_share' => $apcShare,
-                'lp_share' => $lpShare,
+                'lp_share' => $thirdShare,
+                'ndc_share' => $thirdShare,
                 'lead_votes' => $leadVotes,
+                'top_opponent' => $topOpponentLabel,
             ]),
             'inec_totals' => array_merge($inecTotals, [
+                'ndc' => $inecTotals['lp'],
+                'total_lgas' => count($metaMap),
                 'pdp_share' => $inecTotals['total'] > 0 ? round(($inecTotals['pdp'] / $inecTotals['total']) * 100, 2) : 0.0,
                 'apc_share' => $inecTotals['total'] > 0 ? round(($inecTotals['apc'] / $inecTotals['total']) * 100, 2) : 0.0,
                 'pdp_lgas_25pct' => $inecPdpLgas25,
             ]),
             'spread' => [
-                'required_lgas' => 9,
-                'total_lgas' => 13,
-                'pdp_lgas_25pct' => $pdpLgas25,
-                'pdp_count' => count($pdpLgas25),
+                'mode' => $isOhanivo ? 'PLURALITY_LGAS_WON' : 'CONSTITUTIONAL_25PCT',
+                'required_lgas' => $isOhanivo ? 3 : 9,
+                'total_lgas' => count($metaMap),
+                'pdp_lgas_25pct' => $isOhanivo ? $pdpLgasWon : $pdpLgas25,
+                'pdp_count' => $isOhanivo ? count($pdpLgasWon) : count($pdpLgas25),
                 'apc_count' => count($apcLgas25),
             ],
             'projection' => [
@@ -394,10 +587,13 @@ class ExecutiveWarRoomDashboardController extends Controller
                 'note' => $statusNote,
                 'projected_pdp' => (int) round($projPdp),
                 'projected_apc' => (int) round($projApc),
-                'projected_lp' => (int) round($projLp),
+                'projected_lp' => (int) round($projThird),
+                'projected_ndc' => (int) round($projThird),
                 'projected_total' => (int) round($projTotal),
                 'projected_margin' => $projMargin,
-                'disclaimer' => 'Internal Parallel Collation Projection — Only INEC State Returning Officer legally declares the winner (Electoral Act 2022).',
+                'disclaimer' => $isOhanivo
+                    ? 'Internal Parallel Collation Projection — Only INEC Constituency Returning Officer legally declares the winner (Electoral Act 2022).'
+                    : 'Internal Parallel Collation Projection — Only INEC State Returning Officer legally declares the winner (Electoral Act 2022).',
             ],
             'zones' => $zones,
             'lgas' => $lgaTable,
@@ -414,14 +610,16 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
+        $race = $this->resolveRace($request);
+        $metaMap = $this->metaForRace($race);
         $lga = $this->normalizeLga((string) $request->query('lga', ''));
         $wardFilter = trim((string) $request->query('ward', ''));
 
-        if (!isset(self::LGA_META[$lga])) {
-            return response()->json(['error' => 'Invalid Ebonyi LGA selected.'], 422);
+        if (!isset($metaMap[$lga])) {
+            return response()->json(['error' => 'Invalid LGA selected for this election race.'], 422);
         }
 
-        $slug = self::LGA_META[$lga]['slug'];
+        $slug = $metaMap[$lga]['slug'];
         $jsonPath = public_path("data/pu/{$slug}.json");
         $officialTree = file_exists($jsonPath)
             ? (json_decode((string) file_get_contents($jsonPath), true) ?: [])
@@ -430,14 +628,13 @@ class ExecutiveWarRoomDashboardController extends Controller
         $lgaAliases = self::lgaAliases($lga);
 
         $agentRows = Schema::hasTable('election_results')
-            ? ElectionResult::whereIn('lga', $lgaAliases)->orderByDesc('is_verified')->orderByDesc('created_at')->get()
+            ? ElectionResult::where('election_race', $race)->whereIn('lga', $lgaAliases)->orderByDesc('is_verified')->orderByDesc('created_at')->get()
             : collect();
 
         $inecRows = Schema::hasTable('inec_official_results')
-            ? InecOfficialResult::whereIn('lga', $lgaAliases)->get()
+            ? InecOfficialResult::where('election_race', $race)->whereIn('lga', $lgaAliases)->get()
             : collect();
 
-        // LEVEL 3: Polling Units inside a specific Ward
         if ($wardFilter !== '') {
             $resolvedWardKey = $this->resolveOfficialWardKey($officialTree, $wardFilter);
             $officialPus = $resolvedWardKey !== null ? ($officialTree[$resolvedWardKey] ?? []) : [];
@@ -511,6 +708,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                         'pdp' => (int) $agentRec->pdp_votes,
                         'apc' => (int) $agentRec->apc_votes,
                         'lp' => (int) $agentRec->lp_votes,
+                        'ndc' => (int) $agentRec->lp_votes,
                         'other' => (int) $agentRec->other_votes,
                         'submitter' => $agentRec->submitter_name,
                         'sheet_image_path' => $agentRec->sheet_image_path,
@@ -520,15 +718,15 @@ class ExecutiveWarRoomDashboardController extends Controller
                         'pdp' => (int) $inecRec->pdp_votes,
                         'apc' => (int) $inecRec->apc_votes,
                         'lp' => (int) $inecRec->lp_votes,
+                        'ndc' => (int) $inecRec->lp_votes,
                         'other' => (int) $inecRec->other_votes,
                         'sheet_image_path' => $inecRec->sheet_image_path,
                     ] : null,
-                    'has_discrepancy' => ($agentRec && $agentRec->is_verified && $inecRec && ($diffPdp !== 0 || (int) $inecRec->apc_votes !== (int) $agentRec->apc_votes)),
+                    'has_discrepancy' => ($agentRec && $agentRec->is_verified && $inecRec && ($diffPdp !== 0 || (int) $inecRec->apc_votes !== (int) $agentRec->apc_votes || (int) $inecRec->lp_votes !== (int) $agentRec->lp_votes)),
                     'pdp_diff' => $diffPdp,
                 ];
             }
 
-            // Include any custom/unmatched agent PU submissions in this ward so zero data is hidden
             foreach ($agentRows as $r) {
                 if (isset($matchedKeys[$r->id]) || self::normalizeWardKey((string) $r->ward) !== $wardNorm) {
                     continue;
@@ -544,6 +742,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                         'pdp' => (int) $r->pdp_votes,
                         'apc' => (int) $r->apc_votes,
                         'lp' => (int) $r->lp_votes,
+                        'ndc' => (int) $r->lp_votes,
                         'other' => (int) $r->other_votes,
                         'submitter' => $r->submitter_name,
                         'sheet_image_path' => $r->sheet_image_path,
@@ -556,6 +755,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
             return response()->json([
                 'level' => 'PU',
+                'race' => $race,
                 'lga' => $lga,
                 'ward' => $wardCanon,
                 'total_official_pus' => count($officialPus),
@@ -563,7 +763,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             ]);
         }
 
-        // LEVEL 2: Wards inside the selected LGA
+        // LEVEL 2: Wards inside selected LGA
         $wardStats = [];
         $wardInecByLevel = [];
         foreach ($officialTree as $wName => $pus) {
@@ -610,7 +810,6 @@ class ExecutiveWarRoomDashboardController extends Controller
             }
         }
 
-        // Prevent WARD + PU double-counting: prioritize official WARD total over PU sum per ward!
         foreach ($inecRows as $ir) {
             $lvl = strtoupper((string) $ir->level);
             if (!in_array($lvl, ['WARD', 'PU'], true)) {
@@ -638,6 +837,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         return response()->json([
             'level' => 'WARD',
+            'race' => $race,
             'lga' => $lga,
             'official_wards' => count($officialTree),
             'items' => array_values($wardStats),
@@ -654,6 +854,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'pdp_votes' => 'nullable|integer|min:0|max:50000',
             'apc_votes' => 'nullable|integer|min:0|max:50000',
             'lp_votes' => 'nullable|integer|min:0|max:50000',
+            'ndc_votes' => 'nullable|integer|min:0|max:50000',
             'other_votes' => 'nullable|integer|min:0|max:50000',
         ]);
 
@@ -669,15 +870,21 @@ class ExecutiveWarRoomDashboardController extends Controller
             if (array_key_exists('apc_votes', $validated) && $validated['apc_votes'] !== null) {
                 $row->apc_votes = (int) $validated['apc_votes'];
             }
-            if (array_key_exists('lp_votes', $validated) && $validated['lp_votes'] !== null) {
-                $row->lp_votes = (int) $validated['lp_votes'];
+            $thirdVal = $validated['lp_votes'] ?? $validated['ndc_votes'] ?? null;
+            if ($thirdVal !== null) {
+                $row->lp_votes = (int) $thirdVal;
             }
             if (array_key_exists('other_votes', $validated) && $validated['other_votes'] !== null) {
                 $row->other_votes = (int) $validated['other_votes'];
             }
 
-            // Enforce strict single-verified-sheet per (lga, ward, polling_unit or PU code) to prevent double-counting!
-            self::unverifyDuplicatePu((string) $row->lga, (string) $row->ward, (string) $row->polling_unit, $row->id);
+            self::unverifyDuplicatePu(
+                (string) $row->lga,
+                (string) $row->ward,
+                (string) $row->polling_unit,
+                $row->id,
+                (string) ($row->election_race ?: self::RACE_EBONYI_GOV)
+            );
 
             $row->is_verified = true;
             $row->verified_at = now();
@@ -700,6 +907,9 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
+        $race = $this->resolveRace($request);
+        $metaMap = $this->metaForRace($race);
+
         $validated = $request->validate([
             'lga' => 'required|string|max:80',
             'ward' => 'required|string|min:1|max:120',
@@ -707,6 +917,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'pdp_votes' => 'required|integer|min:0|max:50000',
             'apc_votes' => 'required|integer|min:0|max:50000',
             'lp_votes' => 'nullable|integer|min:0|max:50000',
+            'ndc_votes' => 'nullable|integer|min:0|max:50000',
             'other_votes' => 'nullable|integer|min:0|max:50000',
             'total_accredited' => 'nullable|integer|min:0|max:100000',
             'submitter_name' => 'nullable|string|max:120',
@@ -715,9 +926,14 @@ class ExecutiveWarRoomDashboardController extends Controller
         ]);
 
         $lga = $this->normalizeLga($validated['lga']);
-        if (!isset(self::LGA_META[$lga])) {
-            return response()->json(['error' => 'Please select one of the 13 official Ebonyi State LGAs.'], 422);
+        if (!isset($metaMap[$lga])) {
+            return response()->json([
+                'error' => $race === self::RACE_OHANIVO_REPS
+                    ? 'Please select one of the 3 OHANIVO LGAs (Ohaozara, Onicha, or Ivo).'
+                    : 'Please select one of the 13 official Ebonyi State LGAs.',
+            ], 422);
         }
+
         $sheetPath = '/images/landing-profile.png';
         if ($request->hasFile('sheet_image')) {
             $file = $request->file('sheet_image');
@@ -734,11 +950,13 @@ class ExecutiveWarRoomDashboardController extends Controller
             $sheetPath = '/uploads/community/' . $filename;
         }
 
-        $record = DB::transaction(function () use ($lga, $validated, $sheetPath) {
-            // Unverify any prior sheet for this exact PU (or PU code) so votes are NEVER double-counted
-            self::unverifyDuplicatePu($lga, trim($validated['ward']), trim($validated['polling_unit']));
+        $thirdVotes = (int) ($validated['lp_votes'] ?? $validated['ndc_votes'] ?? 0);
+
+        $record = DB::transaction(function () use ($race, $lga, $validated, $sheetPath, $thirdVotes) {
+            self::unverifyDuplicatePu($lga, trim($validated['ward']), trim($validated['polling_unit']), null, $race);
 
             return ElectionResult::create([
+                'election_race' => $race,
                 'submitter_name' => trim((string) ($validated['submitter_name'] ?? 'Situation Room Desk')),
                 'lga' => $lga,
                 'ward' => trim($validated['ward']),
@@ -746,7 +964,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                 'sheet_image_path' => $sheetPath,
                 'pdp_votes' => (int) $validated['pdp_votes'],
                 'apc_votes' => (int) $validated['apc_votes'],
-                'lp_votes' => (int) ($validated['lp_votes'] ?? 0),
+                'lp_votes' => $thirdVotes,
                 'other_votes' => (int) ($validated['other_votes'] ?? 0),
                 'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
                 'notes' => trim((string) ($validated['notes'] ?? '')) ?: null,
@@ -770,6 +988,9 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
+        $race = $this->resolveRace($request);
+        $metaMap = $this->metaForRace($race);
+
         $validated = $request->validate([
             'level' => 'required|string|in:PU,WARD,LGA',
             'lga' => 'required|string|max:80',
@@ -778,6 +999,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'pdp_votes' => 'required|integer|min:0|max:500000',
             'apc_votes' => 'required|integer|min:0|max:500000',
             'lp_votes' => 'nullable|integer|min:0|max:500000',
+            'ndc_votes' => 'nullable|integer|min:0|max:500000',
             'other_votes' => 'nullable|integer|min:0|max:500000',
             'total_accredited' => 'nullable|integer|min:0|max:1000000',
             'source_url' => 'nullable|url|max:255',
@@ -787,8 +1009,12 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         $level = strtoupper($validated['level']);
         $lga = $this->normalizeLga($validated['lga']);
-        if (!isset(self::LGA_META[$lga])) {
-            return response()->json(['error' => 'Please select one of the 13 official Ebonyi State LGAs.'], 422);
+        if (!isset($metaMap[$lga])) {
+            return response()->json([
+                'error' => $race === self::RACE_OHANIVO_REPS
+                    ? 'Please select one of the 3 OHANIVO LGAs (Ohaozara, Onicha, or Ivo).'
+                    : 'Please select one of the 13 official Ebonyi State LGAs.',
+            ], 422);
         }
         $ward = $level === 'LGA' ? null : (trim((string) ($validated['ward'] ?? '')) ?: null);
         $pu = $level === 'PU' ? (trim((string) ($validated['polling_unit'] ?? '')) ?: null) : null;
@@ -816,7 +1042,8 @@ class ExecutiveWarRoomDashboardController extends Controller
             $uploadedSheetPath = '/uploads/community/' . $filename;
         }
 
-        $existing = InecOfficialResult::where('level', $level)
+        $existing = InecOfficialResult::where('election_race', $race)
+            ->where('level', $level)
             ->where('lga', $lga)
             ->where('ward', $ward)
             ->where('polling_unit', $pu)
@@ -826,10 +1053,12 @@ class ExecutiveWarRoomDashboardController extends Controller
             ? $existing->sheet_image_path
             : null;
 
+        $thirdVotes = (int) ($validated['lp_votes'] ?? $validated['ndc_votes'] ?? 0);
+
         $updatePayload = [
             'pdp_votes' => (int) $validated['pdp_votes'],
             'apc_votes' => (int) $validated['apc_votes'],
-            'lp_votes' => (int) ($validated['lp_votes'] ?? 0),
+            'lp_votes' => $thirdVotes,
             'other_votes' => (int) ($validated['other_votes'] ?? 0),
             'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
             'source_url' => trim((string) ($validated['source_url'] ?? '')) ?: null,
@@ -841,6 +1070,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         $entry = InecOfficialResult::updateOrCreate(
             [
+                'election_race' => $race,
                 'level' => $level,
                 'lga' => $lga,
                 'ward' => $ward,
@@ -894,6 +1124,9 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
+        $race = $this->resolveRace($request);
+        $thirdParty = $race === self::RACE_OHANIVO_REPS ? 'NDC' : 'LP';
+
         $binary = null;
         $mime = 'image/jpeg';
 
@@ -919,7 +1152,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json(['error' => 'Uploaded image file is empty.'], 422);
         }
 
-        $scan = $this->visionReader->scanImageBytes($binary, $mime);
+        $scan = $this->visionReader->scanImageBytes($binary, $mime, $thirdParty);
         return response()->json($scan, $scan['success'] ? 200 : 502);
     }
 
@@ -955,12 +1188,13 @@ class ExecutiveWarRoomDashboardController extends Controller
         return null;
     }
 
-    /**
-     * Authoritative single-verified-PU guard used across ALL verification & direct entry paths
-     * so no Polling Unit can ever be double-counted even across LGA aliases or alternate labels.
-     */
-    public static function unverifyDuplicatePu(string $rawLga, string $ward, string $pollingUnit, ?int $excludeId = null): void
-    {
+    public static function unverifyDuplicatePu(
+        string $rawLga,
+        string $ward,
+        string $pollingUnit,
+        ?int $excludeId = null,
+        string $race = self::RACE_EBONYI_GOV
+    ): void {
         $cleanLga = trim($rawLga);
         $low = strtolower($cleanLga);
         if (str_starts_with($low, 'afikpo south') || str_contains($low, 'edda')) {
@@ -978,7 +1212,8 @@ class ExecutiveWarRoomDashboardController extends Controller
             $puCode = $m[1];
         }
 
-        $candidates = ElectionResult::where('is_verified', true)
+        $candidates = ElectionResult::where('election_race', $race)
+            ->where('is_verified', true)
             ->whereIn('lga', $aliases)
             ->when($excludeId !== null, fn ($q) => $q->where('id', '!=', $excludeId))
             ->get();

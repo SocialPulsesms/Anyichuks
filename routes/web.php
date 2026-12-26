@@ -343,8 +343,12 @@ Route::delete('/api/admin/election/ec8a/{id}', [ElectionWarRoomController::class
 Route::post('/api/admin/election/incidents/{id}/status', [ElectionWarRoomController::class, 'adminUpdateIncidentStatus']);
 Route::delete('/api/admin/election/incidents/{id}', [ElectionWarRoomController::class, 'adminDeleteIncident']);
 
-// Executive Side-by-Side Election War Room & Official INEC IReV Monitor (Password-Protected Admin Only)
+// Executive Side-by-Side Election War Rooms (Ebonyi Governorship Feb 6 & OHANIVO Federal Constituency Jan 16)
 Route::get('/admin/war-room', [ExecutiveWarRoomDashboardController::class, 'index']);
+Route::get('/admin/ohanivo-war-room', [ExecutiveWarRoomDashboardController::class, 'ohanivoIndex']);
+Route::get('/ohanivo-upload', [ExecutiveWarRoomDashboardController::class, 'ohanivoUploadPage']);
+Route::post('/api/ohanivo/ec8a', [ExecutiveWarRoomDashboardController::class, 'storeOhanivoPublicEc8a'])->middleware('throttle:30,1');
+
 Route::get('/api/admin/war-room/state', [ExecutiveWarRoomDashboardController::class, 'liveState']);
 Route::get('/api/admin/war-room/drilldown', [ExecutiveWarRoomDashboardController::class, 'drilldown']);
 Route::post('/api/admin/war-room/verify/{id}', [ExecutiveWarRoomDashboardController::class, 'verifyAgentSheet']);

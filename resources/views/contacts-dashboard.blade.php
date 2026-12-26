@@ -65,14 +65,18 @@
                     Main Website
                 </a>
                 <span class="text-white/20">|</span>
-                <nav class="hidden md:flex items-center gap-6 text-sm">
+                <nav class="hidden md:flex items-center gap-5 text-sm">
                     <a href="/contacts-dashboard" class="text-amber-400 border-b-2 border-amber-400 pb-1 font-bold">Contact Inquiries</a>
                     <a href="/admin/war-room" class="text-emerald-400 hover:text-emerald-300 font-extrabold transition-colors flex items-center gap-1.5">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span>Election War Room</span>
+                        <span>Ebonyi Gov War Room</span>
                     </a>
-                    <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium transition-colors">Media Intelligence</a>
-                    <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium transition-colors">System Health</a>
+                    <a href="/admin/ohanivo-war-room" class="text-amber-300 hover:text-amber-200 font-extrabold transition-colors flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                        <span>OHANIVO (Jan 16)</span>
+                    </a>
+                    <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium transition-colors">Media Intel</a>
+                    <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium transition-colors">Health</a>
                 </nav>
             </div>
 
@@ -97,9 +101,9 @@
     <!-- Mobile Nav Bar -->
     <div class="relative z-10 md:hidden bg-black/60 border-b border-white/10 px-4 py-3 flex justify-around text-xs gap-2 flex-wrap">
         <a href="/contacts-dashboard" class="text-amber-400 font-bold">CRM</a>
-        <a href="/admin/war-room" class="text-emerald-400 font-extrabold">🏛️ War Room</a>
-        <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium">Media Intel</a>
-        <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium">Health</a>
+        <a href="/admin/ohanivo-war-room" class="text-amber-300 font-extrabold">⚡ OHANIVO Jan 16</a>
+        <a href="/admin/war-room" class="text-emerald-400 font-extrabold">🏛️ Gov War Room</a>
+        <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium">Media</a>
     </div>
 
 
@@ -115,10 +119,15 @@
             
             <!-- Quick Stats Badges -->
             <div class="flex flex-wrap items-center gap-3">
+                <a href="/admin/ohanivo-war-room"
+                    class="px-4 py-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#04120B] font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-amber-400/25 flex items-center gap-2 transition-all">
+                    <span class="w-2 h-2 rounded-full bg-[#04120B] animate-ping"></span>
+                    <span>OHANIVO War Room (Jan 16) &rarr;</span>
+                </a>
                 <a href="/admin/war-room"
                     class="px-4 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#04120B] font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 flex items-center gap-2 transition-all">
                     <span class="w-2 h-2 rounded-full bg-[#04120B] animate-ping"></span>
-                    <span>Open Side-by-Side Election War Room &rarr;</span>
+                    <span>Ebonyi Gov War Room (Feb 6) &rarr;</span>
                 </a>
                 <div class="bg-amber-500/10 border border-amber-400/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 shadow-md">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>

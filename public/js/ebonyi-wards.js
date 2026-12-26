@@ -334,18 +334,23 @@
         }
     }
 
-    function populateWards(lgaEl, wardEl, otherEl, preserveWard) {
+    function populateWards(lgaEl, wardEl, otherEl, preserveWard, allowedLgas) {
         if (!lgaEl || !wardEl) return;
         const key = resolveLgaKey(lgaEl.value);
         wardEl.disabled = false;
         wardEl.removeAttribute("disabled");
         wardEl.innerHTML = "";
 
+        const allowedKeys = Array.isArray(allowedLgas) && allowedLgas.length > 0
+            ? allowedLgas.map(resolveLgaKey).filter(Boolean)
+            : Object.keys(WARDS_BY_LGA);
+        const totalWardCount = allowedKeys.reduce((acc, k) => acc + (k === "Diaspora" ? 0 : (WARDS_BY_LGA[k] || []).length), 0);
+
         const placeholder = document.createElement("option");
         placeholder.value = "";
         placeholder.textContent = key
             ? `Select Ward in ${key}`
-            : "Select Ward / Community (All 171 Wards)";
+            : `Select Ward / Community (All ${totalWardCount} Wards)`;
         wardEl.appendChild(placeholder);
 
         if (key && WARDS_BY_LGA[key]) {
@@ -359,7 +364,8 @@
             // Pre-warm LGA polling units JSON in the background (~3KB gzipped)
             fetchLgaPollingUnits(key);
         } else {
-            Object.keys(WARDS_BY_LGA).forEach((lgaName) => {
+            allowedKeys.forEach((lgaName) => {
+                if (!WARDS_BY_LGA[lgaName]) return;
                 const group = document.createElement("optgroup");
                 group.label = lgaName === "Diaspora"
                     ? "Diaspora / Outside Ebonyi"
@@ -402,8 +408,10 @@
         const puOtherEl = cfg.puOtherId ? document.getElementById(cfg.puOtherId) : null;
         if (!lgaEl || !wardEl) return;
 
+        const allowedLgas = cfg.allowedLgas || null;
+
         lgaEl.addEventListener("change", () => {
-            populateWards(lgaEl, wardEl, otherEl, "");
+            populateWards(lgaEl, wardEl, otherEl, "", allowedLgas);
             if (puEl) {
                 resetPollingUnits(puEl, puOtherEl, cfg.puPlaceholder);
             }
@@ -417,7 +425,7 @@
                 const chosenWard = wardEl.value;
                 selectMatchingLgaOption(lgaEl, optLga);
                 activeLgaKey = optLga;
-                populateWards(lgaEl, wardEl, otherEl, chosenWard);
+                populateWards(lgaEl, wardEl, otherEl, chosenWard, allowedLgas);
             }
 
             if (otherEl) {
@@ -451,7 +459,7 @@
             });
         }
 
-        populateWards(lgaEl, wardEl, otherEl, "");
+        populateWards(lgaEl, wardEl, otherEl, "", allowedLgas);
         if (puEl) {
             resetPollingUnits(puEl, puOtherEl, cfg.puPlaceholder);
         }

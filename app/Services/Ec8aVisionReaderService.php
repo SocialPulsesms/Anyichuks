@@ -25,19 +25,22 @@ class Ec8aVisionReaderService
      *   error?: string
      * }
      */
-    public function scanImageBytes(string $binaryBytes, string $mimeType): array
+    public function scanImageBytes(string $binaryBytes, string $mimeType, string $thirdParty = 'LP'): array
     {
+        $thirdParty = strtoupper(trim($thirdParty)) === 'NDC' ? 'NDC' : 'LP';
+
         if (app()->runningUnitTests()) {
             return [
                 'success' => true,
                 'pdp_votes' => 312,
                 'apc_votes' => 118,
                 'lp_votes' => 24,
+                'ndc_votes' => 24,
                 'other_votes' => 6,
                 'total_accredited' => 465,
                 'pu_code' => '11/13/01/001',
                 'confidence' => 'high',
-                'notes' => 'Test-mode Form EC8A Vision extraction.',
+                'notes' => "Test-mode Form EC8A Vision extraction ({$thirdParty}).",
                 'engine' => 'test-stub',
             ];
         }
@@ -63,14 +66,21 @@ class Ec8aVisionReaderService
         $safeMime = in_array($mimeType, $allowedMimes, true) ? $mimeType : 'image/jpeg';
         $b64 = base64_encode($binaryBytes);
 
+        $thirdPartyDesc = $thirdParty === 'NDC'
+            ? '- NDC (National Democratic Congress / third major party labeled NDC) -> lp_votes (non-negative integer)'
+            : '- LP (Labour Party) -> lp_votes (non-negative integer)';
+        $raceContext = $thirdParty === 'NDC'
+            ? 'OHANIVO Federal Constituency (Ohaozara, Onicha & Ivo LGAs, Ebonyi State) House of Representatives election'
+            : 'Ebonyi State Governorship election';
+
         $prompt = <<<PROMPT
-You are a precision Nigerian INEC Election Result Sheet (Form EC8A / EC8B / EC8C / IReV) OCR extractor for Ebonyi State Governorship elections.
+You are a precision Nigerian INEC Election Result Sheet (Form EC8A / EC8B / EC8C / IReV) OCR extractor for the {$raceContext}.
 
 Carefully examine the uploaded image and extract the handwritten or printed numerical vote totals for:
 - PDP (Peoples Democratic Party) -> pdp_votes (non-negative integer)
 - APC (All Progressives Congress) -> apc_votes (non-negative integer)
-- LP (Labour Party) -> lp_votes (non-negative integer)
-- Sum of all other minor parties combined (APGA, NNPP, ADC, SDP, YPP, etc.) -> other_votes (non-negative integer)
+{$thirdPartyDesc}
+- Sum of all other minor parties combined -> other_votes (non-negative integer)
 - Total accredited voters (if visible on the sheet) -> total_accredited (integer or null)
 - INEC Polling Unit / Ward code if visible (e.g., "11/01/01/001") -> pu_code (string or null)
 - confidence: strictly "high", "medium", or "low"
@@ -137,11 +147,14 @@ PROMPT;
                     ? strtolower((string) $decoded['confidence'])
                     : 'medium';
 
+                $thirdVal = max(0, min(500000, (int) ($decoded['lp_votes'] ?? $decoded['ndc_votes'] ?? 0)));
+
                 return [
                     'success' => true,
                     'pdp_votes' => max(0, min(500000, (int) ($decoded['pdp_votes'] ?? 0))),
                     'apc_votes' => max(0, min(500000, (int) ($decoded['apc_votes'] ?? 0))),
-                    'lp_votes' => max(0, min(500000, (int) ($decoded['lp_votes'] ?? 0))),
+                    'lp_votes' => $thirdVal,
+                    'ndc_votes' => $thirdVal,
                     'other_votes' => max(0, min(500000, (int) ($decoded['other_votes'] ?? 0))),
                     'total_accredited' => isset($decoded['total_accredited']) && is_numeric($decoded['total_accredited'])
                         ? max(0, min(1000000, (int) $decoded['total_accredited']))

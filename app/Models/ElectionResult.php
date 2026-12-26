@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class ElectionResult extends Model
 {
     protected $fillable = [
+        'election_race',
         'movement_member_id',
         'submitter_name',
         'submitter_phone',

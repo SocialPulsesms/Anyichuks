@@ -237,7 +237,8 @@ class ElectionWarRoomController extends Controller
             }
 
             if (Schema::hasTable('election_results')) {
-                $rows = ElectionResult::where('is_verified', true)
+                $rows = ElectionResult::where('election_race', 'EBONYI_GOV')
+                    ->where('is_verified', true)
                     ->selectRaw('lga, COUNT(*) as cnt')
                     ->groupBy('lga')
                     ->get();
@@ -294,8 +295,8 @@ class ElectionWarRoomController extends Controller
                 ];
             }
 
-            // Authoritative Citizen Tally strictly from ADMIN-VERIFIED Form EC8A sheets only!
-            $verifiedBase = ElectionResult::where('is_verified', true);
+            // Authoritative Citizen Tally strictly from ADMIN-VERIFIED Ebonyi Governorship Form EC8A sheets only!
+            $verifiedBase = ElectionResult::where('election_race', 'EBONYI_GOV')->where('is_verified', true);
             if ($lga !== '' && $lga !== 'ALL') {
                 $verifiedBase->where('lga', $lga);
             }
@@ -303,7 +304,8 @@ class ElectionWarRoomController extends Controller
                 ->selectRaw('COALESCE(SUM(pdp_votes),0) as pdp, COALESCE(SUM(apc_votes),0) as apc, COALESCE(SUM(lp_votes),0) as lp, COALESCE(SUM(other_votes),0) as other, COUNT(*) as verified_sheets')
                 ->first();
 
-            $pendingCount = ElectionResult::where('is_verified', false)
+            $pendingCount = ElectionResult::where('election_race', 'EBONYI_GOV')
+                ->where('is_verified', false)
                 ->when($lga !== '' && $lga !== 'ALL', fn ($q) => $q->where('lga', $lga))
                 ->count();
 
@@ -312,7 +314,7 @@ class ElectionWarRoomController extends Controller
             $lp = (int) ($agg->lp ?? 0);
             $other = (int) ($agg->other ?? 0);
 
-            $rows = ElectionResult::query()
+            $rows = ElectionResult::where('election_race', 'EBONYI_GOV')
                 ->when($lga !== '' && $lga !== 'ALL', fn ($q) => $q->where('lga', $lga))
                 ->orderByDesc('is_verified')
                 ->orderByDesc('created_at')
@@ -411,11 +413,14 @@ class ElectionWarRoomController extends Controller
                 ExecutiveWarRoomDashboardController::unverifyDuplicatePu(
                     trim($validated['lga']),
                     trim($validated['ward']),
-                    trim($validated['polling_unit'])
+                    trim($validated['polling_unit']),
+                    null,
+                    'EBONYI_GOV'
                 );
             }
 
             return ElectionResult::create([
+                'election_race' => 'EBONYI_GOV',
                 'movement_member_id' => $member?->id,
                 'submitter_name' => trim($validated['submitter_name']),
                 'submitter_phone' => isset($validated['submitter_phone']) ? trim((string) $validated['submitter_phone']) : null,
@@ -462,7 +467,8 @@ class ElectionWarRoomController extends Controller
                     (string) $rec->lga,
                     (string) $rec->ward,
                     (string) $rec->polling_unit,
-                    $rec->id
+                    $rec->id,
+                    (string) ($rec->election_race ?: 'EBONYI_GOV')
                 );
             }
             $rec->is_verified = $willVerify;
