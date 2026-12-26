@@ -42,11 +42,11 @@
 
     <style>
         html {
-            background-color: #0A0C10;
+            background-color: #050C09;
         }
         body {
-            background-color: transparent;
-            color: #F3F4F6;
+            background-color: #050C09;
+            color: #F3F7F6;
             font-family: 'Plus Jakarta Sans', sans-serif;
             overflow-x: hidden;
         }
@@ -79,10 +79,11 @@
         }
 
         .glass-card {
-            background: rgba(22, 25, 34, 0.75);
+            background: rgba(9, 21, 16, 0.92);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            box-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.65);
         }
 
         /* Smooth, Easy-to-Read Live News Ticker */
@@ -169,56 +170,23 @@
             background: #F59E0B;
             border-radius: 4px;
         }
-        #site-bg-image-campaign {
-            transition: object-position 0.6s cubic-bezier(0.25, 1, 0.5, 1);
-            will-change: object-position;
-        }
         @media (orientation: landscape) and (max-height: 550px) {
             header {
-                height: 56px !important;
-            }
-            #site-fixed-bg img {
-                object-position: center 20% !important;
+                height: auto !important;
             }
         }
     </style>
 </head>
 
-<body class="antialiased selection:bg-amber-400 selection:text-black min-h-screen relative flex flex-col justify-between bg-transparent">
+<body class="antialiased selection:bg-amber-400 selection:text-black min-h-screen relative flex flex-col justify-between bg-[#050C09] text-[#F3F7F6]">
 
-    <!-- Dedicated Fixed Crisp Background (Hardware Accelerated, 100% Mobile Compatible, Zero Scaling Blur) -->
-    <div id="site-fixed-bg" class="fixed inset-0 w-full h-full -z-50 pointer-events-none overflow-hidden select-none" aria-hidden="true">
-        <img loading="lazy" decoding="async" id="site-bg-image-campaign"
-             src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
-             alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
-             class="w-full h-full object-cover transform-gpu"
-             style="image-rendering: -webkit-optimize-contrast; object-position: center 25%;">
+    <!-- Clean Dark Emerald Executive Ambient Canvas (Zero Background Text Clutter) -->
+    <div id="site-fixed-bg" class="fixed inset-0 w-full h-full -z-50 pointer-events-none overflow-hidden select-none" aria-hidden="true"
+         style="background: radial-gradient(65% 42% at 50% 0%, rgba(34, 229, 122, 0.14) 0%, rgba(5, 12, 9, 0) 70%), radial-gradient(45% 35% at 85% 15%, rgba(245, 158, 11, 0.08) 0%, rgba(5, 12, 9, 0) 65%), #050C09;">
     </div>
 
-    <!-- Top Campaign Marquee Alert Ticker -->
-    <div class="bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 text-black py-2 px-4 text-xs font-black tracking-widest uppercase flex items-center justify-between border-b border-amber-300/40 z-50 relative">
-        <div class="flex items-center gap-2 overflow-hidden whitespace-nowrap w-full">
-            <span class="flex h-2 w-2 relative flex-shrink-0">
-                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-black opacity-75"></span>
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-black"></span>
-            </span>
-            <div class="marquee-text flex gap-8 animate-pulse text-[11px] tracking-wider">
-                <span>⚡ ANYI GA EMEYA 2027 OFFICIAL DIGITAL PLATFORM ACTIVE</span>
-                <span>•</span>
-                <span>13 LGAs • 171 WARDS • 2,946 POLLING UNITS MOBILIZING FOR DR. IFEANYI CHUKWUMA ODII</span>
-                <span>•</span>
-                <span>JOIN OVER 24,800 VERIFIED GRASSROOTS AMBASSADORS</span>
-                <span>•</span>
-                <span>THE ECONOMIC REBIRTH OF EBONYI STATE</span>
-            </div>
-        </div>
-        <a href="#pillar-ambassadors" class="hidden md:inline-flex items-center gap-1 bg-black text-amber-400 px-3 py-1 rounded-full text-[10px] font-bold hover:bg-zinc-900 transition-colors flex-shrink-0 ml-4">
-            Claim Badge &rarr;
-        </a>
-    </div>
-
-    <!-- Main Navigation Header -->
-    <header class="sticky top-0 z-40 bg-[#060B09]/92 backdrop-blur-xl border-b border-white/10">
+    <!-- Main Navigation Header (Solid Dark Emerald Bar + Live News Ticker) -->
+    <header class="sticky top-0 z-40 bg-[#050C09]/95 backdrop-blur-xl border-b border-[#22E57A]/20 shadow-[0_10px_30px_rgba(0,0,0,0.55)]">
         <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2">
             <!-- Brand Logo -->
             <a href="/campaign-2027" class="flex items-center gap-2.5 group min-w-0">
@@ -341,7 +309,7 @@
     </header>
 
     <!-- Full Mobile Navigation Drawer for Campaign 2027 -->
-    <div id="mobile-campaign-nav-drawer" class="fixed inset-0 z-[100] bg-[#0A0C10]/98 backdrop-blur-2xl transition-all duration-300 opacity-0 pointer-events-none flex flex-col justify-between overflow-y-auto" style="display: none;">
+    <div id="mobile-campaign-nav-drawer" class="fixed inset-0 z-[100] bg-[#050C09]/95 backdrop-blur-2xl transition-all duration-300 opacity-0 pointer-events-none flex flex-col justify-between overflow-y-auto" style="display: none;">
         <!-- Top Bar -->
         <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-black/70 sticky top-0 z-10 backdrop-blur-md">
             <a href="/" class="text-lg font-bold tracking-wider text-white uppercase">
@@ -428,104 +396,102 @@
         </div>
     </div>
 
-    <!-- HERO WAR ROOM COMMAND SECTION -->
-    <section class="relative pt-12 pb-20 md:pt-20 md:pb-32 overflow-hidden">
-        <!-- Background Gradients & Grid Pattern -->
-        <div class="absolute inset-0 bg-[radial-gradient(#f59e0b_1px,transparent_1px)] [background-size:32px_32px] opacity-[0.04] pointer-events-none"></div>
-        <div class="absolute top-1/4 -left-48 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute top-1/3 -right-48 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+    <!-- HERO WAR ROOM COMMAND SECTION (Clean Dark Emerald Executive Layout) -->
+    <section class="relative pt-10 pb-16 md:pt-16 md:pb-24 overflow-hidden">
+        <!-- Subtle Executive Grid Accent -->
+        <div class="absolute inset-0 bg-[radial-gradient(#22E57A_1px,transparent_1px)] [background-size:34px_34px] opacity-[0.04] pointer-events-none"></div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-                <!-- Left: Master Campaign Message -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+                <!-- Left: High-Contrast Master Campaign Message -->
                 <div class="lg:col-span-7 space-y-6">
-                    <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-amber-400/10 border border-amber-400/30">
-                        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-                        <span class="text-amber-400 text-xs font-bold uppercase tracking-widest">
-                            2027 ELECTION VICTORY ENGINE • LIVE
+                    <div class="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-[#092117] border border-[#22E57A]/40 shadow-sm">
+                        <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-ping"></span>
+                        <span class="text-[#22E57A] text-xs font-extrabold uppercase tracking-widest">
+                            2027 Election Victory Engine • 13 LGAs • 171 Wards
                         </span>
                     </div>
 
-                    <h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold text-white tracking-tight leading-[1.1]">
+                    <h1 class="text-4xl sm:text-5xl lg:text-[56px] font-black text-white tracking-tight leading-[1.08]">
                         Transforming Ebonyi Into An <br class="hidden sm:inline">
                         <span class="gold-gradient-text">Economic Powerhouse.</span>
                     </h1>
 
-                    <p class="text-base sm:text-lg text-gray-300 font-light leading-relaxed max-w-2xl">
+                    <p class="text-base sm:text-lg text-zinc-200 font-normal leading-relaxed max-w-2xl">
                         Elections are won on the ground through data, truth, and unified grassroots force.
                         Dr. Ifeanyi Chukwuma Odii’s 2027 Digital Campaign Platform integrates real-time narrative defense,
                         bilingual AI voter intelligence, and verifiable industrial blueprints across all 13 LGAs.
                     </p>
 
                     <!-- Real-Time Metrics Badges -->
-                    <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-2">
-                        <div class="glass-card p-4 rounded-2xl border-l-4 border-l-amber-400">
+                    <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-1">
+                        <div class="bg-[#091812] border border-white/10 border-l-4 border-l-amber-400 p-4 rounded-2xl shadow-lg">
                             <div class="text-2xl sm:text-3xl font-black text-white font-mono" id="hero-ambassador-count">24,819</div>
-                            <div class="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold mt-1">Ambassadors Joined</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">Ambassadors Joined</div>
                         </div>
-                        <div class="glass-card p-4 rounded-2xl border-l-4 border-l-emerald-400">
+                        <div class="bg-[#091812] border border-white/10 border-l-4 border-l-[#22E57A] p-4 rounded-2xl shadow-lg">
                             <div class="text-2xl sm:text-3xl font-black text-white font-mono">13 / 13</div>
-                            <div class="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold mt-1">LGAs Mobilized</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">LGAs Mobilized</div>
                         </div>
-                        <div class="glass-card p-4 rounded-2xl border-l-4 border-l-cyan-400">
+                        <div class="bg-[#091812] border border-white/10 border-l-4 border-l-cyan-400 p-4 rounded-2xl shadow-lg">
                             <div class="text-2xl sm:text-3xl font-black text-white font-mono">140+</div>
-                            <div class="text-[10px] sm:text-xs text-gray-400 uppercase tracking-wider font-semibold mt-1">Free Built Homes</div>
+                            <div class="text-[10px] sm:text-xs text-zinc-300 uppercase tracking-wider font-bold mt-1">Free Built Homes</div>
                         </div>
                     </div>
 
-                    <!-- Quick War Room Buttons -->
-                    <div class="flex flex-wrap gap-4 pt-4">
+                    <!-- Quick War Room Buttons (100% High Contrast) -->
+                    <div class="flex flex-wrap gap-3.5 pt-2">
                         <a href="#pillar-manifesto"
-                            class="gold-btn px-7 py-4 rounded-xl text-sm font-extrabold uppercase tracking-wider flex items-center gap-3">
-                            <svg class="w-5 h-5 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            class="gold-btn px-6 sm:px-7 py-3.5 sm:py-4 rounded-xl text-xs sm:text-sm font-extrabold uppercase tracking-wider flex items-center gap-2.5">
+                            <svg class="w-5 h-5 text-black shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
                             </svg>
                             <span>Explore Governance Blueprint</span>
                         </a>
 
                         <a href="#pillar-ai-townhall"
-                            class="px-6 py-4 rounded-xl glass-card text-white hover:text-amber-400 hover:border-amber-400/40 text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2.5">
-                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            class="px-5 sm:px-6 py-3.5 sm:py-4 rounded-xl bg-[#0A1F16] border border-[#22E57A]/40 hover:border-[#22E57A] hover:bg-[#0E2B1E] text-white text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all flex items-center gap-2.5 shadow-lg">
+                            <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse"></span>
                             <span>Ask Anyichuks AI</span>
                         </a>
 
-                        <a href="https://wa.me/2348000000000?text=Ndewo%20Dr%20Odii!%20ANYI%20GA%20EMEYA%202027" target="_blank"
-                            class="px-6 py-4 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/30 text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2">
+                        <a href="https://wa.me/2348000000000?text=Ndewo%20Dr%20Odii!%20ANYI%20GA%20EMEYA%202027" target="_blank" rel="noopener noreferrer"
+                            class="px-5 sm:px-6 py-3.5 sm:py-4 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider transition-all flex items-center gap-2 shadow-lg shadow-[#22E57A]/20">
                             <span>WhatsApp Hotline</span>
-                            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                            <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24">
                                 <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-.999 3.648 3.742-.981z"/>
                             </svg>
                         </a>
                     </div>
                 </div>
 
-                <!-- Right: High-Impact Candidate War Room Card -->
+                <!-- Right: Single Uncropped Executive Candidate Card (Clean Portrait + Solid Credential Footer) -->
                 <div class="lg:col-span-5">
-                    <div class="relative rounded-3xl overflow-hidden glass-card p-2 border-2 border-amber-400/30 shadow-2xl">
-                        <div class="relative rounded-2xl overflow-hidden bg-gradient-to-t from-black via-zinc-900 to-zinc-950">
-                            <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
+                    <div class="rounded-3xl overflow-hidden bg-[#081611] border-2 border-[#22E57A]/35 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
+                        <div class="relative overflow-hidden bg-[#050C09]">
+                            <img loading="eager" decoding="async"
+                                src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
                                 alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
-                                class="w-full h-[480px] object-cover object-top opacity-100 hover:scale-105 transition-transform duration-700">
+                                class="w-full aspect-[16/11] object-cover object-top hover:scale-[1.02] transition-transform duration-700">
+                            <div class="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#081611] to-transparent pointer-events-none"></div>
+                        </div>
 
-                            <div class="absolute inset-0 bg-gradient-to-t from-[#0A0C10] via-transparent to-transparent"></div>
-
-                            <!-- Bottom Floating Credential -->
-                            <div class="absolute bottom-4 left-4 right-4 p-5 rounded-2xl bg-black/85 backdrop-blur-md border border-white/15 space-y-2">
-                                <div class="flex items-center justify-between">
-                                    <div>
-                                        <h3 class="text-xl font-bold text-white">Dr. Ifeanyi Chukwuma Odii</h3>
-                                        <p class="text-xs text-amber-400 font-semibold tracking-wide">"Anyichuks" • PDP Gubernatorial Candidate 2027</p>
-                                    </div>
-                                    <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-400 text-[10px] font-extrabold uppercase tracking-wider">
-                                        Verified Leadership
-                                    </span>
+                        <!-- Clean Solid Credential Block Below Photo (Zero Overlap!) -->
+                        <div class="p-5 sm:p-6 bg-[#081611] border-t border-white/10 space-y-3.5">
+                            <div class="flex items-start justify-between gap-3">
+                                <div>
+                                    <h3 class="text-xl font-extrabold text-white tracking-tight">Dr. Ifeanyi Chukwuma Odii</h3>
+                                    <p class="text-xs text-amber-400 font-bold tracking-wide mt-0.5">"Anyichuks" • PDP Gubernatorial Candidate 2027</p>
                                 </div>
-                                <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10 text-[11px] text-gray-300">
-                                    <div>• Built 140+ Free Modern Homes</div>
-                                    <div>• 1,000+ Full University Grants</div>
-                                    <div>• Orient Global & Ultimus CEO</div>
-                                    <div>• 20+ Years Proven Enterprise</div>
-                                </div>
+                                <span class="px-2.5 py-1 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/45 text-[#22E57A] text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                                    ✓ Verified
+                                </span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-3 border-t border-white/10 text-xs text-zinc-200 font-medium">
+                                <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] shrink-0"></span>Built 140+ Free Modern Homes</div>
+                                <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-[#22E57A] shrink-0"></span>1,000+ Full University Grants</div>
+                                <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>Orient Global &amp; Ultimus CEO</div>
+                                <div class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span>20+ Years Proven Enterprise</div>
                             </div>
                         </div>
                     </div>
@@ -534,18 +500,18 @@
         </div>
     </section>
 
-    <!-- SECTION NAV STICKY SUB-BAR -->
-    <div class="border-y border-white/10 bg-[#0F121A]/95 backdrop-blur-md sticky top-20 z-30 overflow-x-auto py-3 px-4">
+    <!-- SECTION QUICK-JUMP BAR (Clean Non-Colliding Dark Emerald Strip) -->
+    <div class="border-y border-[#22E57A]/15 bg-[#07140F] overflow-x-auto py-3.5 px-4">
         <div class="max-w-7xl mx-auto flex items-center justify-between gap-4 min-w-[760px]">
             <div class="flex items-center gap-2 text-xs font-extrabold text-amber-400 tracking-wider">
-                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse"></span>
                 THE 4 STRATEGIC CAMPAIGN PILLARS:
             </div>
-            <div class="flex items-center gap-4 text-xs font-semibold text-gray-300">
-                <a href="#pillar-war-room" class="hover:text-amber-400 transition-colors py-1 px-3 rounded-lg hover:bg-white/5">Pillar 1: Media Intelligence & Defense</a>
-                <a href="#pillar-ai-townhall" class="hover:text-amber-400 transition-colors py-1 px-3 rounded-lg hover:bg-white/5">Pillar 2: AI Town Hall & WhatsApp</a>
-                <a href="#pillar-manifesto" class="hover:text-amber-400 transition-colors py-1 px-3 rounded-lg hover:bg-white/5">Pillar 3: Governance Blueprint</a>
-                <a href="#pillar-ambassadors" class="hover:text-amber-400 transition-colors py-1 px-3 rounded-lg hover:bg-white/5">Pillar 4: Ambassadors Club</a>
+            <div class="flex items-center gap-3 text-xs font-bold text-zinc-200">
+                <a href="#pillar-war-room" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">01. Media Intelligence &amp; Defense</a>
+                <a href="#pillar-ai-townhall" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">02. AI Town Hall &amp; WhatsApp</a>
+                <a href="#pillar-manifesto" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">03. Governance Blueprint</a>
+                <a href="#pillar-ambassadors" class="hover:text-[#22E57A] transition-colors py-1.5 px-3 rounded-lg hover:bg-white/[0.06]">04. Ambassadors Club</a>
             </div>
         </div>
     </div>
@@ -553,7 +519,7 @@
     <!-- ========================================================================= -->
     <!-- PILLAR 1: AI MEDIA INTELLIGENCE & CRISIS WAR ROOM -->
     <!-- ========================================================================= -->
-    <section id="pillar-war-room" class="py-24 relative border-b border-white/10 bg-black/40">
+    <section id="pillar-war-room" class="py-20 sm:py-24 relative border-b border-white/10 bg-[#060F0B]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-6">
                 <div>
@@ -655,7 +621,7 @@
     <!-- ========================================================================= -->
     <!-- PILLAR 3: "ASK ANYICHUKS" AI TOWN HALL & WHATSAPP HOTLINE -->
     <!-- ========================================================================= -->
-    <section id="pillar-ai-townhall" class="py-24 relative border-b border-white/10">
+    <section id="pillar-ai-townhall" class="py-20 sm:py-24 relative border-b border-white/10 bg-[#050C09]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
                 <!-- Left: Chat UI connected to /api/ai-chat -->
@@ -795,7 +761,7 @@
     <!-- ========================================================================= -->
     <!-- PILLAR 3: STRATEGIC GOVERNANCE BLUEPRINT & PHILANTHROPY PROOF MAP -->
     <!-- ========================================================================= -->
-    <section id="pillar-manifesto" class="py-24 relative border-b border-white/10 bg-black/30">
+    <section id="pillar-manifesto" class="py-20 sm:py-24 relative border-b border-white/10 bg-[#060F0B]">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-3xl mx-auto mb-16 space-y-4">
                 <div class="inline-flex items-center gap-2 text-amber-400 text-xs font-extrabold uppercase tracking-widest">
@@ -945,7 +911,7 @@
     <!-- ========================================================================= -->
     <!-- PILLAR 4: AMBASSADORS CLUB -->
     <!-- ========================================================================= -->
-    <section id="pillar-ambassadors" class="py-24 relative border-b border-white/10">
+    <section id="pillar-ambassadors" class="py-20 sm:py-24 relative border-b border-white/10 bg-[#050C09]">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="space-y-8">
                 <div>
@@ -1113,7 +1079,7 @@
 
 
     <!-- FOOTER -->
-    <footer class="bg-black border-t border-white/10 py-12 text-center text-xs text-gray-500 space-y-4">
+    <footer class="bg-[#040907] border-t border-[#22E57A]/15 py-12 text-center text-xs text-zinc-400 space-y-4">
         <div class="flex items-center justify-center gap-3">
             <span class="font-serif font-black text-amber-400 text-sm">ANYI GA EMEYA 2027</span>
             <span>•</span>
@@ -1665,7 +1631,7 @@
                 }
             });
     </script>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=4"></script>
     <script>
         if (window.bindEbonyiLocationCascade) {
             window.bindEbonyiLocationCascade({
