@@ -245,12 +245,17 @@
                         </label>
                     </div>
                     <div id="agent-entry-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
-                    <div id="agent-preview-wrap" class="hidden p-2.5 rounded-2xl bg-black/55 border border-[#22E57A]/35 flex items-center gap-3">
-                        <img id="agent-preview-img" src="" alt="Scanned Agent Sheet" onclick="window.openSheetLightbox(this.src)" class="w-24 h-24 rounded-xl object-cover border border-white/15 cursor-pointer shrink-0">
-                        <div class="text-xs space-y-1 min-w-0">
-                            <div class="font-extrabold text-[#22E57A]">Attached Agent Form EC8A Preview</div>
-                            <div class="text-[11px] text-zinc-300">Tap thumbnail to zoom fullscreen while confirming numbers below.</div>
+                    <div id="agent-preview-wrap" class="hidden p-2.5 rounded-2xl bg-black/55 border border-[#22E57A]/35 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <img id="agent-preview-img" src="" alt="Scanned Agent Sheet" onclick="window.openSheetLightbox(this.src)" class="w-24 h-24 rounded-xl object-cover border border-white/15 cursor-pointer shrink-0">
+                            <div class="text-xs space-y-1 min-w-0">
+                                <div class="font-extrabold text-[#22E57A]">Attached Agent Form EC8A Preview</div>
+                                <div class="text-[11px] text-zinc-300">Tap thumbnail to zoom fullscreen while confirming numbers below.</div>
+                            </div>
                         </div>
+                        <button type="button" onclick="window.clearScannedPreview('agent')" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-bold cursor-pointer shrink-0">
+                            ✕ Remove
+                        </button>
                     </div>
 
                     <form id="admin-agent-form" class="space-y-3">
@@ -390,12 +395,17 @@
                         </label>
                     </div>
                     <div id="inec-entry-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
-                    <div id="inec-preview-wrap" class="hidden p-2.5 rounded-2xl bg-black/55 border border-cyan-400/35 flex items-center gap-3">
-                        <img id="inec-preview-img" src="" alt="Scanned INEC Sheet" onclick="window.openSheetLightbox(this.src)" class="w-24 h-24 rounded-xl object-cover border border-white/15 cursor-pointer shrink-0">
-                        <div class="text-xs space-y-1 min-w-0">
-                            <div class="font-extrabold text-cyan-300">Attached Official INEC Sheet Preview</div>
-                            <div class="text-[11px] text-zinc-300">This photo will be saved in the INEC Ledger. Tap thumbnail to zoom.</div>
+                    <div id="inec-preview-wrap" class="hidden p-2.5 rounded-2xl bg-black/55 border border-cyan-400/35 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <img id="inec-preview-img" src="" alt="Scanned INEC Sheet" onclick="window.openSheetLightbox(this.src)" class="w-24 h-24 rounded-xl object-cover border border-white/15 cursor-pointer shrink-0">
+                            <div class="text-xs space-y-1 min-w-0">
+                                <div class="font-extrabold text-cyan-300">Attached Official INEC Sheet Preview</div>
+                                <div class="text-[11px] text-zinc-300">This photo will be saved in the INEC Ledger. Tap thumbnail to zoom.</div>
+                            </div>
                         </div>
+                        <button type="button" onclick="window.clearScannedPreview('inec')" class="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[11px] font-bold cursor-pointer shrink-0">
+                            ✕ Remove
+                        </button>
                     </div>
 
                     <form id="admin-inec-form" class="space-y-3">
@@ -717,7 +727,7 @@
                             <td class="px-2.5 py-2.5 text-right font-mono-num text-sky-300">${pu.agent ? fmt(pu.agent.apc) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-right font-mono-num ${pu.has_discrepancy ? 'text-rose-300 font-black' : 'text-cyan-300'}">${pu.inec ? fmt(pu.inec.pdp) : '—'}</td>
                             <td class="px-2.5 py-2.5 text-center">
-                                ${pu.agent && pu.agent.sheet_image_path ? `<button type="button" data-src="${esc(pu.agent.sheet_image_path)}" onclick="window.openSheetLightbox(this.dataset.src)" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white cursor-pointer">View</button>` : '—'}
+                                ${pu.agent ? `<div class="inline-flex items-center gap-1">${pu.agent.sheet_image_path ? `<button type="button" data-src="${esc(pu.agent.sheet_image_path)}" onclick="window.openSheetLightbox(this.dataset.src)" class="px-2 py-1 rounded bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white cursor-pointer">View</button>` : ''}<button type="button" data-id="${pu.agent.id}" data-label="${esc(pu.full_label)}" onclick="window.deleteAgentSheet(Number(this.dataset.id), this.dataset.label)" title="Delete uploaded result &amp; photo" class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500/35 text-rose-200 text-[10px] font-bold cursor-pointer">🗑</button></div>` : '—'}
                             </td>
                         </tr>
                     `;
@@ -758,6 +768,9 @@
                             </button>
                             <button type="button" onclick="window.verifyQueuedSheet(${q.id})" class="flex-1 py-1.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-[11px] font-extrabold cursor-pointer">
                                 ✓ Verify &amp; Count Live
+                            </button>
+                            <button type="button" data-id="${q.id}" data-label="${esc(q.lga + ' • ' + q.ward + ' • ' + q.polling_unit)}" onclick="window.deleteAgentSheet(Number(this.dataset.id), this.dataset.label)" class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/40 border border-rose-500/45 text-rose-200 text-[11px] font-extrabold cursor-pointer" title="Delete erroneous upload">
+                                🗑 Delete
                             </button>
                         </div>
                     </div>
@@ -904,6 +917,31 @@
                 });
                 if (res.ok) {
                     await window.refreshWarRoom(true);
+                }
+            };
+
+            window.deleteAgentSheet = async function (id, label) {
+                if (!confirm(`Permanently delete this uploaded Form EC8A sheet${label ? ' (' + label + ')' : ''} and its image file?`)) return;
+                const res = await fetch(`/api/admin/election/ec8a/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.ok) {
+                    await window.refreshWarRoom(true);
+                }
+            };
+
+            window.clearScannedPreview = function (target) {
+                if (target === 'agent') {
+                    lastAgentFile = null;
+                    document.getElementById('agent-preview-wrap')?.classList.add('hidden');
+                    const img = document.getElementById('agent-preview-img');
+                    if (img) img.src = '';
+                } else {
+                    lastInecFile = null;
+                    document.getElementById('inec-preview-wrap')?.classList.add('hidden');
+                    const img = document.getElementById('inec-preview-img');
+                    if (img) img.src = '';
                 }
             };
 
