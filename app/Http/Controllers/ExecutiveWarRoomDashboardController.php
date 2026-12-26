@@ -98,10 +98,36 @@ class ExecutiveWarRoomDashboardController extends Controller
         ]);
     }
 
+    private function resolveWarRoomPassword(): string
+    {
+        if (!app()->runningUnitTests()) {
+            $envFile = base_path('.env');
+            if (is_file($envFile) && is_readable($envFile)) {
+                $lines = @file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+                foreach ($lines as $line) {
+                    $trimmed = trim($line);
+                    if (str_starts_with($trimmed, '#') || !str_starts_with($trimmed, 'WAR_ROOM_PASSWORD=')) {
+                        continue;
+                    }
+                    $val = trim(substr($trimmed, strlen('WAR_ROOM_PASSWORD=')));
+                    if (strlen($val) >= 2 && (
+                        ($val[0] === '"' && $val[strlen($val) - 1] === '"') ||
+                        ($val[0] === "'" && $val[strlen($val) - 1] === "'")
+                    )) {
+                        $val = substr($val, 1, -1);
+                    }
+                    return $val;
+                }
+            }
+        }
+
+        return (string) config('services.war_room.password', '');
+    }
+
     public function authenticate(Request $request)
     {
         $password = (string) $request->input('password', '');
-        $correctPassword = (string) config('services.war_room.password', '');
+        $correctPassword = $this->resolveWarRoomPassword();
         $next = $this->sanitizeNextPath((string) $request->input('next', '/admin/war-room'));
 
         if ($correctPassword !== '' && hash_equals($correctPassword, $password)) {

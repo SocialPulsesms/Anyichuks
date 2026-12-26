@@ -55,9 +55,13 @@ return [
             if (file_exists(base_path('.env'))) {
                 $lines = file(base_path('.env'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
                 foreach ($lines as $line) {
-                    if (str_starts_with(trim($line), 'ADMIN_PASSWORD=')) {
-                        $parts = explode('=', $line, 2);
-                        return trim($parts[1] ?? '', "\"' ");
+                    $t = trim($line);
+                    if (str_starts_with($t, 'ADMIN_PASSWORD=')) {
+                        $val = trim(substr($t, strlen('ADMIN_PASSWORD=')));
+                        if (strlen($val) >= 2 && (($val[0] === '"' && $val[strlen($val) - 1] === '"') || ($val[0] === "'" && $val[strlen($val) - 1] === "'"))) {
+                            return substr($val, 1, -1);
+                        }
+                        return $val;
                     }
                 }
             }
@@ -70,9 +74,13 @@ return [
             if (file_exists(base_path('.env'))) {
                 $lines = file(base_path('.env'), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
                 foreach ($lines as $line) {
-                    if (str_starts_with(trim($line), 'WAR_ROOM_PASSWORD=')) {
-                        $parts = explode('=', $line, 2);
-                        return trim($parts[1] ?? '', "\"' ");
+                    $t = trim($line);
+                    if (str_starts_with($t, 'WAR_ROOM_PASSWORD=')) {
+                        $val = trim(substr($t, strlen('WAR_ROOM_PASSWORD=')));
+                        if (strlen($val) >= 2 && (($val[0] === '"' && $val[strlen($val) - 1] === '"') || ($val[0] === "'" && $val[strlen($val) - 1] === "'"))) {
+                            return substr($val, 1, -1);
+                        }
+                        return $val;
                     }
                 }
             }
