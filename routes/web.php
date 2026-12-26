@@ -297,6 +297,7 @@ Route::post('/api/contacts/{id}/reply', function (Request $request, $id) {
 // --- EXECUTIVE HEADQUARTERS & MEDIA INTELLIGENCE ROUTES ---
 use App\Http\Controllers\CommunityFeedController;
 use App\Http\Controllers\ElectionWarRoomController;
+use App\Http\Controllers\ExecutiveWarRoomDashboardController;
 use App\Http\Controllers\MediaIntelligenceController;
 use App\Http\Controllers\PressController;
 use App\Http\Controllers\ExecutiveSearchController;
@@ -340,6 +341,16 @@ Route::post('/api/admin/election/ec8a/{id}/toggle-verify', [ElectionWarRoomContr
 Route::delete('/api/admin/election/ec8a/{id}', [ElectionWarRoomController::class, 'adminDeleteEc8a']);
 Route::post('/api/admin/election/incidents/{id}/status', [ElectionWarRoomController::class, 'adminUpdateIncidentStatus']);
 Route::delete('/api/admin/election/incidents/{id}', [ElectionWarRoomController::class, 'adminDeleteIncident']);
+
+// Executive Side-by-Side Election War Room & Official INEC IReV Monitor (Password-Protected Admin Only)
+Route::get('/admin/war-room', [ExecutiveWarRoomDashboardController::class, 'index']);
+Route::get('/api/admin/war-room/state', [ExecutiveWarRoomDashboardController::class, 'liveState']);
+Route::get('/api/admin/war-room/drilldown', [ExecutiveWarRoomDashboardController::class, 'drilldown']);
+Route::post('/api/admin/war-room/verify/{id}', [ExecutiveWarRoomDashboardController::class, 'verifyAgentSheet']);
+Route::post('/api/admin/war-room/agent-entry', [ExecutiveWarRoomDashboardController::class, 'storeAdminAgentResult']);
+Route::post('/api/admin/war-room/inec-entry', [ExecutiveWarRoomDashboardController::class, 'storeInecResult']);
+Route::delete('/api/admin/war-room/inec-entry/{id}', [ExecutiveWarRoomDashboardController::class, 'deleteInecResult']);
+Route::post('/api/admin/war-room/scan-ec8a', [ExecutiveWarRoomDashboardController::class, 'scanEc8a'])->middleware('throttle:20,1');
 
 Route::get('/press', [PressController::class, 'index']);
 Route::get('/press/download/{id}', [PressController::class, 'downloadAsset']);

@@ -67,6 +67,10 @@
                 <span class="text-white/20">|</span>
                 <nav class="hidden md:flex items-center gap-6 text-sm">
                     <a href="/contacts-dashboard" class="text-amber-400 border-b-2 border-amber-400 pb-1 font-bold">Contact Inquiries</a>
+                    <a href="/admin/war-room" class="text-emerald-400 hover:text-emerald-300 font-extrabold transition-colors flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span>Election War Room</span>
+                    </a>
                     <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium transition-colors">Media Intelligence</a>
                     <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium transition-colors">System Health</a>
                 </nav>
@@ -91,10 +95,11 @@
     </header>
 
     <!-- Mobile Nav Bar -->
-    <div class="relative z-10 md:hidden bg-black/60 border-b border-white/10 px-6 py-3 flex justify-around text-xs">
-        <a href="/contacts-dashboard" class="text-amber-400 font-bold">Contact Inquiries</a>
-        <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium">Media Intelligence</a>
-        <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium">System Health</a>
+    <div class="relative z-10 md:hidden bg-black/60 border-b border-white/10 px-4 py-3 flex justify-around text-xs gap-2 flex-wrap">
+        <a href="/contacts-dashboard" class="text-amber-400 font-bold">CRM</a>
+        <a href="/admin/war-room" class="text-emerald-400 font-extrabold">🏛️ War Room</a>
+        <a href="/admin/media-intelligence" class="text-gray-400 hover:text-white font-medium">Media Intel</a>
+        <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium">Health</a>
     </div>
 
 
@@ -110,6 +115,11 @@
             
             <!-- Quick Stats Badges -->
             <div class="flex flex-wrap items-center gap-3">
+                <a href="/admin/war-room"
+                    class="px-4 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#04120B] font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/25 flex items-center gap-2 transition-all">
+                    <span class="w-2 h-2 rounded-full bg-[#04120B] animate-ping"></span>
+                    <span>Open Side-by-Side Election War Room &rarr;</span>
+                </a>
                 <div class="bg-amber-500/10 border border-amber-400/30 px-4 py-2 rounded-2xl flex items-center gap-2.5 shadow-md">
                     <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span>
                     <span class="text-xs font-semibold text-gray-300">Campaign Volunteers: <span id="stats-volunteers-count" class="font-bold text-amber-400 text-sm ml-1">{{ count($volunteers ?? []) }}</span></span>
