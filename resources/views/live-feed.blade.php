@@ -565,8 +565,14 @@
                                 @endforeach
                             </select>
                         </div>
-                        <input type="text" id="reg-ward" maxlength="100" placeholder="Ward / Polling Unit (optional)"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                        <div class="space-y-2">
+                            <select id="reg-ward"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                                <option value="">Select Ward / Community (optional)</option>
+                            </select>
+                            <input type="text" id="reg-ward-other" maxlength="100" placeholder="Enter your community / ward name"
+                                class="hidden w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-[#22E57A]">
+                        </div>
                         <button type="submit" id="member-register-btn"
                             class="w-full py-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
                             Register &amp; Unlock Go Live &rarr;
@@ -1820,7 +1826,7 @@
                             phone: document.getElementById('reg-phone').value.trim(),
                             email: document.getElementById('reg-email').value.trim() || undefined,
                             lga: document.getElementById('reg-lga').value,
-                            ward: document.getElementById('reg-ward').value.trim() || undefined,
+                            ward: (window.getSelectedWardValue ? window.getSelectedWardValue('reg-ward', 'reg-ward-other') : document.getElementById('reg-ward').value.trim()) || undefined,
                         }),
                     });
                     const data = await res.json().catch(() => ({}));
@@ -2761,6 +2767,12 @@
                 }
             }, 15000);
         })();
+    </script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=1"></script>
+    <script>
+        if (window.bindEbonyiWardDropdown) {
+            window.bindEbonyiWardDropdown('reg-lga', 'reg-ward', 'reg-ward-other');
+        }
     </script>
 </body>
 </html>

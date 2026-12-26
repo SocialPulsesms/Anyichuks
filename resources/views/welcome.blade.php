@@ -2248,8 +2248,12 @@
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Ward / Community</label>
-                            <input type="text" id="v-ward" placeholder="e.g. Kpirikpiri Ward"
-                                class="w-full px-4 py-2.5 bg-black/50 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none transition-colors">
+                            <select id="v-ward" disabled
+                                class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none transition-colors disabled:opacity-60">
+                                <option value="">Select LGA first</option>
+                            </select>
+                            <input type="text" id="v-ward-other" placeholder="Enter your community / ward name"
+                                class="hidden mt-2 w-full px-4 py-2.5 bg-black/50 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none transition-colors">
                         </div>
                     </div>
 
@@ -2403,7 +2407,7 @@
                 phone: document.getElementById('v-phone').value.trim(),
                 email: document.getElementById('v-email').value.trim(),
                 lga: document.getElementById('v-lga').value,
-                ward: document.getElementById('v-ward').value.trim(),
+                ward: window.getSelectedWardValue ? window.getSelectedWardValue('v-ward', 'v-ward-other') : document.getElementById('v-ward').value.trim(),
                 role: document.getElementById('v-role').value
             };
 
@@ -3270,6 +3274,12 @@
             </div>
         </div>
     </div>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=1"></script>
+    <script>
+        if (window.bindEbonyiWardDropdown) {
+            window.bindEbonyiWardDropdown('v-lga', 'v-ward', 'v-ward-other');
+        }
+    </script>
 </body>
 
 </html>

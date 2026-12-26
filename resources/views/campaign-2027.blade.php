@@ -1004,9 +1004,10 @@
                             <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">Ebonyi LGA *</label>
                             <select id="amb-lga" required
                                 class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none">
+                                <option value="" disabled selected>Select LGA</option>
                                 <option value="Abakaliki">Abakaliki</option>
                                 <option value="Afikpo North">Afikpo North</option>
-                                <option value="Afikpo South">Afikpo South (Edda)</option>
+                                <option value="Afikpo South (Edda)">Afikpo South (Edda)</option>
                                 <option value="Ebonyi">Ebonyi</option>
                                 <option value="Ezza North">Ezza North</option>
                                 <option value="Ezza South">Ezza South</option>
@@ -1017,12 +1018,17 @@
                                 <option value="Ohaozara">Ohaozara</option>
                                 <option value="Ohaukwu">Ohaukwu</option>
                                 <option value="Onicha">Onicha</option>
+                                <option value="Diaspora">Diaspora / Outside Ebonyi</option>
                             </select>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">Ward / Community</label>
-                            <input type="text" id="amb-ward" placeholder="e.g. Kpirikpiri Ward"
-                                class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none">
+                            <select id="amb-ward" disabled
+                                class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none disabled:opacity-60">
+                                <option value="">Select LGA first</option>
+                            </select>
+                            <input type="text" id="amb-ward-other" placeholder="Enter your community / ward name"
+                                class="hidden mt-2 w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none">
                         </div>
                     </div>
 
@@ -1505,7 +1511,7 @@
                 name: document.getElementById('amb-name').value.trim(),
                 phone: document.getElementById('amb-phone').value.trim(),
                 lga: document.getElementById('amb-lga').value,
-                ward: document.getElementById('amb-ward').value.trim(),
+                ward: window.getSelectedWardValue ? window.getSelectedWardValue('amb-ward', 'amb-ward-other') : document.getElementById('amb-ward').value.trim(),
                 role: document.getElementById('amb-role').value
             };
 
@@ -1524,7 +1530,7 @@
                 document.getElementById('card-badge-id').textContent = regId;
                 document.getElementById('card-name').textContent = payload.name;
                 document.getElementById('card-role').textContent = payload.role;
-                document.getElementById('card-lga').textContent = payload.lga + ' LGA';
+                document.getElementById('card-lga').textContent = payload.lga + (payload.ward ? ' (' + payload.ward + ')' : ' LGA');
 
                 const refLink = `${window.location.origin}/campaign-2027?ref=${encodeURIComponent(regId)}`;
                 document.getElementById('amb-ref-link').value = refLink;
@@ -1647,6 +1653,12 @@
                     });
                 }
             });
+    </script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=1"></script>
+    <script>
+        if (window.bindEbonyiWardDropdown) {
+            window.bindEbonyiWardDropdown('amb-lga', 'amb-ward', 'amb-ward-other');
+        }
     </script>
 </body>
 
