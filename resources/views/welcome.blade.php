@@ -2258,6 +2258,16 @@
                     </div>
 
                     <div>
+                        <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Official Polling Unit (Optional — 2,946 INEC PUs)</label>
+                        <select id="v-pu"
+                            class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none transition-colors cursor-pointer">
+                            <option value="">Select Ward first to load Polling Units</option>
+                        </select>
+                        <input type="text" id="v-pu-other" maxlength="140" placeholder="Enter Polling Unit name or INEC code"
+                            class="hidden mt-2 w-full px-4 py-2.5 bg-black/50 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none transition-colors">
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-bold text-gray-300 uppercase tracking-wider mb-1.5">Preferred Campaign Role *</label>
                         <select id="v-role" required
                             class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none transition-colors">
@@ -2408,6 +2418,7 @@
                 email: document.getElementById('v-email').value.trim(),
                 lga: document.getElementById('v-lga').value,
                 ward: window.getSelectedWardValue ? window.getSelectedWardValue('v-ward', 'v-ward-other') : document.getElementById('v-ward').value.trim(),
+                polling_unit: window.getSelectedPollingUnitValue ? window.getSelectedPollingUnitValue('v-pu', 'v-pu-other') : '',
                 role: document.getElementById('v-role').value
             };
 
@@ -3274,10 +3285,17 @@
             </div>
         </div>
     </div>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=2"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
-        if (window.bindEbonyiWardDropdown) {
-            window.bindEbonyiWardDropdown('v-lga', 'v-ward', 'v-ward-other');
+        if (window.bindEbonyiLocationCascade) {
+            window.bindEbonyiLocationCascade({
+                lgaId: 'v-lga',
+                wardId: 'v-ward',
+                wardOtherId: 'v-ward-other',
+                puId: 'v-pu',
+                puOtherId: 'v-pu-other',
+                puPlaceholder: 'Select Ward first (2,946 Official PUs)'
+            });
         }
     </script>
 </body>

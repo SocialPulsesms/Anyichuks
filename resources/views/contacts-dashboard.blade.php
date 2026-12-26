@@ -215,6 +215,9 @@
                                             @if(!empty($vol['ward']))
                                                 <span class="text-gray-400 block text-[10px] mt-1">{{ $vol['ward'] }}</span>
                                             @endif
+                                            @if(!empty($vol['polling_unit']))
+                                                <span class="text-emerald-300/90 block text-[10px] mt-0.5">{{ $vol['polling_unit'] }}</span>
+                                            @endif
                                         </td>
                                         <td class="p-4 text-gray-300">{{ $vol['role'] ?? 'Volunteer' }}</td>
                                         <td class="p-4 text-gray-400 text-[11px]">{{ !empty($vol['created_at']) ? date('M d, Y h:ia', strtotime($vol['created_at'])) : 'Recent' }}</td>
@@ -780,7 +783,7 @@
         // --- EXPORT VOLUNTEERS TO CSV ---
         const VOLUNTEERS_EXPORT_DATA = @json($volunteers ?? []);
         function exportVolunteersCsv() {
-            const headers = ['Registration ID', 'Full Name', 'Phone / WhatsApp', 'Email', 'LGA', 'Ward', 'Role', 'Registered At'];
+            const headers = ['Registration ID', 'Full Name', 'Phone / WhatsApp', 'Email', 'LGA', 'Ward', 'Polling Unit', 'Role', 'Registered At'];
             const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
             const lines = [headers.map(esc).join(',')];
             VOLUNTEERS_EXPORT_DATA.forEach(v => {
@@ -791,6 +794,7 @@
                     v.email || '',
                     v.lga || '',
                     v.ward || '',
+                    v.polling_unit || '',
                     v.role || '',
                     v.created_at || ''
                 ].map(esc).join(','));

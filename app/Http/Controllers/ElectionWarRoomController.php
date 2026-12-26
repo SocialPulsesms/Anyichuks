@@ -16,6 +16,24 @@ class ElectionWarRoomController extends Controller
 {
     public const PULSE_CACHE_KEY = 'election_lga_pulse_v1';
     public const EC8A_CACHE_VER_KEY = 'election_ec8a_ver';
+    public const TOTAL_OFFICIAL_PUS = 2946;
+
+    public const OFFICIAL_PUS_BY_LGA = [
+        'Abakaliki' => 297,
+        'Afikpo North' => 199,
+        'Afikpo South' => 160,
+        'Afikpo South (Edda)' => 160,
+        'Ebonyi' => 229,
+        'Ezza North' => 207,
+        'Ezza South' => 189,
+        'Ikwo' => 308,
+        'Ishielu' => 243,
+        'Ivo' => 124,
+        'Izzi' => 299,
+        'Ohaozara' => 170,
+        'Ohaukwu' => 304,
+        'Onicha' => 217,
+    ];
 
     public const INCIDENT_TYPES = [
         'BVAS_FAILURE' => 'BVAS / Accreditation Failure',
@@ -318,6 +336,10 @@ class ElectionWarRoomController extends Controller
                 ])
                 ->values();
 
+            $targetPus = ($lga !== '' && $lga !== 'ALL')
+                ? (self::OFFICIAL_PUS_BY_LGA[$lga] ?? self::TOTAL_OFFICIAL_PUS)
+                : self::TOTAL_OFFICIAL_PUS;
+
             return [
                 'status' => 'ok',
                 'tally' => [
@@ -328,6 +350,7 @@ class ElectionWarRoomController extends Controller
                     'total_votes' => $pdp + $apc + $lp + $other,
                     'verified_sheets' => (int) ($agg->verified_sheets ?? 0),
                     'pending_sheets' => $pendingCount,
+                    'total_official_pus' => $targetPus,
                 ],
                 'results' => $rows,
             ];

@@ -1033,6 +1033,16 @@
                     </div>
 
                     <div>
+                        <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">Official Polling Unit (Optional — 2,946 INEC PUs)</label>
+                        <select id="amb-pu"
+                            class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none cursor-pointer">
+                            <option value="">Select Ward first to load Polling Units</option>
+                        </select>
+                        <input type="text" id="amb-pu-other" maxlength="140" placeholder="Enter Polling Unit name or INEC code"
+                            class="hidden mt-2 w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none">
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-bold text-gray-300 uppercase mb-1.5">Preferred Campaign Role *</label>
                         <select id="amb-role" required
                             class="w-full px-4 py-2.5 bg-black/60 border border-white/15 focus:border-amber-400 rounded-xl text-white text-sm focus:outline-none">
@@ -1512,6 +1522,7 @@
                 phone: document.getElementById('amb-phone').value.trim(),
                 lga: document.getElementById('amb-lga').value,
                 ward: window.getSelectedWardValue ? window.getSelectedWardValue('amb-ward', 'amb-ward-other') : document.getElementById('amb-ward').value.trim(),
+                polling_unit: window.getSelectedPollingUnitValue ? window.getSelectedPollingUnitValue('amb-pu', 'amb-pu-other') : '',
                 role: document.getElementById('amb-role').value
             };
 
@@ -1654,10 +1665,17 @@
                 }
             });
     </script>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=2"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
-        if (window.bindEbonyiWardDropdown) {
-            window.bindEbonyiWardDropdown('amb-lga', 'amb-ward', 'amb-ward-other');
+        if (window.bindEbonyiLocationCascade) {
+            window.bindEbonyiLocationCascade({
+                lgaId: 'amb-lga',
+                wardId: 'amb-ward',
+                wardOtherId: 'amb-ward-other',
+                puId: 'amb-pu',
+                puOtherId: 'amb-pu-other',
+                puPlaceholder: 'Select Ward first (2,946 Official PUs)'
+            });
         }
     </script>
 </body>

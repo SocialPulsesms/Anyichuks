@@ -364,6 +364,7 @@ Route::post('/api/campaign/volunteer', function (Request $request) {
     $email = trim($request->input('email', ''));
     $lga = trim($request->input('lga', ''));
     $ward = trim($request->input('ward', ''));
+    $pollingUnit = mb_substr(trim((string) $request->input('polling_unit', '')), 0, 140);
     $role = trim($request->input('role', 'Grassroots Mobilizer'));
 
     if (empty($name) || empty($phone) || empty($lga)) {
@@ -401,6 +402,7 @@ Route::post('/api/campaign/volunteer', function (Request $request) {
         'email' => $email,
         'lga' => $lga,
         'ward' => $ward,
+        'polling_unit' => $pollingUnit,
         'role' => $role,
         'created_at' => now()->toIso8601String()
     ];

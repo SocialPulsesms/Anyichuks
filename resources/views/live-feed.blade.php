@@ -699,16 +699,26 @@
                     <input type="tel" id="ec8a-phone" maxlength="40" placeholder="Phone / WhatsApp (optional)"
                         class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
                 </div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <select id="ec8a-lga" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
                         @foreach($lgas as $lga)
                             <option value="{{ $lga }}">{{ $lga }}</option>
                         @endforeach
                     </select>
-                    <input type="text" id="ec8a-ward" required maxlength="100" placeholder="Ward *"
-                        class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
-                    <input type="text" id="ec8a-pu" required maxlength="140" placeholder="Polling Unit *"
-                        class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
+                    <div class="space-y-1.5">
+                        <select id="ec8a-ward" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400 cursor-pointer">
+                            <option value="">Select Ward *</option>
+                        </select>
+                        <input type="text" id="ec8a-ward-other" maxlength="100" placeholder="Enter Ward name *"
+                            class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
+                    </div>
+                </div>
+                <div class="space-y-1.5">
+                    <select id="ec8a-pu" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400 cursor-pointer">
+                        <option value="">Select Official Polling Unit *</option>
+                    </select>
+                    <input type="text" id="ec8a-pu-other" maxlength="140" placeholder="Enter Polling Unit name / INEC code *"
+                        class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     <div>
@@ -777,10 +787,20 @@
                     </select>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <input type="text" id="sos-ward" maxlength="100" placeholder="Ward"
-                        class="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
-                    <input type="text" id="sos-pu" maxlength="140" placeholder="Polling Unit Name / Code"
-                        class="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                    <div class="space-y-1.5">
+                        <select id="sos-ward" class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white cursor-pointer">
+                            <option value="">Select Ward (optional)</option>
+                        </select>
+                        <input type="text" id="sos-ward-other" maxlength="100" placeholder="Enter Ward name"
+                            class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                    </div>
+                    <div class="space-y-1.5">
+                        <select id="sos-pu" class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white cursor-pointer">
+                            <option value="">Select Polling Unit (optional)</option>
+                        </select>
+                        <input type="text" id="sos-pu-other" maxlength="140" placeholder="Enter Polling Unit name / code"
+                            class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                    </div>
                 </div>
                 <textarea id="sos-desc" required rows="3" maxlength="1500" placeholder="Describe urgently what is happening at the polling unit..."
                     class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white"></textarea>
@@ -2355,7 +2375,8 @@
                     document.getElementById('bar-apc').style.width = pct(t.apc) + '%';
                     document.getElementById('bar-lp').style.width = pct(t.lp) + '%';
                     document.getElementById('bar-other').style.width = pct(t.other) + '%';
-                    document.getElementById('tally-sheets-meta').textContent = `${t.verified_sheets} verified${t.pending_sheets ? ' • ' + t.pending_sheets + ' pending' : ''}`;
+                    const totalPus = Number(t.total_official_pus || 2946).toLocaleString();
+                    document.getElementById('tally-sheets-meta').textContent = `${t.verified_sheets} / ${totalPus} PUs verified${t.pending_sheets ? ' • ' + t.pending_sheets + ' pending' : ''}`;
 
                     const gal = document.getElementById('ec8a-sheets-gallery');
                     if (gal) {
@@ -2429,8 +2450,8 @@
                             submitter_name: document.getElementById('ec8a-name').value.trim(),
                             submitter_phone: document.getElementById('ec8a-phone').value.trim() || undefined,
                             lga: document.getElementById('ec8a-lga').value,
-                            ward: document.getElementById('ec8a-ward').value.trim(),
-                            polling_unit: document.getElementById('ec8a-pu').value.trim(),
+                            ward: window.getSelectedWardValue ? window.getSelectedWardValue('ec8a-ward', 'ec8a-ward-other') : document.getElementById('ec8a-ward').value.trim(),
+                            polling_unit: window.getSelectedPollingUnitValue ? window.getSelectedPollingUnitValue('ec8a-pu', 'ec8a-pu-other') : document.getElementById('ec8a-pu').value.trim(),
                             sheet_image_path: up.media_path,
                             pdp_votes: Number(document.getElementById('ec8a-pdp').value || 0),
                             apc_votes: Number(document.getElementById('ec8a-apc').value || 0),
@@ -2528,8 +2549,8 @@
                             reporter_phone: document.getElementById('sos-phone').value.trim() || undefined,
                             incident_type: document.getElementById('sos-type').value,
                             lga: document.getElementById('sos-lga').value,
-                            ward: document.getElementById('sos-ward').value.trim() || undefined,
-                            polling_unit: document.getElementById('sos-pu').value.trim() || undefined,
+                            ward: (window.getSelectedWardValue ? window.getSelectedWardValue('sos-ward', 'sos-ward-other') : document.getElementById('sos-ward').value.trim()) || undefined,
+                            polling_unit: (window.getSelectedPollingUnitValue ? window.getSelectedPollingUnitValue('sos-pu', 'sos-pu-other') : document.getElementById('sos-pu').value.trim()) || undefined,
                             description: document.getElementById('sos-desc').value.trim(),
                             evidence_path: evPath,
                             latitude: sosLat ?? undefined,
@@ -2768,10 +2789,26 @@
             }, 15000);
         })();
     </script>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=2"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
-        if (window.bindEbonyiWardDropdown) {
-            window.bindEbonyiWardDropdown('reg-lga', 'reg-ward', 'reg-ward-other');
+        if (window.bindEbonyiLocationCascade) {
+            window.bindEbonyiLocationCascade({ lgaId: 'reg-lga', wardId: 'reg-ward', wardOtherId: 'reg-ward-other' });
+            window.bindEbonyiLocationCascade({
+                lgaId: 'ec8a-lga',
+                wardId: 'ec8a-ward',
+                wardOtherId: 'ec8a-ward-other',
+                puId: 'ec8a-pu',
+                puOtherId: 'ec8a-pu-other',
+                puPlaceholder: 'Select Ward first (2,946 Official PUs)'
+            });
+            window.bindEbonyiLocationCascade({
+                lgaId: 'sos-lga',
+                wardId: 'sos-ward',
+                wardOtherId: 'sos-ward-other',
+                puId: 'sos-pu',
+                puOtherId: 'sos-pu-other',
+                puPlaceholder: 'Select Polling Unit (optional)'
+            });
         }
     </script>
 </body>
