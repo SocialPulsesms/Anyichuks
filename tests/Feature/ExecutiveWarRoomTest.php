@@ -92,4 +92,64 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
     // Delete INEC entry cleans up ledger cleanly
     $admin->deleteJson("/api/admin/war-room/inec-entry/{$inecId}")->assertStatus(200);
     expect(InecOfficialResult::find($inecId))->toBeNull();
+
+    // Regression 1: Non-Ebonyi LGA rejected cleanly with 422
+    $admin->postJson('/api/admin/war-room/agent-entry', [
+        'lga' => 'Diaspora',
+        'ward' => 'Lagos',
+        'polling_unit' => 'PU 001',
+        'pdp_votes' => 10,
+        'apc_votes' => 5,
+    ])->assertStatus(422);
+
+    $admin->postJson('/api/admin/war-room/inec-entry', [
+        'level' => 'LGA',
+        'lga' => 'InvalidLga',
+        'pdp_votes' => 10,
+        'apc_votes' => 5,
+    ])->assertStatus(422);
+
+    // Regression 2: Quote/case-tolerant Ishielu Azuinyaba 'A' drilldown returns actual official PUs
+    $azuDrill = $admin->getJson('/api/admin/war-room/drilldown?lga=Ishielu&ward=' . urlencode("Azuinyaba 'A'"))->assertStatus(200);
+    expect($azuDrill->json('total_official_pus'))->toBeGreaterThan(5);
+
+    // Regression 3: Ward-level INEC prioritizes WARD over PU (ZERO double-counting in drilldown!)
+    $admin->postJson('/api/admin/war-room/inec-entry', [
+        'level' => 'PU',
+        'lga' => 'Onicha',
+        'ward' => 'Obeagu-Isu',
+        'polling_unit' => $puLabel,
+        'pdp_votes' => 450,
+        'apc_votes' => 110,
+    ])->assertStatus(200);
+    $admin->postJson('/api/admin/war-room/inec-entry', [
+        'level' => 'WARD',
+        'lga' => 'Onicha',
+        'ward' => 'Obeagu-Isu',
+        'pdp_votes' => 2500,
+        'apc_votes' => 900,
+    ])->assertStatus(200);
+
+    $wDrill = $admin->getJson('/api/admin/war-room/drilldown?lga=Onicha')->assertStatus(200);
+    $obeagu = collect($wDrill->json('items'))->firstWhere('ward', 'Obeagu-Isu');
+    expect($obeagu['inec_pdp'])->toBe(2500); // NOT 2500 + 450 = 2950!
+
+    // Regression 4: Legacy CRM toggle-verify also enforces single-verified-PU uniqueness!
+    $dupPending = ElectionResult::create([
+        'submitter_name' => 'Second Agent',
+        'lga' => 'Onicha (Onicha Igboeze)',
+        'ward' => 'Obeagu-Isu',
+        'polling_unit' => 'PU 001 — Obeagu School (11/13/08/001)',
+        'sheet_image_path' => '/images/landing-profile.png',
+        'pdp_votes' => 460,
+        'apc_votes' => 110,
+        'lp_votes' => 20,
+        'other_votes' => 5,
+        'total_accredited' => 600,
+        'is_verified' => false,
+    ]);
+    $admin->postJson("/api/admin/election/ec8a/{$dupPending->id}/toggle-verify")
+        ->assertStatus(200)
+        ->assertJsonPath('is_verified', true);
+    expect(ElectionResult::where('is_verified', true)->count())->toBe(1);
 });

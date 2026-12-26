@@ -406,24 +406,34 @@ class ElectionWarRoomController extends Controller
 
         $isAdmin = session('admin_logged_in') === true;
 
-        $result = ElectionResult::create([
-            'movement_member_id' => $member?->id,
-            'submitter_name' => trim($validated['submitter_name']),
-            'submitter_phone' => isset($validated['submitter_phone']) ? trim((string) $validated['submitter_phone']) : null,
-            'lga' => trim($validated['lga']),
-            'ward' => trim($validated['ward']),
-            'polling_unit' => trim($validated['polling_unit']),
-            'sheet_image_path' => $rawPath,
-            'pdp_votes' => (int) $validated['pdp_votes'],
-            'apc_votes' => (int) $validated['apc_votes'],
-            'lp_votes' => (int) ($validated['lp_votes'] ?? 0),
-            'other_votes' => (int) ($validated['other_votes'] ?? 0),
-            'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
-            'notes' => isset($validated['notes']) ? trim((string) $validated['notes']) : null,
-            'is_verified' => $isAdmin,
-            'verified_at' => $isAdmin ? now() : null,
-            'ip_hash' => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
-        ]);
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($isAdmin, $member, $validated, $rawPath, $request) {
+            if ($isAdmin) {
+                ExecutiveWarRoomDashboardController::unverifyDuplicatePu(
+                    trim($validated['lga']),
+                    trim($validated['ward']),
+                    trim($validated['polling_unit'])
+                );
+            }
+
+            return ElectionResult::create([
+                'movement_member_id' => $member?->id,
+                'submitter_name' => trim($validated['submitter_name']),
+                'submitter_phone' => isset($validated['submitter_phone']) ? trim((string) $validated['submitter_phone']) : null,
+                'lga' => trim($validated['lga']),
+                'ward' => trim($validated['ward']),
+                'polling_unit' => trim($validated['polling_unit']),
+                'sheet_image_path' => $rawPath,
+                'pdp_votes' => (int) $validated['pdp_votes'],
+                'apc_votes' => (int) $validated['apc_votes'],
+                'lp_votes' => (int) ($validated['lp_votes'] ?? 0),
+                'other_votes' => (int) ($validated['other_votes'] ?? 0),
+                'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
+                'notes' => isset($validated['notes']) ? trim((string) $validated['notes']) : null,
+                'is_verified' => $isAdmin,
+                'verified_at' => $isAdmin ? now() : null,
+                'ip_hash' => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
+            ]);
+        });
 
         self::bumpEc8aCache();
 
@@ -441,13 +451,28 @@ class ElectionWarRoomController extends Controller
         if (session('admin_logged_in') !== true) {
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
-        $row = ElectionResult::find($id);
+        $row = \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
+            $rec = ElectionResult::lockForUpdate()->find($id);
+            if (!$rec) {
+                return null;
+            }
+            $willVerify = !$rec->is_verified;
+            if ($willVerify) {
+                ExecutiveWarRoomDashboardController::unverifyDuplicatePu(
+                    (string) $rec->lga,
+                    (string) $rec->ward,
+                    (string) $rec->polling_unit,
+                    $rec->id
+                );
+            }
+            $rec->is_verified = $willVerify;
+            $rec->verified_at = $willVerify ? now() : null;
+            $rec->save();
+            return $rec;
+        });
         if (!$row) {
             return response()->json(['error' => 'Form EC8A entry not found.'], 404);
         }
-        $row->is_verified = !$row->is_verified;
-        $row->verified_at = $row->is_verified ? now() : null;
-        $row->save();
 
         self::bumpEc8aCache();
 

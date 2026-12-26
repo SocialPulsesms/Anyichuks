@@ -268,6 +268,9 @@ class ExecutiveWarRoomDashboardController extends Controller
                     'inec_apc' => $iApc,
                     'apc_diff' => $apcDiff,
                     'total_diff' => $totalDiff,
+                    'agent_verified_pus' => $a['verified_pus'],
+                    'official_pus' => $meta['pus'],
+                    'is_partial_agent' => ($a['verified_pus'] < $meta['pus']),
                 ];
             }
 
@@ -423,13 +426,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             ? (json_decode((string) file_get_contents($jsonPath), true) ?: [])
             : [];
 
-        $lgaAliases = [$lga];
-        if ($lga === 'Afikpo South (Edda)') {
-            $lgaAliases[] = 'Afikpo South';
-        }
-        if ($lga === 'Onicha') {
-            $lgaAliases[] = 'Onicha (Onicha Igboeze)';
-        }
+        $lgaAliases = self::lgaAliases($lga);
 
         $agentRows = Schema::hasTable('election_results')
             ? ElectionResult::whereIn('lga', $lgaAliases)->orderByDesc('is_verified')->orderByDesc('created_at')->get()
@@ -441,12 +438,14 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         // LEVEL 3: Polling Units inside a specific Ward
         if ($wardFilter !== '') {
-            $officialPus = $officialTree[$wardFilter] ?? [];
-            $wardLower = strtolower($wardFilter);
+            $resolvedWardKey = $this->resolveOfficialWardKey($officialTree, $wardFilter);
+            $officialPus = $resolvedWardKey !== null ? ($officialTree[$resolvedWardKey] ?? []) : [];
+            $wardCanon = $resolvedWardKey ?? $wardFilter;
+            $wardNorm = self::normalizeWardKey($wardCanon);
 
             $agentByPu = [];
             foreach ($agentRows as $r) {
-                if (strtolower(trim((string) $r->ward)) !== $wardLower) {
+                if (self::normalizeWardKey((string) $r->ward) !== $wardNorm) {
                     continue;
                 }
                 $puStr = trim((string) $r->polling_unit);
@@ -465,7 +464,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                 if (strtoupper((string) $ir->level) !== 'PU') {
                     continue;
                 }
-                if (strtolower(trim((string) $ir->ward)) !== $wardLower) {
+                if (self::normalizeWardKey((string) $ir->ward) !== $wardNorm) {
                     continue;
                 }
                 $puStr = trim((string) $ir->polling_unit);
@@ -529,7 +528,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
             // Include any custom/unmatched agent PU submissions in this ward so zero data is hidden
             foreach ($agentRows as $r) {
-                if (isset($matchedKeys[$r->id]) || strtolower(trim((string) $r->ward)) !== $wardLower) {
+                if (isset($matchedKeys[$r->id]) || self::normalizeWardKey((string) $r->ward) !== $wardNorm) {
                     continue;
                 }
                 $puItems[] = [
@@ -556,7 +555,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             return response()->json([
                 'level' => 'PU',
                 'lga' => $lga,
-                'ward' => $wardFilter,
+                'ward' => $wardCanon,
                 'total_official_pus' => count($officialPus),
                 'items' => $puItems,
             ]);
@@ -564,6 +563,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         // LEVEL 2: Wards inside the selected LGA
         $wardStats = [];
+        $wardInecByLevel = [];
         foreach ($officialTree as $wName => $pus) {
             $wardStats[$wName] = [
                 'ward' => $wName,
@@ -578,22 +578,24 @@ class ExecutiveWarRoomDashboardController extends Controller
                 'inec_apc' => 0,
                 'inec_entries' => 0,
             ];
+            $wardInecByLevel[$wName] = ['WARD' => [], 'PU' => []];
         }
 
         $wardLookup = [];
         foreach (array_keys($wardStats) as $wName) {
-            $wardLookup[strtolower($wName)] = $wName;
+            $wardLookup[self::normalizeWardKey($wName)] = $wName;
         }
 
         foreach ($agentRows as $r) {
             $rawW = trim((string) $r->ward);
-            $canonW = $wardLookup[strtolower($rawW)] ?? $rawW;
+            $canonW = $wardLookup[self::normalizeWardKey($rawW)] ?? $rawW;
             if (!isset($wardStats[$canonW])) {
                 $wardStats[$canonW] = [
                     'ward' => $canonW, 'official_pus' => 0, 'verified_pus' => 0, 'pending_pus' => 0,
                     'agent_pdp' => 0, 'agent_apc' => 0, 'agent_lp' => 0, 'agent_other' => 0,
                     'inec_pdp' => 0, 'inec_apc' => 0, 'inec_entries' => 0,
                 ];
+                $wardInecByLevel[$canonW] = ['WARD' => [], 'PU' => []];
             }
             if ($r->is_verified) {
                 $wardStats[$canonW]['verified_pus']++;
@@ -606,21 +608,30 @@ class ExecutiveWarRoomDashboardController extends Controller
             }
         }
 
+        // Prevent WARD + PU double-counting: prioritize official WARD total over PU sum per ward!
         foreach ($inecRows as $ir) {
-            if (!in_array(strtoupper((string) $ir->level), ['WARD', 'PU'], true)) {
+            $lvl = strtoupper((string) $ir->level);
+            if (!in_array($lvl, ['WARD', 'PU'], true)) {
                 continue;
             }
             $rawW = trim((string) $ir->ward);
             if ($rawW === '') {
                 continue;
             }
-            $canonW = $wardLookup[strtolower($rawW)] ?? $rawW;
-            if (!isset($wardStats[$canonW])) {
+            $canonW = $wardLookup[self::normalizeWardKey($rawW)] ?? $rawW;
+            if (!isset($wardInecByLevel[$canonW])) {
                 continue;
             }
-            $wardStats[$canonW]['inec_pdp'] += (int) $ir->pdp_votes;
-            $wardStats[$canonW]['inec_apc'] += (int) $ir->apc_votes;
-            $wardStats[$canonW]['inec_entries']++;
+            $wardInecByLevel[$canonW][$lvl][] = $ir;
+        }
+
+        foreach ($wardInecByLevel as $canonW => $buckets) {
+            $chosen = !empty($buckets['WARD']) ? $buckets['WARD'] : $buckets['PU'];
+            foreach ($chosen as $ir) {
+                $wardStats[$canonW]['inec_pdp'] += (int) $ir->pdp_votes;
+                $wardStats[$canonW]['inec_apc'] += (int) $ir->apc_votes;
+                $wardStats[$canonW]['inec_entries']++;
+            }
         }
 
         return response()->json([
@@ -663,15 +674,11 @@ class ExecutiveWarRoomDashboardController extends Controller
                 $row->other_votes = (int) $validated['other_votes'];
             }
 
-            // Enforce strict single-verified-sheet per (lga, ward, polling_unit) to prevent double-counting!
-            ElectionResult::where('id', '!=', $row->id)
-                ->where('is_verified', true)
-                ->where('lga', $row->lga)
-                ->where('ward', $row->ward)
-                ->where('polling_unit', $row->polling_unit)
-                ->update(['is_verified' => false]);
+            // Enforce strict single-verified-sheet per (lga, ward, polling_unit or PU code) to prevent double-counting!
+            self::unverifyDuplicatePu((string) $row->lga, (string) $row->ward, (string) $row->polling_unit, $row->id);
 
             $row->is_verified = true;
+            $row->verified_at = now();
             $row->save();
             return $row;
         });
@@ -706,6 +713,9 @@ class ExecutiveWarRoomDashboardController extends Controller
         ]);
 
         $lga = $this->normalizeLga($validated['lga']);
+        if (!isset(self::LGA_META[$lga])) {
+            return response()->json(['error' => 'Please select one of the 13 official Ebonyi State LGAs.'], 422);
+        }
         $sheetPath = '/images/landing-profile.png';
         if ($request->hasFile('sheet_image')) {
             $file = $request->file('sheet_image');
@@ -723,12 +733,8 @@ class ExecutiveWarRoomDashboardController extends Controller
         }
 
         $record = DB::transaction(function () use ($lga, $validated, $sheetPath) {
-            // Unverify any prior sheet for this exact PU so votes are NEVER double-counted
-            ElectionResult::where('is_verified', true)
-                ->where('lga', $lga)
-                ->where('ward', trim($validated['ward']))
-                ->where('polling_unit', trim($validated['polling_unit']))
-                ->update(['is_verified' => false]);
+            // Unverify any prior sheet for this exact PU (or PU code) so votes are NEVER double-counted
+            self::unverifyDuplicatePu($lga, trim($validated['ward']), trim($validated['polling_unit']));
 
             return ElectionResult::create([
                 'submitter_name' => trim((string) ($validated['submitter_name'] ?? 'Situation Room Desk')),
@@ -743,6 +749,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                 'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
                 'notes' => trim((string) ($validated['notes'] ?? '')) ?: null,
                 'is_verified' => true,
+                'verified_at' => now(),
             ]);
         });
 
@@ -777,6 +784,9 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         $level = strtoupper($validated['level']);
         $lga = $this->normalizeLga($validated['lga']);
+        if (!isset(self::LGA_META[$lga])) {
+            return response()->json(['error' => 'Please select one of the 13 official Ebonyi State LGAs.'], 422);
+        }
         $ward = $level === 'LGA' ? null : (trim((string) ($validated['ward'] ?? '')) ?: null);
         $pu = $level === 'PU' ? (trim((string) ($validated['polling_unit'] ?? '')) ?: null) : null;
 
@@ -860,6 +870,82 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         $scan = $this->visionReader->scanImageBytes($binary, $mime);
         return response()->json($scan, $scan['success'] ? 200 : 502);
+    }
+
+    public static function lgaAliases(string $canonLga): array
+    {
+        $aliases = [$canonLga];
+        if ($canonLga === 'Afikpo South (Edda)') {
+            $aliases[] = 'Afikpo South';
+        } elseif ($canonLga === 'Onicha') {
+            $aliases[] = 'Onicha (Onicha Igboeze)';
+        }
+        return $aliases;
+    }
+
+    public static function normalizeWardKey(string $raw): string
+    {
+        $s = strtolower(trim($raw));
+        $s = str_replace(['"', "'", '’', '‘'], '', $s);
+        return preg_replace('/\s+/', ' ', $s) ?? $s;
+    }
+
+    private function resolveOfficialWardKey(array $officialTree, string $wardFilter): ?string
+    {
+        if (isset($officialTree[$wardFilter])) {
+            return $wardFilter;
+        }
+        $target = self::normalizeWardKey($wardFilter);
+        foreach (array_keys($officialTree) as $k) {
+            if (self::normalizeWardKey((string) $k) === $target) {
+                return (string) $k;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Authoritative single-verified-PU guard used across ALL verification & direct entry paths
+     * so no Polling Unit can ever be double-counted even across LGA aliases or alternate labels.
+     */
+    public static function unverifyDuplicatePu(string $rawLga, string $ward, string $pollingUnit, ?int $excludeId = null): void
+    {
+        $cleanLga = trim($rawLga);
+        $low = strtolower($cleanLga);
+        if (str_starts_with($low, 'afikpo south') || str_contains($low, 'edda')) {
+            $canonLga = 'Afikpo South (Edda)';
+        } elseif (str_starts_with($low, 'onicha')) {
+            $canonLga = 'Onicha';
+        } else {
+            $canonLga = $cleanLga;
+        }
+        $aliases = self::lgaAliases($canonLga);
+        $normWard = self::normalizeWardKey($ward);
+        $normPu = strtolower(trim($pollingUnit));
+        $puCode = '';
+        if (preg_match('/(11\/\d{2}\/\d{2}\/\d{3})/', $pollingUnit, $m)) {
+            $puCode = $m[1];
+        }
+
+        $candidates = ElectionResult::where('is_verified', true)
+            ->whereIn('lga', $aliases)
+            ->when($excludeId !== null, fn ($q) => $q->where('id', '!=', $excludeId))
+            ->get();
+
+        $dupIds = [];
+        foreach ($candidates as $c) {
+            if ($puCode !== '' && str_contains((string) $c->polling_unit, $puCode)) {
+                $dupIds[] = $c->id;
+                continue;
+            }
+            if (self::normalizeWardKey((string) $c->ward) === $normWard && strtolower(trim((string) $c->polling_unit)) === $normPu) {
+                $dupIds[] = $c->id;
+            }
+        }
+
+        if (!empty($dupIds)) {
+            ElectionResult::whereIn('id', $dupIds)->update(['is_verified' => false, 'verified_at' => null]);
+        }
     }
 
     private function bustCaches(): void

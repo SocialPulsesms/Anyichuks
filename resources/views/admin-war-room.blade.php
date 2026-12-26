@@ -506,6 +506,8 @@
                 const lvl = document.getElementById('inec-level').value;
                 document.getElementById('inec-ward-wrap').classList.toggle('hidden', lvl === 'LGA');
                 document.getElementById('inec-pu-wrap').classList.toggle('hidden', lvl !== 'PU');
+                document.getElementById('inec-ward').required = (lvl !== 'LGA');
+                document.getElementById('inec-pu').required = (lvl === 'PU');
             };
 
             function renderDecisionBanner(data) {
@@ -760,8 +762,11 @@
                     box.classList.remove('hidden');
                     document.getElementById('discrepancy-alert-items').innerHTML = alerts.map((d) => {
                         const sign = d.pdp_diff > 0 ? '+' : '';
+                        const covNote = d.is_partial_agent
+                            ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200 text-[9px] font-bold">Partial Agent ${d.agent_verified_pus}/${d.official_pus} PUs</span>`
+                            : `<span class="px-1.5 py-0.5 rounded bg-rose-600/40 text-white text-[9px] font-black">100% PUs VERIFIED • EXACT MISMATCH</span>`;
                         return `<div class="flex flex-wrap items-center justify-between gap-2 bg-black/40 px-2.5 py-1.5 rounded-lg">
-                            <span class="font-extrabold text-white">${esc(d.lga)} (${esc(d.inec_level)})</span>
+                            <span class="font-extrabold text-white flex items-center gap-1.5">${esc(d.lga)} (${esc(d.inec_level)}) ${covNote}</span>
                             <span class="font-mono-num">Agent PDP: <strong>${fmt(d.agent_pdp)}</strong> vs INEC PDP: <strong>${fmt(d.inec_pdp)}</strong> (<span class="text-rose-300 font-black">${sign}${fmt(d.pdp_diff)}</span>)</span>
                         </div>`;
                     }).join('');
@@ -916,6 +921,8 @@
                 } catch {
                     alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
                     alertEl.textContent = 'Network error scanning sheet.';
+                } finally {
+                    inputEl.value = '';
                 }
             };
 
