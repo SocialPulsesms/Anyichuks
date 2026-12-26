@@ -1227,6 +1227,153 @@
                 GENERAL: { label: 'Community', cls: 'bg-white/10 text-zinc-200 border-white/15' },
             };
 
+            function buildEmbeddedVideoHtml(rawUrl, isLiveCard = false) {
+                const urlStr = String(rawUrl || '').trim();
+                let parsed = null;
+                try {
+                    parsed = new URL(urlStr);
+                } catch {
+                    return '';
+                }
+                if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+                const host = parsed.hostname.toLowerCase();
+
+                // 1. YouTube Live / Watch / Shorts / youtu.be -> Inline YouTube Player
+                if (['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'].includes(host)) {
+                    let vid = '';
+                    if (host === 'youtu.be') {
+                        vid = (parsed.pathname || '').replace(/^\/+/, '').split('/')[0] || '';
+                    } else if (parsed.searchParams.get('v')) {
+                        vid = parsed.searchParams.get('v') || '';
+                    } else {
+                        const m = (parsed.pathname || '').match(/^\/(?:live|shorts|embed)\/([A-Za-z0-9_-]{11})/);
+                        if (m) vid = m[1];
+                    }
+                    if (/^[A-Za-z0-9_-]{11}$/.test(vid)) {
+                        const embedSrc = `https://www.youtube-nocookie.com/embed/${vid}?rel=0&modestbranding=1`;
+                        if (isLiveCard) {
+                            return `<iframe src="${embedSrc}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>`;
+                        }
+                        return `
+                            <div class="rounded-2xl overflow-hidden border border-white/10 bg-black">
+                                <div class="aspect-video w-full bg-black">
+                                    <iframe src="${embedSrc}" class="w-full h-full border-0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>
+                                </div>
+                                <div class="px-3 py-1.5 bg-white/[0.03] border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400">
+                                    <span>▶ YouTube Video / Live Replay</span>
+                                    <a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="text-[#22E57A] hover:underline font-bold">Open on YouTube ↗</a>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                // 2. Facebook Live / Watch / Videos / Reels / fb.watch -> Inline Facebook Video Plugin
+                if (['facebook.com', 'www.facebook.com', 'm.facebook.com', 'web.facebook.com', 'fb.watch'].includes(host)) {
+                    const fbSrc = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(urlStr)}&show_text=false&width=560`;
+                    if (isLiveCard) {
+                        return `<iframe src="${fbSrc}" class="w-full h-full border-0" style="overflow:hidden" scrolling="no" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen="true" loading="lazy"></iframe>`;
+                    }
+                    return `
+                        <div class="rounded-2xl overflow-hidden border border-white/10 bg-black">
+                            <div class="aspect-video w-full bg-black">
+                                <iframe src="${fbSrc}" class="w-full h-full border-0" style="overflow:hidden" scrolling="no" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share" allowfullscreen="true" loading="lazy"></iframe>
+                            </div>
+                            <div class="px-3 py-1.5 bg-white/[0.03] border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400">
+                                <span>▶ Facebook Video / Live Replay</span>
+                                <a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="text-[#22E57A] hover:underline font-bold">Open on Facebook ↗</a>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                // 3. TikTok Video Replay (inline) or TikTok Live (direct watch card)
+                if (['tiktok.com', 'www.tiktok.com', 'vm.tiktok.com'].includes(host)) {
+                    const tm = (parsed.pathname || '').match(/\/video\/(\d{8,25})/);
+                    if (tm && !isLiveCard) {
+                        const ttSrc = `https://www.tiktok.com/embed/v2/${tm[1]}`;
+                        return `
+                            <div class="rounded-2xl overflow-hidden border border-white/10 bg-black">
+                                <div class="w-full h-[460px] bg-black">
+                                    <iframe src="${ttSrc}" class="w-full h-full border-0" allow="encrypted-media;" allowfullscreen loading="lazy"></iframe>
+                                </div>
+                                <div class="px-3 py-1.5 bg-white/[0.03] border-t border-white/[0.06] flex items-center justify-between text-[11px] text-zinc-400">
+                                    <span>▶ TikTok Video</span>
+                                    <a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="text-[#22E57A] hover:underline font-bold">Open on TikTok ↗</a>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                if (isLiveCard) {
+                    return `<div class="flex flex-col items-center justify-center h-full p-4 text-center gap-3 bg-gradient-to-br from-rose-950/70 to-black">
+                         <div class="text-xs font-extrabold text-rose-300 uppercase tracking-wider">Live Broadcast</div>
+                         <a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Watch Live Stream &rarr;</a>
+                       </div>`;
+                }
+                return `
+                    <a href="${escapeHtml(urlStr)}" target="_blank" rel="noopener noreferrer"
+                       class="block p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 hover:border-rose-400 transition-colors">
+                        <div class="text-[10px] font-black uppercase tracking-wider text-rose-300">🔴 Live / Video Link</div>
+                        <div class="text-xs font-bold text-white break-all mt-0.5">${escapeHtml(urlStr)} &rarr;</div>
+                    </a>
+                `;
+            }
+
+            function buildLiveStreamCardElement(s) {
+                const loc = [s.lga, s.polling_unit].filter(Boolean).join(' • ');
+                const isCam = s.stream_mode === 'CAMERA_LIVE';
+                const mediaHtml = isCam
+                    ? (s.frame_url
+                        ? `<img src="${escapeHtml(s.frame_url)}" alt="${escapeHtml(s.title)}" class="w-full h-full object-cover" data-live-stream-id="${s.id}">`
+                        : `<div class="flex flex-col items-center justify-center h-full text-zinc-400 text-xs gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 animate-ping"></span><span>Connecting live camera feed...</span></div>`)
+                    : buildEmbeddedVideoHtml(s.embed_url, true);
+
+                const adminEndBtn = IS_ADMIN
+                    ? `<button type="button" onclick="window.adminEndStream(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-extrabold cursor-pointer">End</button>`
+                    : '';
+
+                const openExtLink = (!isCam && s.embed_url)
+                    ? `<a href="${escapeHtml(s.embed_url)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-[10px] font-bold shrink-0">Open ↗</a>`
+                    : '';
+
+                const accreditedBadge = s.is_accredited
+                    ? `<span class="px-1.5 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] border border-[#22E57A]/40 text-[9px] font-black uppercase">✓ Accredited Agent</span>`
+                    : '';
+
+                const wrap = document.createElement('div');
+                wrap.className = 'kp-card-live rounded-2xl overflow-hidden';
+                wrap.dataset.streamCardId = String(s.id);
+                wrap.dataset.streamMode = String(s.stream_mode || '');
+                wrap.innerHTML = `
+                    <div class="relative aspect-video bg-black" data-stream-stage="${s.id}">
+                        ${mediaHtml}
+                        ${isCam ? `<span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-lg pointer-events-none">
+                            <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> LIVE
+                        </span>
+                        <span class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[10px] font-bold pointer-events-none">
+                            📍 ${escapeHtml(loc)}
+                        </span>` : ''}
+                    </div>
+                    <div class="p-3.5 flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9px] font-black uppercase">LIVE</span>
+                                <span class="text-xs font-extrabold text-white truncate">${escapeHtml(s.title)}</span>
+                                ${accreditedBadge}
+                            </div>
+                            <div class="text-[11px] text-zinc-400 truncate mt-0.5" data-stream-meta="${s.id}">📍 ${escapeHtml(loc)} • By ${escapeHtml(s.broadcaster_name)} • ${escapeHtml(s.started_ago)}</div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            ${openExtLink}
+                            ${adminEndBtn}
+                        </div>
+                    </div>
+                `;
+                return wrap;
+            }
+
             function renderLiveStreams(streams) {
                 const sec = document.getElementById('live-streams-section');
                 const grid = document.getElementById('live-streams-grid');
@@ -1238,49 +1385,30 @@
                     return;
                 }
                 sec.classList.remove('hidden');
-                grid.innerHTML = streams.map(s => {
-                    const loc = [s.lga, s.polling_unit].filter(Boolean).join(' • ');
-                    const mediaHtml = s.stream_mode === 'CAMERA_LIVE'
-                        ? (s.frame_url
-                            ? `<img src="${escapeHtml(s.frame_url)}" alt="${escapeHtml(s.title)}" class="w-full h-full object-cover" data-live-stream-id="${s.id}">`
-                            : `<div class="flex flex-col items-center justify-center h-full text-zinc-400 text-xs gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500 animate-ping"></span><span>Connecting live camera feed...</span></div>`)
-                        : `<div class="flex flex-col items-center justify-center h-full p-4 text-center gap-3 bg-gradient-to-br from-rose-950/70 to-black">
-                             <div class="text-xs font-extrabold text-rose-300 uppercase tracking-wider">External Live Broadcast</div>
-                             <a href="${escapeHtml(s.embed_url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">Watch Live Stream &rarr;</a>
-                           </div>`;
 
-                    const adminEndBtn = IS_ADMIN
-                        ? `<button type="button" onclick="window.adminEndStream(${s.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 text-[10px] font-extrabold cursor-pointer">End</button>`
-                        : '';
+                // Reconcile cards in-place so active YouTube/Facebook iframes NEVER reload during 5s polling!
+                const activeIds = new Set(streams.map(s => String(s.id)));
+                Array.from(grid.children).forEach(node => {
+                    if (!activeIds.has(node.dataset.streamCardId)) {
+                        node.remove();
+                    }
+                });
 
-                    const accreditedBadge = s.is_accredited
-                        ? `<span class="px-1.5 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] border border-[#22E57A]/40 text-[9px] font-black uppercase">✓ Accredited Agent</span>`
-                        : '';
-
-                    return `
-                        <div class="kp-card-live rounded-2xl overflow-hidden">
-                            <div class="relative aspect-video bg-black">
-                                ${mediaHtml}
-                                <span class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black uppercase tracking-wider inline-flex items-center gap-1.5 shadow-lg">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span> LIVE
-                                </span>
-                                <span class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[10px] font-bold">
-                                    📍 ${escapeHtml(loc)}
-                                </span>
-                            </div>
-                            <div class="p-3.5 flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="text-xs font-extrabold text-white truncate">${escapeHtml(s.title)}</span>
-                                        ${accreditedBadge}
-                                    </div>
-                                    <div class="text-[11px] text-zinc-400 truncate">By ${escapeHtml(s.broadcaster_name)} • Started ${escapeHtml(s.started_ago)}</div>
-                                </div>
-                                ${adminEndBtn}
-                            </div>
-                        </div>
-                    `;
-                }).join('');
+                streams.forEach(s => {
+                    const existing = grid.querySelector(`[data-stream-card-id="${s.id}"]`);
+                    if (!existing) {
+                        grid.appendChild(buildLiveStreamCardElement(s));
+                    } else if (s.stream_mode === 'CAMERA_LIVE') {
+                        const stage = existing.querySelector(`[data-stream-stage="${s.id}"]`);
+                        const img = existing.querySelector(`img[data-live-stream-id="${s.id}"]`);
+                        if (s.frame_url && img) {
+                            img.src = s.frame_url;
+                        } else if (s.frame_url && stage) {
+                            const fresh = buildLiveStreamCardElement(s);
+                            existing.replaceWith(fresh);
+                        }
+                    }
+                });
             }
 
             function renderPosts(posts) {
@@ -1329,13 +1457,7 @@
                             </div>
                         `;
                     } else if (p.media_type === 'live_link' && p.live_embed_url) {
-                        mediaBlock = `
-                            <a href="${escapeHtml(p.live_embed_url)}" target="_blank" rel="noopener noreferrer"
-                               class="block p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 hover:border-rose-400 transition-colors">
-                                <div class="text-[10px] font-black uppercase tracking-wider text-rose-300">🔴 Live / Video Link</div>
-                                <div class="text-xs font-bold text-white break-all mt-0.5">${escapeHtml(p.live_embed_url)} &rarr;</div>
-                            </a>
-                        `;
+                        mediaBlock = buildEmbeddedVideoHtml(p.live_embed_url, false);
                     }
 
                     const commentsHtml = (p.comments || []).map(c => `
@@ -1478,11 +1600,14 @@
                     renderLiveStreams(data.live_streams || []);
                     document.getElementById('live-streams-more-wrap')?.classList.toggle('hidden', !data.streams_meta?.has_more);
 
-                    // Do not disrupt active video playback or comment typing during background auto-refresh
+                    // Do not disrupt active video/iframe playback or comment typing during background auto-refresh
                     const container = document.getElementById('feed-posts-container');
-                    const isWatchingVideo = container && Array.from(container.querySelectorAll('video')).some(v => !v.paused && !v.ended);
+                    const isWatchingVideo = container && (
+                        Array.from(container.querySelectorAll('video')).some(v => !v.paused && !v.ended)
+                        || (document.activeElement?.tagName === 'IFRAME' && container.contains(document.activeElement))
+                    );
                     const isTypingComment = container && container.contains(document.activeElement) && document.activeElement?.tagName === 'INPUT';
-                    const nextFingerprint = JSON.stringify((data.posts || []).map(p => [p.id, p.likes_count, p.comments_count, p.shares_count, p.is_pinned, p.is_verified, p.media_path]));
+                    const nextFingerprint = JSON.stringify((data.posts || []).map(p => [p.id, p.likes_count, p.comments_count, p.shares_count, p.is_pinned, p.is_verified, p.media_path, p.live_embed_url]));
 
                     if (forceRender || (!isWatchingVideo && !isTypingComment && nextFingerprint !== lastPostsFingerprint)) {
                         lastPostsFingerprint = nextFingerprint;
@@ -2040,7 +2165,10 @@
                     }
 
                     if (liveMode === 'EXTERNAL_LIVE') {
-                        showLiveAlert('ok', 'Your Live Broadcast is now showing on the Ebonyi Live Feed!');
+                        if (data.post_id && data.owner_token) {
+                            saveMyPostToken(data.post_id, data.owner_token);
+                        }
+                        showLiveAlert('ok', 'Your Live Broadcast is now playing on the Ebonyi Live Feed and saved permanently in the feed for replay!');
                         document.getElementById('go-live-form').reset();
                         await window.loadFeed(true);
                         setTimeout(() => window.closeGoLiveModal(), 1200);

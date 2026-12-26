@@ -614,23 +614,59 @@ class CommunityFeedController extends Controller
         }
 
         $streamKey = bin2hex(random_bytes(24));
+        $ownerToken = null;
+        $savedPost = null;
 
-        $stream = LiveStream::create([
-            'movement_member_id' => $member?->id,
-            'stream_key' => $streamKey,
-            'broadcaster_name' => trim($validated['broadcaster_name']),
-            'lga' => trim($validated['lga']),
-            'ward' => isset($validated['ward']) && trim((string) $validated['ward']) !== '' ? trim((string) $validated['ward']) : null,
-            'polling_unit' => isset($validated['polling_unit']) && trim((string) $validated['polling_unit']) !== '' ? trim((string) $validated['polling_unit']) : null,
-            'title' => trim($validated['title']),
-            'stream_mode' => $validated['stream_mode'],
-            'embed_url' => $embedUrl,
-            'status' => 'LIVE',
-            'is_accredited' => $isAdmin || (bool) ($member?->is_accredited),
-            'viewers_count' => 1,
-            'last_heartbeat_at' => now(),
-            'ip_hash' => $this->hashIp($request),
-        ]);
+        $stream = DB::transaction(function () use ($member, $streamKey, $validated, $embedUrl, $isAdmin, $request, &$ownerToken, &$savedPost) {
+            $createdStream = LiveStream::create([
+                'movement_member_id' => $member?->id,
+                'stream_key' => $streamKey,
+                'broadcaster_name' => trim($validated['broadcaster_name']),
+                'lga' => trim($validated['lga']),
+                'ward' => isset($validated['ward']) && trim((string) $validated['ward']) !== '' ? trim((string) $validated['ward']) : null,
+                'polling_unit' => isset($validated['polling_unit']) && trim((string) $validated['polling_unit']) !== '' ? trim((string) $validated['polling_unit']) : null,
+                'title' => trim($validated['title']),
+                'stream_mode' => $validated['stream_mode'],
+                'embed_url' => $embedUrl,
+                'status' => 'LIVE',
+                'is_accredited' => $isAdmin || (bool) ($member?->is_accredited),
+                'viewers_count' => 1,
+                'last_heartbeat_at' => now(),
+                'ip_hash' => $this->hashIp($request),
+            ]);
+
+            // Auto-save YouTube/Facebook/TikTok Live broadcasts permanently into the Community Feed
+            // so the replay stays playable on Anyigaemeya after the live session ends.
+            if ($validated['stream_mode'] === 'EXTERNAL_LIVE' && $embedUrl !== null) {
+                $recentDup = CommunityPost::where('media_type', 'live_link')
+                    ->where('live_embed_url', $embedUrl)
+                    ->where('created_at', '>=', now()->subMinutes(10))
+                    ->first();
+
+                if (!$recentDup) {
+                    $ownerToken = bin2hex(random_bytes(24));
+                    $savedPost = CommunityPost::create([
+                        'author_name' => trim($validated['broadcaster_name']),
+                        'lga' => trim($validated['lga']),
+                        'ward' => isset($validated['ward']) && trim((string) $validated['ward']) !== '' ? trim((string) $validated['ward']) : null,
+                        'polling_unit' => isset($validated['polling_unit']) && trim((string) $validated['polling_unit']) !== '' ? trim((string) $validated['polling_unit']) : null,
+                        'category' => 'ELECTION_UPDATE',
+                        'body' => '🔴 LIVE VIDEO: ' . trim($validated['title']),
+                        'media_type' => 'live_link',
+                        'live_embed_url' => $embedUrl,
+                        'is_verified' => $isAdmin || (bool) ($member?->is_accredited),
+                        'ip_hash' => $this->hashIp($request),
+                        'owner_token_hash' => $this->hashOwnerToken($ownerToken),
+                    ]);
+                }
+            }
+
+            return $createdStream;
+        });
+
+        if ($savedPost && $savedPost->is_verified) {
+            Cache::forget(LiveNewsTickerService::CACHE_KEY);
+        }
 
         Cache::put("live_stream_auth_{$stream->id}", [
             'stream_key' => $streamKey,
@@ -644,6 +680,8 @@ class CommunityFeedController extends Controller
             'success' => true,
             'stream' => $this->serializeStream($stream),
             'stream_key' => $streamKey, // Revealed once to broadcaster only
+            'post_id' => $savedPost?->id,
+            'owner_token' => $ownerToken,
         ], 201);
     }
 

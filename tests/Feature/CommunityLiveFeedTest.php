@@ -500,3 +500,59 @@ test('breaking news API orders headlines strictly newest-first and includes veri
     $after = $this->getJson('/api/breaking-news')->json('items');
     expect($after[0]['title'])->toBe('Brand New Today Story About Dr. Ifeanyi Odii - The Sun Nigeria');
 });
+
+test('external YouTube/Facebook Live link saves a permanent feed replay post that remains after stream ends and avoids duplicates', function () {
+    $reg = $this->postJson('/api/live-feed/member-register', [
+        'name' => 'Ifeanyi Streamer',
+        'phone' => '08035556677',
+        'lga' => 'Onicha',
+        'ward' => 'Obeagu-Isu',
+    ])->assertStatus(201);
+    $tok = $reg->json('broadcaster_token');
+
+    $ytUrl = 'https://www.youtube.com/live/dQw4w9WgXcQ';
+    $start = $this->postJson('/api/live-streams/start', [
+        'broadcaster_name' => 'Ifeanyi Streamer',
+        'lga' => 'Onicha',
+        'ward' => 'Obeagu-Isu',
+        'polling_unit' => 'PU 001',
+        'title' => 'Live Counting at Onicha Ward 1',
+        'stream_mode' => 'EXTERNAL_LIVE',
+        'embed_url' => $ytUrl,
+    ], ['X-Broadcaster-Token' => $tok]);
+
+    $start->assertStatus(201)
+        ->assertJsonPath('success', true);
+
+    $streamId = $start->json('stream.id');
+    $streamKey = $start->json('stream_key');
+    $postId = $start->json('post_id');
+    $ownerToken = $start->json('owner_token');
+    expect($postId)->toBeInt();
+    expect($ownerToken)->not->toBeEmpty();
+
+    // Posting the exact same live URL again within 10 minutes does NOT create a duplicate permanent post
+    $this->postJson('/api/live-streams/start', [
+        'broadcaster_name' => 'Ifeanyi Streamer',
+        'lga' => 'Onicha',
+        'title' => 'Duplicate Share',
+        'stream_mode' => 'EXTERNAL_LIVE',
+        'embed_url' => $ytUrl,
+    ], ['X-Broadcaster-Token' => $tok])->assertStatus(201);
+    expect(CommunityPost::where('live_embed_url', $ytUrl)->count())->toBe(1);
+
+    // End the live banner -> permanent replay post REMAINS in /api/live-feed/posts!
+    $this->postJson("/api/live-streams/{$streamId}/end", ['stream_key' => $streamKey])
+        ->assertStatus(200);
+    expect(LiveStream::find($streamId)->status)->toBe('ENDED');
+
+    $feed = $this->getJson('/api/live-feed/posts?lga=Onicha')->assertStatus(200);
+    expect($feed->json('posts.0.id'))->toBe($postId);
+    expect($feed->json('posts.0.media_type'))->toBe('live_link');
+    expect($feed->json('posts.0.live_embed_url'))->toBe($ytUrl);
+
+    // Original broadcaster can still delete their own saved post via returned owner_token
+    $this->deleteJson("/api/live-feed/posts/{$postId}", [], ['X-Post-Owner-Token' => $ownerToken])
+        ->assertStatus(200);
+    expect(CommunityPost::find($postId))->toBeNull();
+});
