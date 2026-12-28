@@ -727,11 +727,18 @@ class FieldAgentPortalController extends Controller
             return response()->json(['error' => 'An accredited agent with this phone number already exists. Use Reset PIN if they forgot their PIN.'], 422);
         }
 
+        $allowedRaces = $validated['allowed_races'] ?? FieldAgent::RACE_BOTH;
+        $lga = !empty($validated['assigned_lga']) ? $this->normalizeLga($validated['assigned_lga']) : null;
+        if ($lga !== null && $allowedRaces === FieldAgent::RACE_OHANIVO_REPS && !isset(ExecutiveWarRoomDashboardController::OHANIVO_LGA_META[$lga])) {
+            return response()->json([
+                'error' => 'For Engr. Felix Igboke (Ohanivo Only), please select Ohaozara, Onicha, or Ivo.',
+            ], 422);
+        }
+
         $plainPin = !empty($validated['pin'])
             ? (string) $validated['pin']
             : str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
 
-        $lga = !empty($validated['assigned_lga']) ? $this->normalizeLga($validated['assigned_lga']) : null;
         $lgaPrefix = $lga ? strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $lga), 0, 3)) : 'EBN';
         do {
             $agentCode = 'AGT-' . $lgaPrefix . '-' . random_int(1000, 9999);
@@ -743,7 +750,7 @@ class FieldAgentPortalController extends Controller
             'phone'                 => trim($validated['phone']),
             'phone_normalized'      => $normalized,
             'pin_hash'              => Hash::make($plainPin),
-            'allowed_races'         => $validated['allowed_races'] ?? FieldAgent::RACE_BOTH,
+            'allowed_races'         => $allowedRaces,
             'assigned_lga'          => $lga,
             'assigned_ward'         => isset($validated['assigned_ward']) ? trim((string) $validated['assigned_ward']) : null,
             'assigned_polling_unit' => isset($validated['assigned_polling_unit']) ? trim((string) $validated['assigned_polling_unit']) : null,
@@ -751,10 +758,24 @@ class FieldAgentPortalController extends Controller
             'is_active'             => true,
         ]);
 
-        $loginUrl = url('/agent-login');
-        $whatsappMessage = "ANYI GA EMEYA / OHANIVO FIELD AGENT ACCESS\n"
+        if ($allowedRaces === FieldAgent::RACE_OHANIVO_REPS) {
+            $header = 'OHANIVO ELECTION (ENGR. FELIX IGBOKE) — FIELD AGENT ACCESS';
+            $loginUrl = url('/agent-login?race=OHANIVO_REPS');
+        } elseif ($allowedRaces === FieldAgent::RACE_EBONYI_GOV) {
+            $header = 'ANYI GA EMEYA 2027 (DR. IFEANYI ODII) — FIELD AGENT ACCESS';
+            $loginUrl = url('/agent-login?race=EBONYI_GOV');
+        } else {
+            $header = 'IGBOKE (OHANIVO) & ANYICHUKS (EBONYI 2027) — FIELD AGENT ACCESS';
+            $loginUrl = url('/agent-login');
+        }
+
+        $locLine = $agent->assigned_lga
+            ? "\nAssigned Post: " . trim($agent->assigned_lga . ($agent->assigned_ward ? ' • ' . $agent->assigned_ward : '') . ($agent->assigned_polling_unit ? ' • ' . $agent->assigned_polling_unit : ''))
+            : '';
+
+        $whatsappMessage = "{$header}\n"
             . "Name: {$agent->name}\n"
-            . "Agent ID: {$agent->agent_code}\n"
+            . "Agent ID: {$agent->agent_code}{$locLine}\n"
             . "Login Link: {$loginUrl}\n"
             . "Phone: {$agent->phone}\n"
             . "6-Digit PIN: {$plainPin}\n"

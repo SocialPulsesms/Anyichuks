@@ -596,6 +596,28 @@
                         <div class="text-xs font-extrabold uppercase tracking-wider text-[#22E57A]">+ Accredit New Field Agent</div>
                         <div id="am-alert" class="hidden px-3 py-2 rounded-xl text-xs font-bold"></div>
                         <form id="am-create-form" class="space-y-2.5">
+                            <!-- Step 1: Choose Candidate / Election Scope -->
+                            <div class="space-y-1.5">
+                                <label class="block text-[10px] font-black uppercase tracking-wider text-zinc-400">1. Choose Election / Candidate</label>
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button type="button" id="am-race-btn-OHANIVO_REPS" onclick="window.setAgentModalRace('OHANIVO_REPS')"
+                                        class="px-2 py-2 rounded-xl border border-white/15 bg-white/[0.04] text-[10px] font-extrabold text-zinc-200 cursor-pointer transition-all text-center leading-tight">
+                                        ⚡ Igboke<br><span class="text-[9px] opacity-80">Ohanivo (3 LGAs)</span>
+                                    </button>
+                                    <button type="button" id="am-race-btn-EBONYI_GOV" onclick="window.setAgentModalRace('EBONYI_GOV')"
+                                        class="px-2 py-2 rounded-xl border border-white/15 bg-white/[0.04] text-[10px] font-extrabold text-zinc-200 cursor-pointer transition-all text-center leading-tight">
+                                        🏛️ Anyichuks<br><span class="text-[9px] opacity-80">Gov (13 LGAs)</span>
+                                    </button>
+                                    <button type="button" id="am-race-btn-BOTH" onclick="window.setAgentModalRace('BOTH')"
+                                        class="px-2 py-2 rounded-xl border border-white/15 bg-white/[0.04] text-[10px] font-extrabold text-zinc-200 cursor-pointer transition-all text-center leading-tight">
+                                        🛡️ Both<br><span class="text-[9px] opacity-80">Igboke + Odii</span>
+                                    </button>
+                                </div>
+                                <input type="hidden" id="am-races" value="{{ $isOhanivo ? 'OHANIVO_REPS' : 'EBONYI_GOV' }}">
+                                <div id="am-race-info" class="px-3 py-2 rounded-xl text-[11px] font-semibold border border-emerald-400/30 bg-emerald-950/35 text-emerald-100"></div>
+                            </div>
+
+                            <!-- Step 2: Agent Identity & PIN -->
                             <input type="text" id="am-name" required maxlength="120" placeholder="Agent Full Name *"
                                 class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -604,35 +626,29 @@
                                 <input type="text" id="am-pin" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="6-Digit PIN (auto if blank)"
                                     class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs font-mono-num text-white">
                             </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <select id="am-races" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
-                                    <option value="BOTH" selected>Both Elections (Igboke + Anyichuks)</option>
-                                    <option value="OHANIVO_REPS">Ohanivo Only (Engr. Felix Igboke)</option>
-                                    <option value="EBONYI_GOV">Ebonyi Gov Only (Dr. Ifeanyi Odii)</option>
+                            <input type="text" id="am-role" maxlength="80" value="Polling Unit Agent" placeholder="Role (e.g. Polling Unit / Ward Agent)"
+                                class="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+
+                            <!-- Step 3: Cascading LGA -> Ward -> Official Polling Unit -->
+                            <div class="space-y-2 pt-1 border-t border-white/[0.08]">
+                                <label id="am-loc-label" class="block text-[10px] font-black uppercase tracking-wider text-zinc-400">2. Assign Location (LGA → Ward → Polling Unit)</label>
+                                <select id="am-lga" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                    <option value="">Select LGA (optional)</option>
                                 </select>
-                                <input type="text" id="am-role" maxlength="80" value="Polling Unit Agent" placeholder="Role (e.g. Ward Collation Agent)"
-                                    class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
-                            </div>
-                            <select id="am-lga" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
-                                <option value="">Assigned LGA (optional)</option>
-                                @foreach(['Abakaliki','Afikpo North','Afikpo South (Edda)','Ebonyi','Ezza North','Ezza South','Ikwo','Ishielu','Ivo','Izzi','Ohaozara','Ohaukwu','Onicha'] as $allLga)
-                                    <option value="{{ $allLga }}">{{ $allLga }}</option>
-                                @endforeach
-                            </select>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                 <div class="space-y-1">
-                                    <select id="am-ward" class="w-full px-3 py-2 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
-                                        <option value="">Assigned Ward (optional)</option>
+                                    <select id="am-ward" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                        <option value="">Select Official Ward (optional)</option>
                                     </select>
                                     <input type="text" id="am-ward-other" placeholder="Enter Ward name" class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
                                 </div>
                                 <div class="space-y-1">
-                                    <select id="am-pu" class="w-full px-3 py-2 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
-                                        <option value="">Assigned PU (optional)</option>
+                                    <select id="am-pu" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-emerald-400/35 text-xs text-white cursor-pointer">
+                                        <option value="">Select Official Polling Unit (optional)</option>
                                     </select>
-                                    <input type="text" id="am-pu-other" placeholder="Enter PU name" class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                                    <input type="text" id="am-pu-other" placeholder="Enter Polling Unit name / code" class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
                                 </div>
                             </div>
+
                             <button type="submit" id="am-create-btn"
                                 class="w-full py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold uppercase tracking-wider cursor-pointer">
                                 ✓ Create Accredited Agent &amp; Issue PIN
@@ -685,7 +701,7 @@
         <img id="sheet-lightbox-img" src="" alt="Form EC8A Sheet" class="max-w-full max-h-[90dvh] rounded-2xl border border-white/20 shadow-2xl">
     </div>
 
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=5"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=6"></script>
     <script>
         (function () {
             const CSRF = '{{ csrf_token() }}';
@@ -1417,12 +1433,103 @@
                     allowedLgas: ALLOWED_LGAS,
                     puPlaceholder: 'Select Official Polling Unit'
                 });
-                window.bindEbonyiLocationCascade({
-                    lgaId: 'am-lga', wardId: 'am-ward', wardOtherId: 'am-ward-other',
-                    puId: 'am-pu', puOtherId: 'am-pu-other',
-                    puPlaceholder: 'Assigned PU (optional)'
-                });
             }
+
+            const OHANIVO_LGAS_LIST = ['Ohaozara', 'Onicha', 'Ivo'];
+            const ALL_EBONYI_LGAS_LIST = ['Abakaliki','Afikpo North','Afikpo South (Edda)','Ebonyi','Ezza North','Ezza South','Ikwo','Ishielu','Ivo','Izzi','Ohaozara','Ohaukwu','Onicha'];
+            let activeAgentModalRace = IS_OHANIVO ? 'OHANIVO_REPS' : 'EBONYI_GOV';
+
+            window.setAgentModalRace = function (race, syncDirectory = true) {
+                activeAgentModalRace = race;
+                const hiddenInput = document.getElementById('am-races');
+                if (hiddenInput) hiddenInput.value = race;
+
+                // Highlight selected candidate/race button
+                ['OHANIVO_REPS', 'EBONYI_GOV', 'BOTH'].forEach((r) => {
+                    const b = document.getElementById('am-race-btn-' + r);
+                    if (!b) return;
+                    const active = r === race;
+                    if (r === 'OHANIVO_REPS') {
+                        b.className = active
+                            ? 'px-2 py-2 rounded-xl border-2 border-amber-400 bg-amber-400/20 text-[10px] font-extrabold text-amber-200 cursor-pointer transition-all text-center leading-tight'
+                            : 'px-2 py-2 rounded-xl border border-white/15 bg-white/[0.04] text-[10px] font-extrabold text-zinc-300 hover:bg-white/[0.08] cursor-pointer transition-all text-center leading-tight';
+                    } else if (r === 'EBONYI_GOV') {
+                        b.className = active
+                            ? 'px-2 py-2 rounded-xl border-2 border-[#22E57A] bg-[#22E57A]/20 text-[10px] font-extrabold text-[#22E57A] cursor-pointer transition-all text-center leading-tight'
+                            : 'px-2 py-2 rounded-xl border border-white/15 bg-white/[0.04] text-[10px] font-extrabold text-zinc-300 hover:bg-white/[0.08] cursor-pointer transition-all text-center leading-tight';
+                    } else {
+                        b.className = active
+                            ? 'px-2 py-2 rounded-xl border-2 border-cyan-400 bg-cyan-400/20 text-[10px] font-extrabold text-cyan-200 cursor-pointer transition-all text-center leading-tight'
+                            : 'px-2 py-2 rounded-xl border border-white/15 bg-white/[0.04] text-[10px] font-extrabold text-zinc-300 hover:bg-white/[0.08] cursor-pointer transition-all text-center leading-tight';
+                    }
+                });
+
+                // Update candidate info card & LGA list
+                const infoEl = document.getElementById('am-race-info');
+                const lgaEl = document.getElementById('am-lga');
+                const locLbl = document.getElementById('am-loc-label');
+                let lgas = ALL_EBONYI_LGAS_LIST;
+                let puPlaceholder = 'Select LGA or Ward to list 2,946 Official PUs';
+
+                if (race === 'OHANIVO_REPS') {
+                    lgas = OHANIVO_LGAS_LIST;
+                    puPlaceholder = 'Select Official Ohanivo Polling Unit (511 PUs)';
+                    if (infoEl) {
+                        infoEl.className = 'px-3 py-2 rounded-xl text-[11px] font-semibold border border-amber-400/40 bg-amber-950/35 text-amber-100';
+                        infoEl.innerHTML = '<strong class="text-amber-300">⚡ Chief Engr. Felix Ogbonnaya Igboke</strong> • Ohanivo Federal Constituency (Jan 16, 2027)<br><span class="text-[10px] text-amber-200/85">3 LGAs: Ohaozara, Onicha &amp; Ivo • 34 Wards • 511 Polling Units • PDP / APC / NDC</span>';
+                    }
+                    if (locLbl) locLbl.textContent = '2. Assign Ohanivo Location (3 LGAs → 34 Wards → 511 PUs)';
+                } else if (race === 'EBONYI_GOV') {
+                    lgas = ALL_EBONYI_LGAS_LIST;
+                    puPlaceholder = 'Select LGA or Ward to list 2,946 Official PUs';
+                    if (infoEl) {
+                        infoEl.className = 'px-3 py-2 rounded-xl text-[11px] font-semibold border border-[#22E57A]/40 bg-emerald-950/40 text-emerald-100';
+                        infoEl.innerHTML = '<strong class="text-[#22E57A]">🏛️ Dr. Ifeanyi Chukwuma Odii (Anyichuks)</strong> • Ebonyi Governorship (Feb 6, 2027)<br><span class="text-[10px] text-emerald-200/85">All 13 Ebonyi LGAs • 171 Wards • 2,946 Polling Units • PDP / APC / LP</span>';
+                    }
+                    if (locLbl) locLbl.textContent = '2. Assign Ebonyi Location (13 LGAs → 171 Wards → 2,946 PUs)';
+                } else {
+                    lgas = ALL_EBONYI_LGAS_LIST;
+                    puPlaceholder = 'Select LGA or Ward to list Official PUs';
+                    if (infoEl) {
+                        infoEl.className = 'px-3 py-2 rounded-xl text-[11px] font-semibold border border-cyan-400/40 bg-cyan-950/35 text-cyan-100';
+                        infoEl.innerHTML = '<strong class="text-cyan-300">🛡️ Dual-Race Agent (Igboke + Anyichuks)</strong><br><span class="text-[10px] text-cyan-200/85">One PIN lets this agent report for BOTH Ohanivo (Jan 16) &amp; Ebonyi Gov (Feb 6).</span>';
+                    }
+                    if (locLbl) locLbl.textContent = '2. Assign Location (Ohanivo 3 LGAs highlighted first)';
+                }
+
+                if (lgaEl) {
+                    if (race === 'BOTH') {
+                        const others = ALL_EBONYI_LGAS_LIST.filter((l) => !OHANIVO_LGAS_LIST.includes(l));
+                        lgaEl.innerHTML = '<option value="">Select LGA (optional)</option>'
+                            + '<optgroup label="Ohanivo Constituency (Igboke + Anyichuks)">'
+                            + OHANIVO_LGAS_LIST.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('')
+                            + '</optgroup>'
+                            + '<optgroup label="Other 10 Ebonyi LGAs (Anyichuks)">'
+                            + others.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('')
+                            + '</optgroup>';
+                    } else {
+                        lgaEl.innerHTML = `<option value="">Select ${race === 'OHANIVO_REPS' ? 'Ohanivo LGA (3 LGAs)' : 'Ebonyi LGA (13 LGAs)'}</option>`
+                            + lgas.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('');
+                    }
+                }
+
+                if (window.bindEbonyiLocationCascade) {
+                    window.bindEbonyiLocationCascade({
+                        lgaId: 'am-lga', wardId: 'am-ward', wardOtherId: 'am-ward-other',
+                        puId: 'am-pu', puOtherId: 'am-pu-other',
+                        allowedLgas: lgas,
+                        puPlaceholder: puPlaceholder,
+                    });
+                }
+
+                if (syncDirectory) {
+                    const dirFilter = document.getElementById('am-filter-race');
+                    if (dirFilter) {
+                        dirFilter.value = race === 'BOTH' ? 'ALL' : race;
+                    }
+                    window.loadAgentsList();
+                }
+            };
 
             // =================================================================
             // PRIVATE ACCREDITED AGENT VIDEOS, PHOTOS & FIELD REPORTS DESK
@@ -1592,7 +1699,7 @@
                 if (!m) return;
                 m.classList.remove('hidden');
                 m.classList.add('flex');
-                window.loadAgentsList();
+                window.setAgentModalRace(activeAgentModalRace, true);
             };
 
             window.closeAgentManagerModal = function () {
@@ -1713,7 +1820,7 @@
                     alertEl.classList.remove('hidden');
                     showIssuedPinBox(data.issued_pin, data.whatsapp_message, phoneVal);
                     document.getElementById('am-create-form').reset();
-                    await window.loadAgentsList();
+                    window.setAgentModalRace(activeAgentModalRace, true);
                 } catch (err) {
                     alertEl.className = 'px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
                     alertEl.textContent = err.message;

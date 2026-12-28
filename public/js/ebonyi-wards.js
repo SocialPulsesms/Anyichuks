@@ -290,13 +290,89 @@
         }
     }
 
-    async function populatePollingUnits(lgaKey, wardName, puEl, puOtherEl, placeholderText) {
+    async function populatePollingUnitsForLgas(lgaKeys, puEl, puOtherEl, placeholderText) {
         if (!puEl) return;
-        if (!lgaKey || !SLUGS_BY_LGA[lgaKey] || !wardName || wardName === "__OTHER__") {
+        const validKeys = (lgaKeys || []).filter((k) => Boolean(SLUGS_BY_LGA[k]));
+        if (!validKeys.length) {
+            resetPollingUnits(puEl, puOtherEl, placeholderText);
+            return;
+        }
+
+        const reqId = (puEl.__puReqId = (puEl.__puReqId || 0) + 1);
+        puEl.disabled = false;
+        puEl.removeAttribute("disabled");
+        puEl.innerHTML = "";
+        const loadingOpt = document.createElement("option");
+        loadingOpt.value = "";
+        loadingOpt.textContent = "Loading official Polling Units...";
+        puEl.appendChild(loadingOpt);
+
+        const datasets = await Promise.all(validKeys.map(async (k) => ({ lga: k, data: await fetchLgaPollingUnits(k) })));
+        if (puEl.__puReqId !== reqId) return; // stale async response guard
+
+        let totalCount = 0;
+        const frag = document.createDocumentFragment();
+        datasets.forEach(({ lga, data }) => {
+            Object.entries(data || {}).forEach(([wardName, list]) => {
+                if (!Array.isArray(list) || !list.length) return;
+                const grp = document.createElement("optgroup");
+                grp.label = validKeys.length > 1
+                    ? `${lga} — ${wardName} (${list.length} PUs)`
+                    : `${wardName} Ward (${list.length} PUs)`;
+                list.forEach((pu) => {
+                    const opt = document.createElement("option");
+                    const label = `PU ${pu.n} — ${pu.name} (${pu.c})`;
+                    opt.value = label;
+                    opt.textContent = label;
+                    opt.dataset.lga = lga;
+                    opt.dataset.ward = wardName;
+                    opt.dataset.puCode = pu.c || "";
+                    grp.appendChild(opt);
+                    totalCount++;
+                });
+                frag.appendChild(grp);
+            });
+        });
+
+        puEl.innerHTML = "";
+        const ph = document.createElement("option");
+        ph.value = "";
+        ph.textContent = totalCount
+            ? `Select Official Polling Unit (${totalCount} PUs available)`
+            : (placeholderText || "Select Polling Unit");
+        puEl.appendChild(ph);
+        puEl.appendChild(frag);
+
+        const otherOpt = document.createElement("option");
+        otherOpt.value = "__OTHER__";
+        otherOpt.textContent = "Other / Type Polling Unit...";
+        puEl.appendChild(otherOpt);
+
+        if (puOtherEl) {
+            puOtherEl.value = "";
+            puOtherEl.classList.add("hidden");
+        }
+    }
+
+    async function populatePollingUnits(lgaKey, wardName, puEl, puOtherEl, placeholderText, allowedLgas) {
+        if (!puEl) return;
+        if (!lgaKey || !SLUGS_BY_LGA[lgaKey]) {
+            const allowedKeys = Array.isArray(allowedLgas) && allowedLgas.length > 0
+                ? allowedLgas.map(resolveLgaKey).filter((k) => Boolean(SLUGS_BY_LGA[k]))
+                : [];
+            if (allowedKeys.length > 0 && allowedKeys.length <= 3) {
+                return populatePollingUnitsForLgas(allowedKeys, puEl, puOtherEl, placeholderText);
+            }
             resetPollingUnits(puEl, puOtherEl, lgaKey === "Diaspora" ? "Polling Unit (Optional for Diaspora)" : placeholderText);
             return;
         }
 
+        // If LGA is chosen but Ward is not yet chosen, immediately load ALL PUs in this LGA grouped by Ward!
+        if (!wardName || wardName === "__OTHER__") {
+            return populatePollingUnitsForLgas([lgaKey], puEl, puOtherEl, placeholderText);
+        }
+
+        const reqId = (puEl.__puReqId = (puEl.__puReqId || 0) + 1);
         puEl.innerHTML = "";
         const loadingOpt = document.createElement("option");
         loadingOpt.value = "";
@@ -304,6 +380,8 @@
         puEl.appendChild(loadingOpt);
 
         const lgaData = await fetchLgaPollingUnits(lgaKey);
+        if (puEl.__puReqId !== reqId) return; // stale async response guard
+
         const list = Array.isArray(lgaData[wardName]) ? lgaData[wardName] : [];
 
         puEl.innerHTML = "";
@@ -319,6 +397,8 @@
             const label = `PU ${pu.n} — ${pu.name} (${pu.c})`;
             opt.value = label;
             opt.textContent = label;
+            opt.dataset.lga = lgaKey;
+            opt.dataset.ward = wardName;
             opt.dataset.puCode = pu.c || "";
             puEl.appendChild(opt);
         });
@@ -419,7 +499,8 @@
             lgaEl.addEventListener("change", () => {
                 populateWards(lgaEl, wardEl, otherEl, "", state.allowedLgas);
                 if (puEl) {
-                    resetPollingUnits(puEl, puOtherEl, state.puPlaceholder);
+                    const activeLga = resolveLgaKey(lgaEl.value);
+                    populatePollingUnits(activeLga, "", puEl, puOtherEl, state.puPlaceholder, state.allowedLgas);
                 }
             });
 
@@ -447,20 +528,33 @@
                 }
 
                 if (puEl) {
-                    populatePollingUnits(activeLgaKey, wardEl.value, puEl, puOtherEl, state.puPlaceholder);
+                    populatePollingUnits(activeLgaKey, wardEl.value, puEl, puOtherEl, state.puPlaceholder, state.allowedLgas);
                 }
             });
 
-            if (puEl && puOtherEl) {
+            if (puEl) {
                 puEl.addEventListener("change", () => {
-                    if (puEl.value === "__OTHER__") {
-                        puOtherEl.classList.remove("hidden");
-                        if (puEl.required) puOtherEl.required = true;
-                        puOtherEl.focus();
-                    } else {
-                        puOtherEl.classList.add("hidden");
-                        puOtherEl.required = false;
-                        puOtherEl.value = "";
+                    const selOpt = puEl.options[puEl.selectedIndex];
+                    const optLga = selOpt && selOpt.dataset ? selOpt.dataset.lga : "";
+                    const optWard = selOpt && selOpt.dataset ? selOpt.dataset.ward : "";
+                    if (optLga && !resolveLgaKey(lgaEl.value)) {
+                        selectMatchingLgaOption(lgaEl, optLga);
+                        populateWards(lgaEl, wardEl, otherEl, optWard || "", state.allowedLgas);
+                    } else if (optWard && wardEl.value !== optWard) {
+                        const match = Array.from(wardEl.options).find((o) => o.value === optWard);
+                        if (match) wardEl.value = optWard;
+                    }
+
+                    if (puOtherEl) {
+                        if (puEl.value === "__OTHER__") {
+                            puOtherEl.classList.remove("hidden");
+                            if (puEl.required) puOtherEl.required = true;
+                            puOtherEl.focus();
+                        } else {
+                            puOtherEl.classList.add("hidden");
+                            puOtherEl.required = false;
+                            puOtherEl.value = "";
+                        }
                     }
                 });
             }
@@ -472,7 +566,8 @@
         const curState = lgaEl.__ebonyiCascadeState;
         populateWards(lgaEl, wardEl, otherEl, "", curState.allowedLgas);
         if (puEl) {
-            resetPollingUnits(puEl, puOtherEl, curState.puPlaceholder);
+            const initLga = resolveLgaKey(lgaEl.value);
+            populatePollingUnits(initLga, wardEl.value || "", puEl, puOtherEl, curState.puPlaceholder, curState.allowedLgas);
         }
     };
 

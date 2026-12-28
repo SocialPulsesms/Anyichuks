@@ -372,7 +372,7 @@
         </section>
     </main>
 
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=5"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=6"></script>
     <script>
         (function () {
             const CSRF = '{{ csrf_token() }}';

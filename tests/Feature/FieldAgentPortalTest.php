@@ -61,14 +61,27 @@ test('admin can create unlimited accredited agents, never leaks pin_hash, and ag
         'allowed_races' => 'BOTH',
     ])->assertStatus(422);
 
-    // Create Agent B restricted ONLY to OHANIVO_REPS with custom PIN
+    // Igboke-only (OHANIVO_REPS) agent rejects non-Ohanivo LGA (e.g. Abakaliki)
+    $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Wrong LGA Agent',
+        'phone' => '08091110000',
+        'allowed_races' => 'OHANIVO_REPS',
+        'assigned_lga' => 'Abakaliki',
+    ])->assertStatus(422);
+
+    // Create Agent B restricted ONLY to OHANIVO_REPS with custom PIN -> tailored Igboke WhatsApp invite
     $createB = $warRoom->postJson('/api/admin/agents', [
         'name' => 'Ngozi Igboke',
         'phone' => '08094445555',
         'pin' => '778899',
         'allowed_races' => 'OHANIVO_REPS',
         'assigned_lga' => 'Ivo',
+        'assigned_ward' => 'Akaeze Ukwu',
+        'assigned_polling_unit' => 'PU 001 — Central School Akaeze',
     ])->assertStatus(201)->assertJsonPath('issued_pin', '778899');
+    expect($createB->json('whatsapp_message'))->toContain('ENGR. FELIX IGBOKE');
+    expect($createB->json('whatsapp_message'))->toContain('/agent-login?race=OHANIVO_REPS');
+    expect($createB->json('whatsapp_message'))->toContain('PU 001');
 
     // List agents never leaks pin_hash
     $list = $warRoom->getJson('/api/admin/agents')->assertStatus(200);
