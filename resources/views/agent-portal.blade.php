@@ -372,7 +372,7 @@
         </section>
     </main>
 
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=4"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=5"></script>
     <script>
         (function () {
             const CSRF = '{{ csrf_token() }}';
@@ -415,10 +415,22 @@
                     });
                 }
 
-                // Auto-select agent's assigned LGA if valid for this race
+                // Auto-select agent's assigned LGA & Ward if valid for this race
                 if (AGENT_DEFAULTS.lga && lgas.includes(AGENT_DEFAULTS.lga)) {
                     sel.value = AGENT_DEFAULTS.lga;
                     sel.dispatchEvent(new Event('change'));
+                    if (AGENT_DEFAULTS.ward) {
+                        const wardSel = document.getElementById(prefix + '-ward');
+                        if (wardSel) {
+                            const match = Array.from(wardSel.options).find(
+                                (o) => o.value.toLowerCase() === AGENT_DEFAULTS.ward.toLowerCase()
+                            );
+                            if (match) {
+                                wardSel.value = match.value;
+                                wardSel.dispatchEvent(new Event('change'));
+                            }
+                        }
+                    }
                 }
             }
 
@@ -495,18 +507,57 @@
                 }
             });
 
-            // Chunked 3G/4G-safe uploader helper
+            // Fast mobile image compression (keeps EC8A stamps sharp at 1600px while shrinking 8MB photos to ~400KB for 3G)
+            async function compressImageIfNeeded(file) {
+                if (!file || !file.type.startsWith('image/') || file.size < 650 * 1024) return file;
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    const objUrl = URL.createObjectURL(file);
+                    img.onload = () => {
+                        URL.revokeObjectURL(objUrl);
+                        const maxDim = 1600;
+                        let w = img.width, h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const scale = maxDim / Math.max(w, h);
+                            w = Math.round(w * scale);
+                            h = Math.round(h * scale);
+                        }
+                        const c = document.createElement('canvas');
+                        c.width = w;
+                        c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        c.toBlob((blob) => {
+                            if (!blob || blob.size >= file.size) { resolve(file); return; }
+                            resolve(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
+                        }, 'image/jpeg', 0.84);
+                    };
+                    img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(file); };
+                    img.src = objUrl;
+                });
+            }
+
+            function extractApiError(d, fallback) {
+                if (d && d.error) return d.error;
+                if (d && d.errors && typeof d.errors === 'object') {
+                    const first = Object.values(d.errors).flat()[0];
+                    if (first) return first;
+                }
+                return (d && d.message) ? d.message : fallback;
+            }
+
+            // Chunked 3G/4G-safe uploader helper (750KB chunks for reliable rural mobile uploads)
             async function uploadFileInChunks(file, onProgress) {
-                const mediaKind = file.type.startsWith('video/') ? 'video' : 'image';
-                const chunkSize = 1500 * 1024; // 1.5MB chunks
-                const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
+                const prepared = file.type.startsWith('image/') ? await compressImageIfNeeded(file) : file;
+                const mediaKind = prepared.type.startsWith('video/') ? 'video' : 'image';
+                const chunkSize = 750 * 1024;
+                const totalChunks = Math.max(1, Math.ceil(prepared.size / chunkSize));
                 const uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
                 let finalData = null;
                 for (let idx = 0; idx < totalChunks; idx++) {
                     const start = idx * chunkSize;
-                    const end = Math.min(file.size, start + chunkSize);
-                    const blob = file.slice(start, end);
+                    const end = Math.min(prepared.size, start + chunkSize);
+                    const blob = prepared.slice(start, end);
                     const fd = new FormData();
                     fd.append('upload_id', uploadId);
                     fd.append('chunk_index', String(idx));
@@ -525,7 +576,7 @@
                         throw new Error('Session expired. Please sign in again.');
                     }
                     if (!res.ok || !d.success) {
-                        throw new Error(d.error || d.message || 'Media upload failed.');
+                        throw new Error(extractApiError(d, 'Media upload failed.'));
                     }
                     if (onProgress) onProgress(Math.round(((idx + 1) / totalChunks) * 100));
                     if (d.complete) finalData = d;
@@ -550,6 +601,7 @@
                     const puVal = window.getSelectedPollingUnitValue('ec8a-pu', 'ec8a-pu-other');
                     if (!wardVal || !puVal) throw new Error('Please select both your Ward and Polling Unit.');
 
+                    const optimizedSheet = await compressImageIfNeeded(file);
                     const fd = new FormData();
                     fd.append('election_race', activeRace);
                     fd.append('lga', document.getElementById('ec8a-lga').value);
@@ -563,7 +615,7 @@
                         fd.append('total_accredited', document.getElementById('ec8a-accredited').value);
                     }
                     fd.append('notes', document.getElementById('ec8a-notes').value.trim());
-                    fd.append('sheet_image', file);
+                    fd.append('sheet_image', optimizedSheet);
 
                     const res = await fetch('/api/agent/ec8a', {
                         method: 'POST',
@@ -572,7 +624,7 @@
                     });
                     const d = await res.json().catch(() => ({}));
                     if (res.status === 401) { window.location.href = '/agent-login'; return; }
-                    if (!res.ok || !d.success) throw new Error(d.error || d.message || 'Could not submit Form EC8A.');
+                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not submit Form EC8A.'));
 
                     showAlert(d.message, true);
                     document.getElementById('ec8a-form').reset();
@@ -629,7 +681,7 @@
                     });
                     const d = await res.json().catch(() => ({}));
                     if (res.status === 401) { window.location.href = '/agent-login'; return; }
-                    if (!res.ok || !d.success) throw new Error(d.error || d.message || 'Could not save media upload.');
+                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not save media upload.'));
 
                     showAlert(d.message, true);
                     document.getElementById('media-form').reset();
@@ -680,7 +732,7 @@
                     });
                     const d = await res.json().catch(() => ({}));
                     if (res.status === 401) { window.location.href = '/agent-login'; return; }
-                    if (!res.ok || !d.success) throw new Error(d.error || d.message || 'Could not send report.');
+                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not send report.'));
 
                     showAlert(d.message, true);
                     document.getElementById('report-form').reset();

@@ -408,60 +408,71 @@
         const puOtherEl = cfg.puOtherId ? document.getElementById(cfg.puOtherId) : null;
         if (!lgaEl || !wardEl) return;
 
-        const allowedLgas = cfg.allowedLgas || null;
+        // Reuse existing bound state on re-bind (e.g. switching Ohanivo <-> Ebonyi Gov) so listeners never stack!
+        if (!lgaEl.__ebonyiCascadeState) {
+            const state = {
+                allowedLgas: cfg.allowedLgas || null,
+                puPlaceholder: cfg.puPlaceholder || "",
+            };
+            lgaEl.__ebonyiCascadeState = state;
 
-        lgaEl.addEventListener("change", () => {
-            populateWards(lgaEl, wardEl, otherEl, "", allowedLgas);
-            if (puEl) {
-                resetPollingUnits(puEl, puOtherEl, cfg.puPlaceholder);
-            }
-        });
-
-        wardEl.addEventListener("change", () => {
-            const selectedOpt = wardEl.options[wardEl.selectedIndex];
-            const optLga = selectedOpt && selectedOpt.dataset ? selectedOpt.dataset.lga : "";
-            let activeLgaKey = resolveLgaKey(lgaEl.value);
-            if (optLga && !activeLgaKey) {
-                const chosenWard = wardEl.value;
-                selectMatchingLgaOption(lgaEl, optLga);
-                activeLgaKey = optLga;
-                populateWards(lgaEl, wardEl, otherEl, chosenWard, allowedLgas);
-            }
-
-            if (otherEl) {
-                if (wardEl.value === "__OTHER__") {
-                    otherEl.classList.remove("hidden");
-                    if (wardEl.required) otherEl.required = true;
-                    otherEl.focus();
-                } else {
-                    otherEl.classList.add("hidden");
-                    otherEl.required = false;
-                    otherEl.value = "";
-                }
-            }
-
-            if (puEl) {
-                populatePollingUnits(activeLgaKey, wardEl.value, puEl, puOtherEl, cfg.puPlaceholder);
-            }
-        });
-
-        if (puEl && puOtherEl) {
-            puEl.addEventListener("change", () => {
-                if (puEl.value === "__OTHER__") {
-                    puOtherEl.classList.remove("hidden");
-                    if (puEl.required) puOtherEl.required = true;
-                    puOtherEl.focus();
-                } else {
-                    puOtherEl.classList.add("hidden");
-                    puOtherEl.required = false;
-                    puOtherEl.value = "";
+            lgaEl.addEventListener("change", () => {
+                populateWards(lgaEl, wardEl, otherEl, "", state.allowedLgas);
+                if (puEl) {
+                    resetPollingUnits(puEl, puOtherEl, state.puPlaceholder);
                 }
             });
+
+            wardEl.addEventListener("change", () => {
+                const selectedOpt = wardEl.options[wardEl.selectedIndex];
+                const optLga = selectedOpt && selectedOpt.dataset ? selectedOpt.dataset.lga : "";
+                let activeLgaKey = resolveLgaKey(lgaEl.value);
+                if (optLga && !activeLgaKey) {
+                    const chosenWard = wardEl.value;
+                    selectMatchingLgaOption(lgaEl, optLga);
+                    activeLgaKey = optLga;
+                    populateWards(lgaEl, wardEl, otherEl, chosenWard, state.allowedLgas);
+                }
+
+                if (otherEl) {
+                    if (wardEl.value === "__OTHER__") {
+                        otherEl.classList.remove("hidden");
+                        if (wardEl.required) otherEl.required = true;
+                        otherEl.focus();
+                    } else {
+                        otherEl.classList.add("hidden");
+                        otherEl.required = false;
+                        otherEl.value = "";
+                    }
+                }
+
+                if (puEl) {
+                    populatePollingUnits(activeLgaKey, wardEl.value, puEl, puOtherEl, state.puPlaceholder);
+                }
+            });
+
+            if (puEl && puOtherEl) {
+                puEl.addEventListener("change", () => {
+                    if (puEl.value === "__OTHER__") {
+                        puOtherEl.classList.remove("hidden");
+                        if (puEl.required) puOtherEl.required = true;
+                        puOtherEl.focus();
+                    } else {
+                        puOtherEl.classList.add("hidden");
+                        puOtherEl.required = false;
+                        puOtherEl.value = "";
+                    }
+                });
+            }
+        } else {
+            lgaEl.__ebonyiCascadeState.allowedLgas = cfg.allowedLgas || null;
+            lgaEl.__ebonyiCascadeState.puPlaceholder = cfg.puPlaceholder || "";
         }
 
-        populateWards(lgaEl, wardEl, otherEl, "", allowedLgas);
+        const curState = lgaEl.__ebonyiCascadeState;
+        populateWards(lgaEl, wardEl, otherEl, "", curState.allowedLgas);
         if (puEl) {
-            resetPollingUnits(puEl, puOtherEl, cfg.puPlaceholder);
+            resetPollingUnits(puEl, puOtherEl, curState.puPlaceholder);
         }
     };
 

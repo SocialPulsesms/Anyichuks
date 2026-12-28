@@ -685,7 +685,7 @@
         <img id="sheet-lightbox-img" src="" alt="Form EC8A Sheet" class="max-w-full max-h-[90dvh] rounded-2xl border border-white/20 shadow-2xl">
     </div>
 
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=4"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=5"></script>
     <script>
         (function () {
             const CSRF = '{{ csrf_token() }}';
@@ -1467,9 +1467,7 @@
                         let mediaHtml = '';
                         if (r.media_type === 'video' && r.media_path) {
                             mediaHtml = `<div class="rounded-xl overflow-hidden bg-black border border-white/15">
-                                <video controls playsinline preload="metadata" class="w-full max-h-56 bg-black">
-                                    <source src="${esc(r.media_path)}" type="video/mp4">
-                                </video>
+                                <video src="${esc(r.media_path)}" controls playsinline preload="metadata" class="w-full max-h-56 bg-black"></video>
                             </div>`;
                         } else if (r.media_type === 'image' && r.media_path) {
                             mediaHtml = `<button type="button" onclick="window.openSheetLightbox('${esc(r.media_path)}')" class="block w-full rounded-xl overflow-hidden border border-white/15 cursor-pointer group">
