@@ -136,15 +136,19 @@ test('go live camera broadcast enforces Option A member registration, stream key
     ], ['X-Broadcaster-Token' => $broadcasterToken]);
     $badExt->assertStatus(422);
 
-    // 4. Start genuine camera live broadcast with valid registered token
+    // 4. Start genuine camera live broadcast with valid registered token + LGA, Ward & Official Polling Unit
     $start = $this->postJson('/api/live-streams/start', [
         'broadcaster_name' => 'Polling Agent Ikwo',
         'lga' => 'Ikwo',
-        'polling_unit' => 'PU 011',
+        'ward' => 'Ekpelu',
+        'polling_unit' => 'PU 011 — Community Primary School Ekpelu (11/07/04/011)',
         'title' => 'Live Counting at Ikwo PU 011',
         'stream_mode' => 'CAMERA_LIVE',
     ], ['X-Broadcaster-Token' => $broadcasterToken]);
-    $start->assertStatus(201);
+    $start->assertStatus(201)
+        ->assertJsonPath('stream.lga', 'Ikwo')
+        ->assertJsonPath('stream.ward', 'Ekpelu')
+        ->assertJsonPath('stream.polling_unit', 'PU 011 — Community Primary School Ekpelu (11/07/04/011)');
     $streamId = $start->json('stream.id');
     $streamKey = $start->json('stream_key');
     expect($streamKey)->not->toBeEmpty();

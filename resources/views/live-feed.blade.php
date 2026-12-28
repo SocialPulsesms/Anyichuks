@@ -626,14 +626,31 @@
                         <input type="text" id="live-name" required maxlength="80" placeholder="Your Name *"
                             class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400">
                         <select id="live-lga" required
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400">
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400 cursor-pointer">
+                            <option value="" disabled selected>Select LGA *</option>
                             @foreach($lgas as $lga)
                                 <option value="{{ $lga }}">{{ $lga }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <input type="text" id="live-pu" maxlength="120" placeholder="Ward / Polling Unit (e.g. PU 004, Central School)"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="space-y-1.5">
+                            <select id="live-ward" required
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400 cursor-pointer">
+                                <option value="">Select Official Ward *</option>
+                            </select>
+                            <input type="text" id="live-ward-other" maxlength="120" placeholder="Enter Ward / Community name *"
+                                class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-rose-400">
+                        </div>
+                        <div class="space-y-1.5">
+                            <select id="live-pu"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400 cursor-pointer">
+                                <option value="">Select Polling Unit (optional)</option>
+                            </select>
+                            <input type="text" id="live-pu-other" maxlength="180" placeholder="Enter Polling Unit name / code"
+                                class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-rose-400">
+                        </div>
+                    </div>
                     <input type="text" id="live-title" required maxlength="150" placeholder="Broadcast Title * (e.g. Live Voting & Counting at Abakaliki Ward 3)"
                         class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-rose-400">
 
@@ -1247,7 +1264,7 @@
             }
 
             function buildLiveStreamCardElement(s) {
-                const loc = [s.lga, s.polling_unit].filter(Boolean).join(' • ');
+                const loc = [s.lga, s.ward, s.polling_unit].filter(Boolean).join(' • ');
                 const isCam = s.stream_mode === 'CAMERA_LIVE';
                 const mediaHtml = isCam
                     ? (s.frame_url
@@ -1845,7 +1862,20 @@
                         const ln = document.getElementById('live-name');
                         const ll = document.getElementById('live-lga');
                         if (ln && !ln.value) ln.value = broadcasterAuth.member.name;
-                        if (ll && broadcasterAuth.member.lga) ll.value = broadcasterAuth.member.lga;
+                        if (ll && broadcasterAuth.member.lga && ll.value !== broadcasterAuth.member.lga) {
+                            ll.value = broadcasterAuth.member.lga;
+                            ll.dispatchEvent(new Event('change'));
+                            const lw = document.getElementById('live-ward');
+                            if (lw && broadcasterAuth.member.ward) {
+                                const match = Array.from(lw.options).find(
+                                    (o) => o.value.toLowerCase() === String(broadcasterAuth.member.ward).toLowerCase()
+                                );
+                                if (match) {
+                                    lw.value = match.value;
+                                    lw.dispatchEvent(new Event('change'));
+                                }
+                            }
+                        }
                     } else if (IS_ADMIN && bar && lbl) {
                         lbl.textContent = 'Campaign Admin';
                         bar.classList.remove('hidden');
@@ -2046,7 +2076,12 @@
                 const btn = document.getElementById('start-live-btn');
                 const broadcaster_name = document.getElementById('live-name').value.trim();
                 const lga = document.getElementById('live-lga').value;
-                const polling_unit = document.getElementById('live-pu').value.trim();
+                const ward = (window.getSelectedWardValue
+                    ? window.getSelectedWardValue('live-ward', 'live-ward-other')
+                    : (document.getElementById('live-ward')?.value || '').trim());
+                const polling_unit = (window.getSelectedPollingUnitValue
+                    ? window.getSelectedPollingUnitValue('live-pu', 'live-pu-other')
+                    : (document.getElementById('live-pu')?.value || '').trim());
                 const title = document.getElementById('live-title').value.trim();
                 const embed_url = document.getElementById('live-embed-url')?.value.trim() || '';
 
@@ -2073,6 +2108,7 @@
                         body: JSON.stringify({
                             broadcaster_name,
                             lga,
+                            ward: ward || undefined,
                             polling_unit: polling_unit || undefined,
                             title,
                             stream_mode: liveMode,
@@ -2777,10 +2813,18 @@
             }, 15000);
         })();
     </script>
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
+    <script src="{{ asset('js/ebonyi-wards.js') }}?v=6"></script>
     <script>
         if (window.bindEbonyiLocationCascade) {
             window.bindEbonyiLocationCascade({ lgaId: 'reg-lga', wardId: 'reg-ward', wardOtherId: 'reg-ward-other' });
+            window.bindEbonyiLocationCascade({
+                lgaId: 'live-lga',
+                wardId: 'live-ward',
+                wardOtherId: 'live-ward-other',
+                puId: 'live-pu',
+                puOtherId: 'live-pu-other',
+                puPlaceholder: 'Select Official Polling Unit (2,946 PUs)'
+            });
             window.bindEbonyiLocationCascade({
                 lgaId: 'sos-lga',
                 wardId: 'sos-ward',
