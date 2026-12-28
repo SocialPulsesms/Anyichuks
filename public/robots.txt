@@ -1,2 +1,10 @@
 User-agent: *
-Disallow:
+Allow: /
+Disallow: /admin/
+Disallow: /contacts-dashboard
+Disallow: /contacts-login
+Disallow: /war-room-login
+Disallow: /agent-login
+Disallow: /agent-portal
+
+Sitemap: https://anyigaemeya.org/sitemap.xml
