@@ -170,7 +170,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'lgaMeta' => self::LGA_META,
             'totalOfficialPus' => 2946,
             'totalOfficialWards' => 171,
-            'agentUploadUrl' => '/agent-upload',
+            'agentUploadUrl' => '/agent-login?race=EBONYI_GOV',
         ]);
     }
 
@@ -192,7 +192,7 @@ class ExecutiveWarRoomDashboardController extends Controller
             'lgaMeta' => self::OHANIVO_LGA_META,
             'totalOfficialPus' => 511,
             'totalOfficialWards' => 34,
-            'agentUploadUrl' => '/ohanivo-upload',
+            'agentUploadUrl' => '/agent-login?race=OHANIVO_REPS',
         ]);
     }
 
@@ -213,6 +213,14 @@ class ExecutiveWarRoomDashboardController extends Controller
      */
     public function storeOhanivoPublicEc8a(Request $request)
     {
+        $isAdmin = $this->isWarRoomUnlocked() || session('admin_logged_in') === true;
+        $agent = FieldAgentPortalController::resolveActiveAgent();
+        if (!$isAdmin && (!$agent || !$agent->canAccessRace(self::RACE_OHANIVO_REPS))) {
+            return response()->json([
+                'error' => 'Accredited Field Agent login required to submit Ohanivo Form EC8A sheets. Please sign in at /agent-login.',
+            ], 401);
+        }
+
         $validated = $request->validate([
             'submitter_name' => 'required|string|min:2|max:120',
             'submitter_phone' => 'nullable|string|max:40',
@@ -248,9 +256,7 @@ class ExecutiveWarRoomDashboardController extends Controller
         $file->move($dir, $filename);
         $sheetPath = '/uploads/community/' . $filename;
 
-        $isAdmin = $this->isWarRoomUnlocked() || session('admin_logged_in') === true;
-
-        $result = DB::transaction(function () use ($isAdmin, $lga, $validated, $sheetPath, $request) {
+        $result = DB::transaction(function () use ($isAdmin, $agent, $lga, $validated, $sheetPath, $request) {
             if ($isAdmin) {
                 self::unverifyDuplicatePu(
                     $lga,
@@ -263,6 +269,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
             return ElectionResult::create([
                 'election_race' => self::RACE_OHANIVO_REPS,
+                'field_agent_id' => $agent?->id,
                 'submitter_name' => trim($validated['submitter_name']),
                 'submitter_phone' => isset($validated['submitter_phone']) ? trim((string) $validated['submitter_phone']) : null,
                 'lga' => $lga,
@@ -581,7 +588,7 @@ class ExecutiveWarRoomDashboardController extends Controller
                 ? 'Awaiting First Verified OHANIVO Polling Unit Returns (Jan 16)'
                 : 'Awaiting First Verified Polling Unit Returns';
             $statusNote = $isOhanivo
-                ? 'Share /ohanivo-upload with agents across Ohaozara, Onicha & Ivo (511 PUs) to watch live PDP vs APC vs NDC collation.'
+                ? 'Share /agent-login?race=OHANIVO_REPS with accredited agents across Ohaozara, Onicha & Ivo (511 PUs) to watch live PDP vs APC vs NDC collation.'
                 : 'Upload or verify Form EC8A sheets as polls close to activate live Ebonyi projections.';
         } elseif ($isOhanivo && $coveragePct >= 55.0 && $leadVotes > 0 && $pdpShare >= ($topOppShare + 5.0)) {
             $statusCode = 'PROJECTED_PDP_VICTORY';

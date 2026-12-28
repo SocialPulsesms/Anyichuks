@@ -1,0 +1,1009 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\AgentFieldReport;
+use App\Models\CommunityPost;
+use App\Models\ElectionIncident;
+use App\Models\ElectionResult;
+use App\Models\FieldAgent;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+class FieldAgentPortalController extends Controller
+{
+    private const IMAGE_MIMES = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+    ];
+
+    private const VIDEO_MIMES = [
+        'video/mp4'        => 'mp4',
+        'video/x-m4v'      => 'mp4',
+        'video/webm'       => 'webm',
+        'video/quicktime'  => 'mov',
+    ];
+
+    private const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
+    private const MAX_VIDEO_BYTES = 60 * 1024 * 1024; // 60 MB
+
+    private const ALLOWED_CATEGORIES = [
+        'ACCREDITATION',
+        'VOTING',
+        'COUNTING',
+        'INCIDENT',
+        'VICTORY',
+        'GENERAL',
+    ];
+
+    private const ALLOWED_SEVERITIES = ['NORMAL', 'HIGH', 'CRITICAL'];
+
+    /**
+     * Resolve the currently authenticated & ACTIVE field agent.
+     * Immediately revokes session if the agent has been suspended or deleted.
+     */
+    public static function resolveActiveAgent(): ?FieldAgent
+    {
+        $agentId = session('field_agent_id');
+        if (!$agentId || !Schema::hasTable('field_agents')) {
+            return null;
+        }
+        $agent = FieldAgent::find($agentId);
+        if (!$agent || !$agent->is_active) {
+            session()->forget(['field_agent_id', 'field_agent_race_hint']);
+            return null;
+        }
+        return $agent;
+    }
+
+    private function isAdminOrWarRoom(): bool
+    {
+        return session('admin_logged_in') === true || session('war_room_logged_in') === true;
+    }
+
+    private function normalizeLga(string $raw): string
+    {
+        $clean = trim($raw);
+        if (isset(ExecutiveWarRoomDashboardController::LGA_META[$clean])) {
+            return $clean;
+        }
+        $low = strtolower($clean);
+        if (str_starts_with($low, 'afikpo south') || str_contains($low, 'edda')) {
+            return 'Afikpo South (Edda)';
+        }
+        if (str_starts_with($low, 'onicha')) {
+            return 'Onicha';
+        }
+        foreach (array_keys(ExecutiveWarRoomDashboardController::LGA_META) as $k) {
+            if (strtolower($k) === $low) {
+                return $k;
+            }
+        }
+        return $clean;
+    }
+
+    private function sanitizeRace(?string $raw): string
+    {
+        $clean = strtoupper(trim((string) $raw));
+        return $clean === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+            ? ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+            : ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV;
+    }
+
+    // =========================================================================
+    // AGENT AUTHENTICATION (PHONE + 6-DIGIT PIN)
+    // =========================================================================
+
+    public function showLogin(Request $request)
+    {
+        $raceHint = strtoupper(trim((string) $request->query('race', '')));
+        if (in_array($raceHint, [ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS, ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV], true)) {
+            session(['field_agent_race_hint' => $raceHint]);
+        }
+
+        if (self::resolveActiveAgent()) {
+            return redirect('/agent-portal');
+        }
+
+        return view('agent-login', [
+            'raceHint' => session('field_agent_race_hint', ''),
+        ]);
+    }
+
+    public function login(Request $request)
+    {
+        $validated = $request->validate([
+            'phone' => 'required|string|min:7|max:40',
+            'pin'   => 'required|string|regex:/^\d{6}$/',
+        ]);
+
+        if (!Schema::hasTable('field_agents')) {
+            return response()->json(['success' => false, 'error' => 'Agent portal is initializing. Please retry shortly.'], 503);
+        }
+
+        $normalized = FieldAgent::normalizePhone($validated['phone']);
+        $agent = FieldAgent::where('phone_normalized', $normalized)->first();
+
+        if (!$agent || !Hash::check($validated['pin'], $agent->pin_hash)) {
+            return response()->json([
+                'success' => false,
+                'error'   => 'Invalid phone number or 6-digit Agent PIN. Please check your WhatsApp accreditation details.',
+            ], 422);
+        }
+
+        if (!$agent->is_active) {
+            return response()->json([
+                'success' => false,
+                'error'   => 'Your Field Agent access has been suspended by the Situation Room Admin.',
+            ], 403);
+        }
+
+        $raceParam = strtoupper(trim((string) $request->input('race', (string) session('field_agent_race_hint', ''))));
+        $validRaceParam = in_array($raceParam, [
+            ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS,
+            ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV,
+        ], true) ? $raceParam : '';
+
+        $request->session()->regenerate();
+        session(['field_agent_id' => $agent->id]);
+        if ($validRaceParam !== '') {
+            session(['field_agent_race_hint' => $validRaceParam]);
+        }
+        $agent->forceFill(['last_login_at' => now()])->save();
+
+        return response()->json([
+            'success'  => true,
+            'redirect' => $validRaceParam !== '' ? '/agent-portal?race=' . $validRaceParam : '/agent-portal',
+            'agent'    => [
+                'agent_code'    => $agent->agent_code,
+                'name'          => $agent->name,
+                'allowed_races' => $agent->allowed_races,
+            ],
+        ]);
+    }
+
+    public function logout(Request $request)
+    {
+        session()->forget(['field_agent_id', 'field_agent_race_hint']);
+        $request->session()->regenerateToken();
+        return redirect('/agent-login');
+    }
+
+    // =========================================================================
+    // SECURED DUAL-RACE AGENT PORTAL WORKSPACE (IGBOKE + ANYICHUKS)
+    // =========================================================================
+
+    public function portal(Request $request)
+    {
+        $agent = self::resolveActiveAgent();
+        if (!$agent) {
+            return redirect('/agent-login');
+        }
+
+        $defaultRace = ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS;
+        $hint = strtoupper(trim((string) $request->query('race', (string) session('field_agent_race_hint', ''))));
+        if ($hint === ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV && $agent->canAccessRace(ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV)) {
+            $defaultRace = ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV;
+        } elseif ($hint === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS && $agent->canAccessRace(ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS)) {
+            $defaultRace = ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS;
+        } elseif (!$agent->canAccessRace(ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS)) {
+            $defaultRace = ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV;
+        }
+
+        return view('agent-portal', [
+            'agent'        => $agent,
+            'defaultRace'  => $defaultRace,
+            'allLgas'      => array_keys(ExecutiveWarRoomDashboardController::LGA_META),
+            'ohanivoLgas'  => array_keys(ExecutiveWarRoomDashboardController::OHANIVO_LGA_META),
+            'canOhanivo'   => $agent->canAccessRace(ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS),
+            'canEbonyiGov' => $agent->canAccessRace(ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV),
+        ]);
+    }
+
+    // =========================================================================
+    // AUTHENTICATED AGENT FORM EC8A UPLOAD (IGBOKE & ANYICHUKS)
+    // =========================================================================
+
+    public function storeEc8a(Request $request)
+    {
+        $agent = self::resolveActiveAgent();
+        if (!$agent) {
+            return response()->json(['error' => 'Session expired or suspended. Please log in again.'], 401);
+        }
+
+        $validated = $request->validate([
+            'election_race'    => 'required|string|in:OHANIVO_REPS,EBONYI_GOV',
+            'lga'              => 'required|string|max:80',
+            'ward'             => 'required|string|min:1|max:120',
+            'polling_unit'     => 'required|string|min:2|max:160',
+            'pdp_votes'        => 'required|integer|min:0|max:50000',
+            'apc_votes'        => 'required|integer|min:0|max:50000',
+            'third_votes'      => 'nullable|integer|min:0|max:50000',
+            'other_votes'      => 'nullable|integer|min:0|max:50000',
+            'total_accredited' => 'nullable|integer|min:0|max:100000',
+            'notes'            => 'nullable|string|max:600',
+            'sheet_image'      => 'required|file|max:15360',
+        ]);
+
+        $race = $this->sanitizeRace($validated['election_race']);
+        if (!$agent->canAccessRace($race)) {
+            return response()->json(['error' => 'Your agent accreditation is not assigned to this election race.'], 403);
+        }
+
+        $lga = $this->normalizeLga($validated['lga']);
+        $allowedMeta = $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+            ? ExecutiveWarRoomDashboardController::OHANIVO_LGA_META
+            : ExecutiveWarRoomDashboardController::LGA_META;
+
+        if (!isset($allowedMeta[$lga])) {
+            return response()->json([
+                'error' => $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+                    ? 'For Ohanivo Election (Igboke), please choose Ohaozara, Onicha, or Ivo.'
+                    : 'Please select a valid Ebonyi State LGA.',
+            ], 422);
+        }
+
+        // Strict magic-byte image inspection (never trust filename extension alone)
+        $file = $request->file('sheet_image');
+        $tmpPath = $file->getRealPath();
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = $tmpPath ? (string) $finfo->file($tmpPath) : '';
+        if (!isset(self::IMAGE_MIMES[$detectedMime])) {
+            return response()->json(['error' => 'Invalid Form EC8A image. Please upload a clear JPG, PNG, or WebP photo.'], 422);
+        }
+
+        $ext = self::IMAGE_MIMES[$detectedMime];
+        $dir = public_path('uploads/community');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $filename = 'img_' . Str::uuid() . '.' . $ext;
+        $file->move($dir, $filename);
+        $sheetPath = '/uploads/community/' . $filename;
+
+        $result = ElectionResult::create([
+            'election_race'    => $race,
+            'field_agent_id'   => $agent->id,
+            'submitter_name'   => $agent->name . ' (' . $agent->agent_code . ')',
+            'submitter_phone'  => $agent->phone,
+            'lga'              => $lga,
+            'ward'             => trim($validated['ward']),
+            'polling_unit'     => trim($validated['polling_unit']),
+            'sheet_image_path' => $sheetPath,
+            'pdp_votes'        => (int) $validated['pdp_votes'],
+            'apc_votes'        => (int) $validated['apc_votes'],
+            'lp_votes'         => (int) ($validated['third_votes'] ?? 0), // LP for Ebonyi Gov, NDC for Ohanivo
+            'other_votes'      => (int) ($validated['other_votes'] ?? 0),
+            'total_accredited' => (int) ($validated['total_accredited'] ?? 0),
+            'notes'            => isset($validated['notes']) ? trim((string) $validated['notes']) : null,
+            'is_verified'      => false, // Always verified by Situation Room Desk before counting in totals
+            'verified_at'      => null,
+            'ip_hash'          => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
+        ]);
+
+        ElectionWarRoomController::bumpEc8aCache();
+
+        $raceLabel = $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+            ? 'Ohanivo War Room (Engr. Felix Igboke)'
+            : 'Ebonyi Governorship War Room (Dr. Ifeanyi Odii)';
+
+        return response()->json([
+            'success' => true,
+            'message' => "Form EC8A sheet received and routed securely to {$raceLabel} for confirmation.",
+            'result'  => [
+                'id'               => $result->id,
+                'election_race'    => $result->election_race,
+                'lga'              => $result->lga,
+                'ward'             => $result->ward,
+                'polling_unit'     => $result->polling_unit,
+                'sheet_image_path' => $result->sheet_image_path,
+                'pdp_votes'        => $result->pdp_votes,
+                'apc_votes'        => $result->apc_votes,
+                'third_votes'      => $result->lp_votes,
+                'is_verified'      => false,
+            ],
+        ], 201);
+    }
+
+    // =========================================================================
+    // AUTHENTICATED AGENT CHUNKED VIDEO / PHOTO UPLOADER (3G/4G SAFE)
+    // =========================================================================
+
+    public function uploadMediaChunk(Request $request)
+    {
+        $agent = self::resolveActiveAgent();
+        if (!$agent) {
+            return response()->json(['error' => 'Session expired or suspended. Please log in again.'], 401);
+        }
+
+        $validated = $request->validate([
+            'upload_id'    => 'required|string|regex:/^[a-zA-Z0-9_-]{8,64}$/',
+            'chunk_index'  => 'required|integer|min:0|max:200',
+            'total_chunks' => 'required|integer|min:1|max:200',
+            'media_kind'   => 'required|string|in:image,video',
+            'chunk'        => 'required|file|max:2560', // max ~2.5MB per chunk
+        ]);
+
+        $uploadId = $validated['upload_id'];
+        $chunkIndex = (int) $validated['chunk_index'];
+        $totalChunks = (int) $validated['total_chunks'];
+        $mediaKind = $validated['media_kind'];
+
+        if ($chunkIndex >= $totalChunks) {
+            return response()->json(['error' => 'Invalid chunk index.'], 422);
+        }
+
+        // Scope temp folder strictly to this agent's ID so agents can never collide or tamper with each other's chunks
+        $tmpDir = storage_path('app/agent_chunks/a' . $agent->id . '_' . $uploadId);
+        if (!is_dir($tmpDir)) {
+            mkdir($tmpDir, 0755, true);
+        }
+
+        $request->file('chunk')->move($tmpDir, sprintf('part_%04d', $chunkIndex));
+
+        if ($chunkIndex < $totalChunks - 1) {
+            return response()->json([
+                'success'  => true,
+                'complete' => false,
+                'received' => $chunkIndex + 1,
+            ]);
+        }
+
+        // Assemble final file cleanly and enforce strict size + magic-byte MIME verification
+        $maxBytes = $mediaKind === 'video' ? self::MAX_VIDEO_BYTES : self::MAX_IMAGE_BYTES;
+        $assembledTmp = $tmpDir . '/assembled.bin';
+        $out = fopen($assembledTmp, 'wb');
+        if (!$out) {
+            return response()->json(['error' => 'Could not assemble media upload.'], 500);
+        }
+
+        $totalSize = 0;
+        for ($i = 0; $i < $totalChunks; $i++) {
+            $partPath = $tmpDir . '/' . sprintf('part_%04d', $i);
+            if (!is_file($partPath)) {
+                fclose($out);
+                $this->cleanupDir($tmpDir);
+                return response()->json(['error' => 'Missing upload chunk #' . $i . '. Please retry.'], 422);
+            }
+            $totalSize += filesize($partPath);
+            if ($totalSize > $maxBytes) {
+                fclose($out);
+                $this->cleanupDir($tmpDir);
+                return response()->json([
+                    'error' => $mediaKind === 'video'
+                        ? 'Video exceeds the 60 MB maximum limit.'
+                        : 'Photo exceeds the 15 MB maximum limit.',
+                ], 422);
+            }
+            $in = fopen($partPath, 'rb');
+            if ($in) {
+                stream_copy_to_stream($in, $out);
+                fclose($in);
+            }
+        }
+        fclose($out);
+
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $detectedMime = (string) $finfo->file($assembledTmp);
+        $allowedMap = $mediaKind === 'video' ? self::VIDEO_MIMES : self::IMAGE_MIMES;
+
+        if (!isset($allowedMap[$detectedMime])) {
+            $this->cleanupDir($tmpDir);
+            return response()->json([
+                'error' => $mediaKind === 'video'
+                    ? 'Unsupported video format. Please upload MP4, MOV, or WebM video.'
+                    : 'Unsupported photo format. Please upload JPG, PNG, or WebP photo.',
+            ], 422);
+        }
+
+        $ext = $allowedMap[$detectedMime];
+        $destDir = public_path('uploads/agent-media');
+        if (!is_dir($destDir)) {
+            mkdir($destDir, 0755, true);
+        }
+        $prefix = ($mediaKind === 'video' ? 'vid' : 'pic') . '_a' . $agent->id . '_';
+        $finalName = $prefix . Str::uuid() . '.' . $ext;
+        rename($assembledTmp, $destDir . '/' . $finalName);
+        $this->cleanupDir($tmpDir);
+
+        return response()->json([
+            'success'    => true,
+            'complete'   => true,
+            'media_type' => $mediaKind,
+            'media_path' => '/uploads/agent-media/' . $finalName,
+            'media_mime' => $detectedMime,
+            'media_size' => $totalSize,
+        ]);
+    }
+
+    // =========================================================================
+    // AUTHENTICATED AGENT FIELD VIDEOS, PHOTOS & SITUATION / SOS REPORTS
+    // =========================================================================
+
+    public function storeReport(Request $request)
+    {
+        $agent = self::resolveActiveAgent();
+        if (!$agent) {
+            return response()->json(['error' => 'Session expired or suspended. Please log in again.'], 401);
+        }
+
+        $validated = $request->validate([
+            'election_race' => 'required|string|in:OHANIVO_REPS,EBONYI_GOV',
+            'report_type'   => 'required|string|in:MEDIA,REPORT,SOS',
+            'category'      => 'nullable|string|max:40',
+            'severity'      => 'nullable|string|in:NORMAL,HIGH,CRITICAL',
+            'lga'           => 'required|string|max:80',
+            'ward'          => 'nullable|string|max:120',
+            'polling_unit'  => 'nullable|string|max:160',
+            'title'         => 'required|string|min:3|max:160',
+            'notes'         => 'nullable|string|max:2000',
+            'media_path'    => 'nullable|string|max:255',
+            'media_file'    => 'nullable|file|max:61440',
+        ]);
+
+        $race = $this->sanitizeRace($validated['election_race']);
+        if (!$agent->canAccessRace($race)) {
+            return response()->json(['error' => 'Your agent accreditation is not assigned to this election race.'], 403);
+        }
+
+        $lga = $this->normalizeLga($validated['lga']);
+        $allowedMeta = $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+            ? ExecutiveWarRoomDashboardController::OHANIVO_LGA_META
+            : ExecutiveWarRoomDashboardController::LGA_META;
+
+        if (!isset($allowedMeta[$lga])) {
+            return response()->json([
+                'error' => $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+                    ? 'For Ohanivo Election (Igboke), please choose Ohaozara, Onicha, or Ivo.'
+                    : 'Please select a valid Ebonyi State LGA.',
+            ], 422);
+        }
+
+        $category = strtoupper(trim((string) ($validated['category'] ?? 'GENERAL')));
+        if (!in_array($category, self::ALLOWED_CATEGORIES, true)) {
+            $category = 'GENERAL';
+        }
+        $severity = strtoupper(trim((string) ($validated['severity'] ?? 'NORMAL')));
+        if (!in_array($severity, self::ALLOWED_SEVERITIES, true)) {
+            $severity = 'NORMAL';
+        }
+
+        $mediaType = 'none';
+        $mediaPath = null;
+        $mediaMime = null;
+        $mediaSize = 0;
+
+        if ($request->hasFile('media_file')) {
+            $file = $request->file('media_file');
+            $tmpPath = $file->getRealPath();
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $detectedMime = $tmpPath ? (string) $finfo->file($tmpPath) : '';
+            $fileSize = (int) $file->getSize();
+
+            if (isset(self::IMAGE_MIMES[$detectedMime])) {
+                if ($fileSize > self::MAX_IMAGE_BYTES) {
+                    return response()->json(['error' => 'Photo exceeds 15 MB limit.'], 422);
+                }
+                $ext = self::IMAGE_MIMES[$detectedMime];
+                $mediaType = 'image';
+                $prefix = 'pic_';
+            } elseif (isset(self::VIDEO_MIMES[$detectedMime])) {
+                if ($fileSize > self::MAX_VIDEO_BYTES) {
+                    return response()->json(['error' => 'Video exceeds 60 MB limit.'], 422);
+                }
+                $ext = self::VIDEO_MIMES[$detectedMime];
+                $mediaType = 'video';
+                $prefix = 'vid_';
+            } else {
+                return response()->json(['error' => 'Unsupported file format. Upload a photo (JPG/PNG/WebP) or video (MP4/MOV/WebM).'], 422);
+            }
+
+            $destDir = public_path('uploads/agent-media');
+            if (!is_dir($destDir)) {
+                mkdir($destDir, 0755, true);
+            }
+            $finalName = $prefix . 'a' . $agent->id . '_' . Str::uuid() . '.' . $ext;
+            $file->move($destDir, $finalName);
+            $mediaPath = '/uploads/agent-media/' . $finalName;
+            $mediaMime = $detectedMime;
+            $mediaSize = $fileSize;
+        } elseif (!empty($validated['media_path'])) {
+            $candidate = trim((string) $validated['media_path']);
+            $ownerRegex = '#^/uploads/agent-media/(pic|vid)_a' . (int) $agent->id . '_[a-f0-9-]+\.(jpg|png|webp|mp4|webm|mov)$#i';
+            if (
+                !preg_match($ownerRegex, $candidate, $m)
+                || !is_file(public_path(ltrim($candidate, '/')))
+            ) {
+                return response()->json(['error' => 'Attached media file could not be verified for your agent account. Please upload again.'], 422);
+            }
+            $mediaPath = $candidate;
+            $mediaType = strtolower($m[1]) === 'vid' ? 'video' : 'image';
+            $full = public_path(ltrim($candidate, '/'));
+            $mediaSize = (int) filesize($full);
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $mediaMime = (string) $finfo->file($full);
+        }
+
+        if ($validated['report_type'] === 'MEDIA' && $mediaPath === null) {
+            return response()->json(['error' => 'Please attach a photo or video before submitting field media.'], 422);
+        }
+
+        $report = DB::transaction(function () use ($agent, $race, $validated, $category, $severity, $lga, $mediaType, $mediaPath, $mediaMime, $mediaSize, $request) {
+            $rec = AgentFieldReport::create([
+                'field_agent_id' => $agent->id,
+                'election_race'  => $race,
+                'report_type'    => $validated['report_type'],
+                'category'       => $category,
+                'severity'       => $severity,
+                'lga'            => $lga,
+                'ward'           => isset($validated['ward']) ? trim((string) $validated['ward']) : null,
+                'polling_unit'   => isset($validated['polling_unit']) ? trim((string) $validated['polling_unit']) : null,
+                'title'          => trim($validated['title']),
+                'notes'          => isset($validated['notes']) ? trim((string) $validated['notes']) : null,
+                'media_type'     => $mediaType,
+                'media_path'     => $mediaPath,
+                'media_mime'     => $mediaMime,
+                'media_size'     => $mediaSize,
+                'status'         => 'RECEIVED',
+                'ip_hash'        => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
+            ]);
+
+            // Mirror SOS or Critical field alerts directly into the Election Incident Desk
+            if (($validated['report_type'] === 'SOS' || $severity === 'CRITICAL') && Schema::hasTable('election_incidents')) {
+                ElectionIncident::create([
+                    'reporter_name'  => $agent->name . ' (' . $agent->agent_code . ')',
+                    'reporter_phone' => $agent->phone,
+                    'lga'            => $lga,
+                    'ward'           => isset($validated['ward']) ? trim((string) $validated['ward']) : null,
+                    'polling_unit'   => isset($validated['polling_unit']) ? trim((string) $validated['polling_unit']) : null,
+                    'incident_type'  => '[' . ($race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS ? 'OHANIVO' : 'GOV') . '] ' . mb_substr(trim($validated['title']), 0, 70),
+                    'severity'       => $severity === 'NORMAL' ? 'HIGH' : $severity,
+                    'description'    => trim((string) ($validated['notes'] ?: $validated['title'])),
+                    'evidence_path'  => $mediaPath,
+                    'status'         => 'OPEN',
+                    'ip_hash'        => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
+                ]);
+            }
+
+            return $rec;
+        });
+
+        $raceLabel = $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+            ? 'Ohanivo War Room (Engr. Felix Igboke)'
+            : 'Ebonyi Governorship War Room (Dr. Ifeanyi Odii)';
+
+        return response()->json([
+            'success' => true,
+            'message' => "Uploaded privately to {$raceLabel}! Only the Situation Room Team can view this.",
+            'report'  => $report,
+        ], 201);
+    }
+
+    public function mySubmissions()
+    {
+        $agent = self::resolveActiveAgent();
+        if (!$agent) {
+            return response()->json(['error' => 'Unauthorized.'], 401);
+        }
+
+        $ec8a = ElectionResult::where('field_agent_id', $agent->id)
+            ->orderByDesc('created_at')
+            ->take(40)
+            ->get()
+            ->map(fn (ElectionResult $r) => [
+                'id'               => $r->id,
+                'election_race'    => $r->election_race,
+                'lga'              => $r->lga,
+                'ward'             => $r->ward,
+                'polling_unit'     => $r->polling_unit,
+                'pdp_votes'        => $r->pdp_votes,
+                'apc_votes'        => $r->apc_votes,
+                'third_votes'      => $r->lp_votes,
+                'other_votes'      => $r->other_votes,
+                'sheet_image_path' => $r->sheet_image_path,
+                'is_verified'      => $r->is_verified,
+                'time_ago'         => $r->created_at?->diffForHumans() ?? 'Just now',
+            ])
+            ->values();
+
+        $reports = AgentFieldReport::where('field_agent_id', $agent->id)
+            ->orderByDesc('created_at')
+            ->take(40)
+            ->get()
+            ->map(fn (AgentFieldReport $rep) => [
+                'id'                   => $rep->id,
+                'election_race'        => $rep->election_race,
+                'report_type'          => $rep->report_type,
+                'category'             => $rep->category,
+                'severity'             => $rep->severity,
+                'lga'                  => $rep->lga,
+                'ward'                 => $rep->ward,
+                'polling_unit'         => $rep->polling_unit,
+                'title'                => $rep->title,
+                'notes'                => $rep->notes,
+                'media_type'           => $rep->media_type,
+                'media_path'           => $rep->media_path,
+                'status'               => $rep->status,
+                'is_published_to_feed' => $rep->is_published_to_feed,
+                'time_ago'             => $rep->created_at?->diffForHumans() ?? 'Just now',
+            ])
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'ec8a'    => $ec8a,
+            'reports' => $reports,
+        ]);
+    }
+
+    // =========================================================================
+    // ADMIN / WAR ROOM: UNLIMITED AGENT MANAGEMENT & PRIVATE MEDIA MODERATION
+    // =========================================================================
+
+    public function adminListAgents(Request $request)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Admin or War Room login required.'], 403);
+        }
+        if (!Schema::hasTable('field_agents')) {
+            return response()->json(['success' => true, 'total' => 0, 'active' => 0, 'agents' => []]);
+        }
+
+        $q = trim((string) $request->query('q', ''));
+        $raceFilter = strtoupper(trim((string) $request->query('race', 'ALL')));
+
+        $query = FieldAgent::withCount(['results', 'fieldReports'])
+            ->orderByDesc('is_active')
+            ->orderByDesc('created_at');
+
+        if ($q !== '') {
+            $like = '%' . $q . '%';
+            $query->where(function ($sub) use ($like) {
+                $sub->where('name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('agent_code', 'like', $like)
+                    ->orWhere('assigned_lga', 'like', $like)
+                    ->orWhere('assigned_ward', 'like', $like)
+                    ->orWhere('assigned_polling_unit', 'like', $like);
+            });
+        }
+        if (in_array($raceFilter, ['OHANIVO_REPS', 'EBONYI_GOV'], true)) {
+            $query->whereIn('allowed_races', ['BOTH', $raceFilter]);
+        }
+
+        $agents = $query->take(500)->get()->map(fn (FieldAgent $a) => [
+            'id'                    => $a->id,
+            'agent_code'            => $a->agent_code,
+            'name'                  => $a->name,
+            'phone'                 => $a->phone,
+            'allowed_races'         => $a->allowed_races,
+            'assigned_lga'          => $a->assigned_lga,
+            'assigned_ward'         => $a->assigned_ward,
+            'assigned_polling_unit' => $a->assigned_polling_unit,
+            'role_title'            => $a->role_title,
+            'is_active'             => $a->is_active,
+            'results_count'         => (int) $a->results_count,
+            'reports_count'         => (int) $a->field_reports_count,
+            'last_login_ago'        => $a->last_login_at?->diffForHumans() ?? 'Never logged in',
+            'created_at'            => $a->created_at?->format('M j, g:i A') ?? '',
+        ])->values();
+
+        return response()->json([
+            'success' => true,
+            'total'   => FieldAgent::count(),
+            'active'  => FieldAgent::where('is_active', true)->count(),
+            'agents'  => $agents,
+        ]);
+    }
+
+    public function adminCreateAgent(Request $request)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Admin or War Room login required.'], 403);
+        }
+
+        $validated = $request->validate([
+            'name'                  => 'required|string|min:2|max:120',
+            'phone'                 => 'required|string|min:7|max:40',
+            'pin'                   => 'nullable|string|regex:/^\d{6}$/',
+            'allowed_races'         => 'nullable|string|in:BOTH,OHANIVO_REPS,EBONYI_GOV',
+            'assigned_lga'          => 'nullable|string|max:80',
+            'assigned_ward'         => 'nullable|string|max:120',
+            'assigned_polling_unit' => 'nullable|string|max:160',
+            'role_title'            => 'nullable|string|max:80',
+        ]);
+
+        $normalized = FieldAgent::normalizePhone($validated['phone']);
+        if (strlen($normalized) < 7) {
+            return response()->json(['error' => 'Please enter a valid Nigerian or international phone number.'], 422);
+        }
+
+        if (FieldAgent::where('phone_normalized', $normalized)->exists()) {
+            return response()->json(['error' => 'An accredited agent with this phone number already exists. Use Reset PIN if they forgot their PIN.'], 422);
+        }
+
+        $plainPin = !empty($validated['pin'])
+            ? (string) $validated['pin']
+            : str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+
+        $lga = !empty($validated['assigned_lga']) ? $this->normalizeLga($validated['assigned_lga']) : null;
+        $lgaPrefix = $lga ? strtoupper(substr(preg_replace('/[^a-zA-Z]/', '', $lga), 0, 3)) : 'EBN';
+        do {
+            $agentCode = 'AGT-' . $lgaPrefix . '-' . random_int(1000, 9999);
+        } while (FieldAgent::where('agent_code', $agentCode)->exists());
+
+        $agent = FieldAgent::create([
+            'agent_code'            => $agentCode,
+            'name'                  => trim($validated['name']),
+            'phone'                 => trim($validated['phone']),
+            'phone_normalized'      => $normalized,
+            'pin_hash'              => Hash::make($plainPin),
+            'allowed_races'         => $validated['allowed_races'] ?? FieldAgent::RACE_BOTH,
+            'assigned_lga'          => $lga,
+            'assigned_ward'         => isset($validated['assigned_ward']) ? trim((string) $validated['assigned_ward']) : null,
+            'assigned_polling_unit' => isset($validated['assigned_polling_unit']) ? trim((string) $validated['assigned_polling_unit']) : null,
+            'role_title'            => trim((string) ($validated['role_title'] ?? 'Polling Unit Agent')) ?: 'Polling Unit Agent',
+            'is_active'             => true,
+        ]);
+
+        $loginUrl = url('/agent-login');
+        $whatsappMessage = "ANYI GA EMEYA / OHANIVO FIELD AGENT ACCESS\n"
+            . "Name: {$agent->name}\n"
+            . "Agent ID: {$agent->agent_code}\n"
+            . "Login Link: {$loginUrl}\n"
+            . "Phone: {$agent->phone}\n"
+            . "6-Digit PIN: {$plainPin}\n"
+            . "Keep this PIN private. Log in to upload Form EC8A sheets, field photos/videos & reports.";
+
+        return response()->json([
+            'success'          => true,
+            'message'          => "Accredited Agent {$agent->name} ({$agent->agent_code}) created! Copy their 6-digit PIN below.",
+            'issued_pin'       => $plainPin,
+            'whatsapp_message' => $whatsappMessage,
+            'agent'            => $agent,
+        ], 201);
+    }
+
+    public function adminToggleAgent(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $agent = FieldAgent::find($id);
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+        $agent->is_active = !$agent->is_active;
+        $agent->save();
+
+        return response()->json([
+            'success'   => true,
+            'is_active' => $agent->is_active,
+            'message'   => $agent->is_active
+                ? "Agent {$agent->name} reactivated."
+                : "Agent {$agent->name} suspended immediately — active sessions blocked.",
+        ]);
+    }
+
+    public function adminResetAgentPin(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $agent = FieldAgent::find($id);
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+
+        $plainPin = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+        $agent->pin_hash = Hash::make($plainPin);
+        $agent->save();
+
+        $loginUrl = url('/agent-login');
+        $whatsappMessage = "ANYI GA EMEYA / OHANIVO — NEW AGENT PIN\n"
+            . "Name: {$agent->name} ({$agent->agent_code})\n"
+            . "Login Link: {$loginUrl}\n"
+            . "Phone: {$agent->phone}\n"
+            . "New 6-Digit PIN: {$plainPin}";
+
+        return response()->json([
+            'success'          => true,
+            'issued_pin'       => $plainPin,
+            'whatsapp_message' => $whatsappMessage,
+            'message'          => "New 6-digit PIN generated for {$agent->name}.",
+        ]);
+    }
+
+    public function adminDeleteAgent(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $agent = FieldAgent::find($id);
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+        $agent->delete();
+
+        return response()->json(['success' => true, 'deleted_id' => $id]);
+    }
+
+    public function adminListFieldReports(Request $request)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        if (!Schema::hasTable('agent_field_reports')) {
+            return response()->json(['success' => true, 'reports' => [], 'counts' => ['total' => 0, 'videos' => 0, 'images' => 0, 'sos' => 0]]);
+        }
+
+        $race = $this->sanitizeRace($request->query('race', ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV));
+        $lga = trim((string) $request->query('lga', 'ALL'));
+        $type = strtoupper(trim((string) $request->query('type', 'ALL')));
+
+        $base = AgentFieldReport::with('agent')->where('election_race', $race);
+        if ($lga !== '' && $lga !== 'ALL') {
+            $base->where('lga', $lga);
+        }
+        if (in_array($type, ['MEDIA', 'REPORT', 'SOS'], true)) {
+            $base->where('report_type', $type);
+        }
+
+        $reports = (clone $base)->orderByDesc('created_at')->take(80)->get()->map(fn (AgentFieldReport $r) => [
+            'id'                   => $r->id,
+            'election_race'        => $r->election_race,
+            'agent_name'           => $r->agent?->name ?? 'Accredited Agent',
+            'agent_code'           => $r->agent?->agent_code ?? 'AGENT',
+            'agent_phone'          => $r->agent?->phone ?? '',
+            'report_type'          => $r->report_type,
+            'category'             => $r->category,
+            'severity'             => $r->severity,
+            'lga'                  => $r->lga,
+            'ward'                 => $r->ward,
+            'polling_unit'         => $r->polling_unit,
+            'title'                => $r->title,
+            'notes'                => $r->notes,
+            'media_type'           => $r->media_type,
+            'media_path'           => $r->media_path,
+            'media_size'           => $r->media_size,
+            'status'               => $r->status,
+            'is_published_to_feed' => $r->is_published_to_feed,
+            'time_ago'             => $r->created_at?->diffForHumans() ?? 'Just now',
+        ])->values();
+
+        $raceAll = AgentFieldReport::where('election_race', $race);
+
+        return response()->json([
+            'success' => true,
+            'counts'  => [
+                'total'  => (clone $raceAll)->count(),
+                'videos' => (clone $raceAll)->where('media_type', 'video')->count(),
+                'images' => (clone $raceAll)->where('media_type', 'image')->count(),
+                'sos'    => (clone $raceAll)->where('report_type', 'SOS')->count(),
+            ],
+            'reports' => $reports,
+        ]);
+    }
+
+    public function adminUpdateFieldReportStatus(Request $request, int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $validated = $request->validate([
+            'status' => 'required|string|in:RECEIVED,REVIEWED,DISPATCHED',
+        ]);
+        $rep = AgentFieldReport::find($id);
+        if (!$rep) {
+            return response()->json(['error' => 'Report not found.'], 404);
+        }
+        $rep->status = $validated['status'];
+        $rep->save();
+
+        return response()->json(['success' => true, 'status' => $rep->status]);
+    }
+
+    public function adminPublishFieldReport(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+
+        $outcome = DB::transaction(function () use ($id) {
+            $rep = AgentFieldReport::with('agent')->lockForUpdate()->find($id);
+            if (!$rep) {
+                return ['not_found' => true];
+            }
+            if ($rep->is_published_to_feed && $rep->published_post_id) {
+                return ['already' => true, 'report' => $rep];
+            }
+
+            $raceTag = $rep->election_race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
+                ? 'OHANIVO • Engr. Felix Igboke'
+                : 'Ebonyi 2027 • Dr. Ifeanyi Odii';
+            $body = trim($rep->title . ($rep->notes ? "\n\n" . $rep->notes : '') . "\n\n[" . $raceTag . ']');
+
+            $post = CommunityPost::create([
+                'author_name'   => ($rep->agent?->name ?: 'Accredited Field Agent') . ' (Official Agent)',
+                'author_role'   => 'Accredited Field Agent',
+                'lga'           => $rep->lga,
+                'ward'          => $rep->ward,
+                'category'      => $rep->category === 'VICTORY' ? 'RALLY_MOMENT' : 'ELECTION_UPDATE',
+                'body'          => mb_substr($body, 0, 2000),
+                'media_type'    => in_array($rep->media_type, ['image', 'video'], true) ? $rep->media_type : 'none',
+                'media_path'    => $rep->media_path,
+                'media_mime'    => $rep->media_mime,
+                'media_size'    => $rep->media_size,
+                'is_verified'   => true,
+                'is_pinned'     => false,
+                'is_hidden'     => false,
+                'ip_hash'       => $rep->ip_hash,
+            ]);
+
+            $rep->is_published_to_feed = true;
+            $rep->published_post_id = $post->id;
+            $rep->status = 'REVIEWED';
+            $rep->save();
+
+            CommunityFeedController::bumpFeedCacheVersion();
+
+            return ['published' => true, 'report' => $rep, 'post_id' => $post->id];
+        });
+
+        if (!empty($outcome['not_found'])) {
+            return response()->json(['error' => 'Report not found.'], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => !empty($outcome['already'])
+                ? 'Already published to the public Live Feed.'
+                : 'Published to public /live-feed with Verified Official Agent badge!',
+            'post_id' => $outcome['post_id'] ?? $outcome['report']->published_post_id,
+        ]);
+    }
+
+    public function adminDeleteFieldReport(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $rep = AgentFieldReport::find($id);
+        if (!$rep) {
+            return response()->json(['error' => 'Report not found.'], 404);
+        }
+
+        $mediaPath = (string) ($rep->media_path ?? '');
+        $wasPublished = (bool) $rep->is_published_to_feed;
+        $rep->delete();
+
+        // Only remove local media file if it was NOT published to public community_posts
+        if (!$wasPublished && str_starts_with($mediaPath, '/uploads/agent-media/')) {
+            $full = public_path(ltrim($mediaPath, '/'));
+            if (is_file($full)) {
+                @unlink($full);
+            }
+        }
+
+        return response()->json(['success' => true, 'deleted_id' => $id]);
+    }
+
+    private function cleanupDir(string $dir): void
+    {
+        if (!is_dir($dir)) {
+            return;
+        }
+        foreach (scandir($dir) ?: [] as $f) {
+            if ($f === '.' || $f === '..') {
+                continue;
+            }
+            @unlink($dir . '/' . $f);
+        }
+        @rmdir($dir);
+    }
+}

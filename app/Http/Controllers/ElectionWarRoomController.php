@@ -363,6 +363,14 @@ class ElectionWarRoomController extends Controller
 
     public function storeEc8a(Request $request)
     {
+        $isAdmin = session('admin_logged_in') === true || session('war_room_logged_in') === true;
+        $agent = FieldAgentPortalController::resolveActiveAgent();
+        if (!$isAdmin && (!$agent || !$agent->canAccessRace('EBONYI_GOV'))) {
+            return response()->json([
+                'error' => 'Accredited Field Agent login required to submit Form EC8A sheets. Please sign in at /agent-login.',
+            ], 401);
+        }
+
         $validated = $request->validate([
             'submitter_name' => 'required|string|min:2|max:120',
             'submitter_phone' => 'nullable|string|max:40',
@@ -406,9 +414,7 @@ class ElectionWarRoomController extends Controller
             return response()->json(['error' => 'Your account is restricted from submitting results.'], 403);
         }
 
-        $isAdmin = session('admin_logged_in') === true;
-
-        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($isAdmin, $member, $validated, $rawPath, $request) {
+        $result = \Illuminate\Support\Facades\DB::transaction(function () use ($isAdmin, $agent, $member, $validated, $rawPath, $request) {
             if ($isAdmin) {
                 ExecutiveWarRoomDashboardController::unverifyDuplicatePu(
                     trim($validated['lga']),
@@ -421,6 +427,7 @@ class ElectionWarRoomController extends Controller
 
             return ElectionResult::create([
                 'election_race' => 'EBONYI_GOV',
+                'field_agent_id' => $agent?->id,
                 'movement_member_id' => $member?->id,
                 'submitter_name' => trim($validated['submitter_name']),
                 'submitter_phone' => isset($validated['submitter_phone']) ? trim((string) $validated['submitter_phone']) : null,

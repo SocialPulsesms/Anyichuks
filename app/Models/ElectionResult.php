@@ -9,6 +9,7 @@ class ElectionResult extends Model
     protected $fillable = [
         'election_race',
         'movement_member_id',
+        'field_agent_id',
         'submitter_name',
         'submitter_phone',
         'lga',

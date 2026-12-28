@@ -315,6 +315,7 @@ Route::post('/api/contacts/{id}/reply', function (Request $request, $id) {
 use App\Http\Controllers\CommunityFeedController;
 use App\Http\Controllers\ElectionWarRoomController;
 use App\Http\Controllers\ExecutiveWarRoomDashboardController;
+use App\Http\Controllers\FieldAgentPortalController;
 use App\Http\Controllers\MediaIntelligenceController;
 use App\Http\Controllers\PressController;
 use App\Http\Controllers\ExecutiveSearchController;
@@ -323,7 +324,28 @@ use App\Http\Controllers\SystemHealthController;
 
 // --- COMMUNITY SOCIAL FEED & ELECTION DAY GO-LIVE SITUATION ROOM ---
 Route::get('/live-feed', [CommunityFeedController::class, 'index']);
-Route::get('/agent-upload', fn () => redirect('/live-feed?upload=ec8a'));
+Route::get('/agent-upload', fn () => redirect('/agent-login?race=EBONYI_GOV'));
+
+// --- SECURED ACCREDITED FIELD AGENT PORTAL (PHONE + 6-DIGIT PIN, IGBOKE & ANYICHUKS) ---
+Route::get('/agent-login', [FieldAgentPortalController::class, 'showLogin']);
+Route::post('/agent-login', [FieldAgentPortalController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/agent-logout', [FieldAgentPortalController::class, 'logout']);
+Route::get('/agent-portal', [FieldAgentPortalController::class, 'portal']);
+Route::post('/api/agent/ec8a', [FieldAgentPortalController::class, 'storeEc8a'])->middleware('throttle:30,1');
+Route::post('/api/agent/media-chunk', [FieldAgentPortalController::class, 'uploadMediaChunk'])->middleware('throttle:240,1');
+Route::post('/api/agent/reports', [FieldAgentPortalController::class, 'storeReport'])->middleware('throttle:30,1');
+Route::get('/api/agent/my-submissions', [FieldAgentPortalController::class, 'mySubmissions']);
+
+// Admin / War Room: Unlimited Accredited Agent Management & Private Field Media Desk
+Route::get('/api/admin/agents', [FieldAgentPortalController::class, 'adminListAgents']);
+Route::post('/api/admin/agents', [FieldAgentPortalController::class, 'adminCreateAgent'])->middleware('throttle:60,1');
+Route::post('/api/admin/agents/{id}/toggle-active', [FieldAgentPortalController::class, 'adminToggleAgent']);
+Route::post('/api/admin/agents/{id}/reset-pin', [FieldAgentPortalController::class, 'adminResetAgentPin']);
+Route::delete('/api/admin/agents/{id}', [FieldAgentPortalController::class, 'adminDeleteAgent']);
+Route::get('/api/admin/field-reports', [FieldAgentPortalController::class, 'adminListFieldReports']);
+Route::post('/api/admin/field-reports/{id}/status', [FieldAgentPortalController::class, 'adminUpdateFieldReportStatus']);
+Route::post('/api/admin/field-reports/{id}/publish', [FieldAgentPortalController::class, 'adminPublishFieldReport']);
+Route::delete('/api/admin/field-reports/{id}', [FieldAgentPortalController::class, 'adminDeleteFieldReport']);
 Route::get('/api/live-feed/posts', [CommunityFeedController::class, 'listPosts']);
 Route::post('/api/live-feed/upload-chunk', [CommunityFeedController::class, 'uploadChunk'])->middleware('throttle:240,1');
 Route::post('/api/live-feed/posts', [CommunityFeedController::class, 'storePost'])->middleware('throttle:30,1');
@@ -367,7 +389,7 @@ Route::post('/war-room-logout', [ExecutiveWarRoomDashboardController::class, 'lo
 
 Route::get('/admin/war-room', [ExecutiveWarRoomDashboardController::class, 'index']);
 Route::get('/admin/ohanivo-war-room', [ExecutiveWarRoomDashboardController::class, 'ohanivoIndex']);
-Route::get('/ohanivo-upload', [ExecutiveWarRoomDashboardController::class, 'ohanivoUploadPage']);
+Route::get('/ohanivo-upload', fn () => redirect('/agent-login?race=OHANIVO_REPS'));
 Route::post('/api/ohanivo/ec8a', [ExecutiveWarRoomDashboardController::class, 'storeOhanivoPublicEc8a'])->middleware('throttle:30,1');
 
 Route::get('/api/admin/war-room/state', [ExecutiveWarRoomDashboardController::class, 'liveState']);
@@ -610,7 +632,7 @@ Route::get('/sitemap.xml', function () {
 });
 
 Route::get('/robots.txt', function () {
-    $text = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /contacts-dashboard\n\nSitemap: " . config('app.url') . "/sitemap.xml";
+    $text = "User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /contacts-dashboard\nDisallow: /contacts-login\nDisallow: /war-room-login\nDisallow: /agent-login\nDisallow: /agent-portal\n\nSitemap: " . config('app.url') . "/sitemap.xml";
     return response($text, 200, ['Content-Type' => 'text/plain']);
 });
 

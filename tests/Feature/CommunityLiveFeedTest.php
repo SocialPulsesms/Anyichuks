@@ -10,10 +10,11 @@ uses(RefreshDatabase::class);
 test('live feed page renders successfully', function () {
     $res = $this->get('/live-feed');
     $res->assertStatus(200);
-    $res->assertSee('Ebonyi Live Feed, Go-Live');
+    $res->assertSee('Ebonyi Live Community Feed');
     $res->assertSee('13-LGA Ebonyi Live Pulse Board');
     $res->assertSee('Form EC8A Verified Citizen Collation');
     $res->assertSee('Go Live');
+    $res->assertDontSee('Upload Form EC8A');
 });
 
 test('visitors can publish posts, like/unlike, comment, share, and filter by LGA', function () {
@@ -293,8 +294,31 @@ test('admin can accredit and ban broadcasters, immediately terminating active st
 });
 
 test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LGA pulse work end-to-end', function () {
-    // Reject spoofed/non-existent sheet path
+    // Public guest without Field Agent login is blocked with 401
     $this->postJson('/api/election/ec8a', [
+        'submitter_name' => 'Random Visitor',
+        'lga' => 'Abakaliki',
+        'ward' => 'Ward 1',
+        'polling_unit' => 'PU 001',
+        'sheet_image_path' => '/etc/passwd',
+        'pdp_votes' => 450,
+        'apc_votes' => 120,
+    ])->assertStatus(401);
+
+    // Accredited Field Agent logs in
+    $agent = \App\Models\FieldAgent::create([
+        'agent_code' => 'AGT-ABA-1001',
+        'name' => 'Agent Abakaliki',
+        'phone' => '08031234567',
+        'phone_normalized' => '2348031234567',
+        'pin_hash' => \Illuminate\Support\Facades\Hash::make('123456'),
+        'allowed_races' => 'BOTH',
+        'is_active' => true,
+    ]);
+    $agentSession = $this->withSession(['field_agent_id' => $agent->id]);
+
+    // Reject spoofed/non-existent sheet path even for logged-in agent
+    $agentSession->postJson('/api/election/ec8a', [
         'submitter_name' => 'Agent Abakaliki',
         'lga' => 'Abakaliki',
         'ward' => 'Ward 1',
@@ -307,7 +331,7 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     // Upload genuine PNG sheet via chunk uploader
     $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=');
     $sheetFile = UploadedFile::fake()->createWithContent('ec8a.png', $pngBytes);
-    $up = $this->post('/api/live-feed/upload-chunk', [
+    $up = $agentSession->post('/api/live-feed/upload-chunk', [
         'upload_id' => 'ec8a_up_001',
         'chunk_index' => 0,
         'total_chunks' => 1,
@@ -316,7 +340,7 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     $sheetPath = $up->json('media_path');
 
     // Submit Form EC8A -> unverified by default, must NOT count in public tally yet
-    $sub = $this->postJson('/api/election/ec8a', [
+    $sub = $agentSession->postJson('/api/election/ec8a', [
         'submitter_name' => 'Agent Abakaliki',
         'lga' => 'Abakaliki',
         'ward' => 'Ward 1',
@@ -329,7 +353,7 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     $ec8aId = $sub->json('result.id');
 
     // Duplicate double-tap with same sheet_image_path is idempotent (no duplicate row created)
-    $dup = $this->postJson('/api/election/ec8a', [
+    $dup = $agentSession->postJson('/api/election/ec8a', [
         'submitter_name' => 'Agent Abakaliki',
         'lga' => 'Abakaliki',
         'ward' => 'Ward 1',
@@ -344,8 +368,8 @@ test('Form EC8A collation counts ONLY admin-verified sheets and SOS desk & 13-LG
     expect($before->json('tally.pdp'))->toBe(0);
     expect($before->json('tally.pending_sheets'))->toBe(1);
 
-    // Non-admin blocked from verifying EC8A
-    $this->postJson("/api/admin/election/ec8a/{$ec8aId}/toggle-verify")->assertStatus(403);
+    // Non-admin (including logged-in Field Agent!) blocked from verifying EC8A
+    $agentSession->postJson("/api/admin/election/ec8a/{$ec8aId}/toggle-verify")->assertStatus(403);
 
     // Admin verifies EC8A -> tally immediately reflects 450 PDP / 120 APC / 30 LP
     $this->withSession(['admin_logged_in' => true])

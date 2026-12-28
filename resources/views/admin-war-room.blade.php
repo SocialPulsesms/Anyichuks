@@ -10,7 +10,7 @@
     $pdpCandidate = $pdpCandidate ?? ($isOhanivo ? 'PDP • Engr. Felix Igboke' : 'PDP • Dr. Ifeanyi Odii');
     $electionDateIso = $electionDateIso ?? ($isOhanivo ? '2027-01-16T08:00:00+01:00' : '2027-02-06T08:00:00+01:00');
     $electionDateLabel = $electionDateLabel ?? ($isOhanivo ? 'Jan 16, 2027' : 'Feb 6, 2027');
-    $agentUploadUrl = $agentUploadUrl ?? ($isOhanivo ? '/ohanivo-upload' : '/agent-upload');
+    $agentUploadUrl = $agentUploadUrl ?? ($isOhanivo ? '/agent-login?race=OHANIVO_REPS' : '/agent-login?race=EBONYI_GOV');
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -89,9 +89,15 @@
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" onclick="window.openAgentManagerModal()"
+                    class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-xs font-extrabold text-emerald-200 cursor-pointer flex items-center gap-1.5"
+                    title="Create unlimited accredited field agents, issue 6-digit PINs, suspend or reset access">
+                    <span>👥 Manage Agents</span>
+                    <span id="hdr-agents-count" class="px-1.5 py-0.5 rounded-md bg-emerald-400/25 text-[10px] font-mono-num text-emerald-100">0</span>
+                </button>
                 <button type="button" onclick="window.copyAgentUploadLink(this)"
                     class="px-3 py-1.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-xs font-extrabold text-amber-300 cursor-pointer"
-                    title="Copy direct phone upload link for field agents">
+                    title="Copy direct phone login link for accredited field agents">
                     🔗 Copy Agent Link
                 </button>
                 <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-bold text-zinc-300 cursor-pointer select-none">
@@ -527,7 +533,152 @@
                 </div>
             </section>
         </div>
+
+        <!-- =================================================================== -->
+        <!-- PRIVATE ACCREDITED AGENT VIDEOS, PHOTOS & FIELD REPORTS DESK        -->
+        <!-- =================================================================== -->
+        <section id="agent-media-desk" class="panel-card rounded-3xl overflow-hidden border border-emerald-400/25">
+            <div class="px-5 py-4 border-b border-white/10 bg-[#051F15]/85 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md bg-emerald-400/15 border border-emerald-400/35 text-[10px] font-black uppercase tracking-wider text-[#22E57A]">Private Situation Desk</span>
+                        <h2 class="text-sm sm:text-base font-extrabold text-white">🎥 Accredited Agent Videos, Photos &amp; Field Reports</h2>
+                    </div>
+                    <p class="text-[11px] text-zinc-300 mt-0.5">
+                        Private uploads from accredited {{ $isOhanivo ? 'Ohanivo (Engr. Felix Igboke)' : 'Ebonyi Governorship (Dr. Ifeanyi Odii)' }} field agents. Not visible to the public unless you click <span class="text-[#22E57A] font-bold">Publish to Live Feed</span>.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-[11px] font-bold text-zinc-200 font-mono-num">
+                        Total: <span id="fr-cnt-total" class="text-white">0</span> • 🎥 <span id="fr-cnt-videos" class="text-emerald-300">0</span> • 📸 <span id="fr-cnt-images" class="text-cyan-300">0</span> • 🚨 <span id="fr-cnt-sos" class="text-rose-300">0</span>
+                    </span>
+                    <select id="fr-filter-lga" onchange="window.loadFieldReports()" class="px-2.5 py-1.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                        <option value="ALL">All LGAs</option>
+                        @foreach($lgas as $lga)
+                            <option value="{{ $lga }}">{{ $lga }}</option>
+                        @endforeach
+                    </select>
+                    <select id="fr-filter-type" onchange="window.loadFieldReports()" class="px-2.5 py-1.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                        <option value="ALL">All Uploads</option>
+                        <option value="MEDIA">🎥 Videos &amp; Photos</option>
+                        <option value="REPORT">📝 Field Reports</option>
+                        <option value="SOS">🚨 SOS Alerts</option>
+                    </select>
+                    <button type="button" onclick="window.openAgentManagerModal()"
+                        class="px-3 py-1.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold cursor-pointer">
+                        + Add Agent
+                    </button>
+                </div>
+            </div>
+            <div id="agent-field-reports-grid" class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div class="col-span-full text-center py-8 text-xs text-zinc-400">Loading private field reports...</div>
+            </div>
+        </section>
     </main>
+
+    <!-- =================================================================== -->
+    <!-- MANAGE ACCREDITED FIELD AGENTS MODAL (UNLIMITED AGENTS + 6-DIGIT PIN) -->
+    <!-- =================================================================== -->
+    <div id="agent-manager-modal" class="fixed inset-0 z-[140] hidden items-start sm:items-center justify-center p-3 sm:p-5 bg-black/88 backdrop-blur-xl overflow-y-auto" onclick="if(event.target===this) window.closeAgentManagerModal()">
+        <div class="panel-card rounded-3xl max-w-5xl w-full my-auto overflow-hidden border border-emerald-400/35 shadow-2xl">
+            <div class="px-5 py-4 border-b border-white/10 bg-[#052417]/95 flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-sm sm:text-base font-extrabold text-white">👥 Accredited Field Agents Directory</h3>
+                    <p class="text-[11px] text-emerald-200/80">Create unlimited Polling Unit, Ward &amp; LGA agents with individual Phone + 6-Digit PIN access. Suspend or reset any agent in 1 click.</p>
+                </div>
+                <button type="button" onclick="window.closeAgentManagerModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[82dvh] overflow-y-auto">
+                <!-- Left: Create New Accredited Agent Form -->
+                <div class="lg:col-span-5 space-y-3">
+                    <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#22E57A]">+ Accredit New Field Agent</div>
+                        <div id="am-alert" class="hidden px-3 py-2 rounded-xl text-xs font-bold"></div>
+                        <form id="am-create-form" class="space-y-2.5">
+                            <input type="text" id="am-name" required maxlength="120" placeholder="Agent Full Name *"
+                                class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <input type="tel" id="am-phone" required maxlength="40" placeholder="Phone / WhatsApp *"
+                                    class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                                <input type="text" id="am-pin" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="6-Digit PIN (auto if blank)"
+                                    class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs font-mono-num text-white">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <select id="am-races" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                    <option value="BOTH" selected>Both Elections (Igboke + Anyichuks)</option>
+                                    <option value="OHANIVO_REPS">Ohanivo Only (Engr. Felix Igboke)</option>
+                                    <option value="EBONYI_GOV">Ebonyi Gov Only (Dr. Ifeanyi Odii)</option>
+                                </select>
+                                <input type="text" id="am-role" maxlength="80" value="Polling Unit Agent" placeholder="Role (e.g. Ward Collation Agent)"
+                                    class="w-full px-3 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                            </div>
+                            <select id="am-lga" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                <option value="">Assigned LGA (optional)</option>
+                                @foreach(['Abakaliki','Afikpo North','Afikpo South (Edda)','Ebonyi','Ezza North','Ezza South','Ikwo','Ishielu','Ivo','Izzi','Ohaozara','Ohaukwu','Onicha'] as $allLga)
+                                    <option value="{{ $allLga }}">{{ $allLga }}</option>
+                                @endforeach
+                            </select>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                <div class="space-y-1">
+                                    <select id="am-ward" class="w-full px-3 py-2 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                        <option value="">Assigned Ward (optional)</option>
+                                    </select>
+                                    <input type="text" id="am-ward-other" placeholder="Enter Ward name" class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                                </div>
+                                <div class="space-y-1">
+                                    <select id="am-pu" class="w-full px-3 py-2 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                        <option value="">Assigned PU (optional)</option>
+                                    </select>
+                                    <input type="text" id="am-pu-other" placeholder="Enter PU name" class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
+                                </div>
+                            </div>
+                            <button type="submit" id="am-create-btn"
+                                class="w-full py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold uppercase tracking-wider cursor-pointer">
+                                ✓ Create Accredited Agent &amp; Issue PIN
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Issued PIN / WhatsApp Invite Card (Shown immediately on create or PIN reset) -->
+                    <div id="am-pin-box" class="hidden p-4 rounded-2xl bg-amber-400/12 border border-amber-400/45 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-amber-300">🔑 Agent Access Issued (Shown Once)</span>
+                            <span id="am-issued-pin" class="px-2.5 py-1 rounded-lg bg-black/50 border border-amber-400/50 text-base font-black font-mono-num tracking-widest text-white">------</span>
+                        </div>
+                        <textarea id="am-wa-text" rows="5" readonly class="w-full p-2.5 rounded-xl bg-black/40 border border-white/15 text-[11px] font-mono text-emerald-100"></textarea>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="window.copyIssuedAgentInvite(this)"
+                                class="flex-1 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#04120B] text-xs font-extrabold cursor-pointer">
+                                📋 Copy WhatsApp Invite
+                            </button>
+                            <a id="am-wa-link" href="#" target="_blank" rel="noopener"
+                                class="flex-1 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold text-center">
+                                💬 Open WhatsApp
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Searchable Directory of All Accredited Agents -->
+                <div class="lg:col-span-7 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="search" id="am-search" oninput="window.loadAgentsList()" placeholder="Search name, phone, code, LGA or ward..."
+                            class="flex-1 min-w-[180px] px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs text-white">
+                        <select id="am-filter-race" onchange="window.loadAgentsList()" class="px-3 py-2 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                            <option value="ALL">All Races</option>
+                            <option value="OHANIVO_REPS">Ohanivo (Igboke)</option>
+                            <option value="EBONYI_GOV">Ebonyi Gov (Anyichuks)</option>
+                        </select>
+                        <span id="am-counts" class="text-[11px] font-bold text-emerald-300 font-mono-num">0 active</span>
+                    </div>
+                    <div id="am-agents-list" class="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+                        <div class="text-center py-8 text-xs text-zinc-400">Loading accredited agents...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Fullscreen Sheet Photo Lightbox -->
     <div id="sheet-lightbox" class="fixed inset-0 z-[150] hidden items-center justify-center bg-black/92 backdrop-blur-lg p-4" onclick="this.classList.add('hidden'); this.classList.remove('flex');">
@@ -1266,12 +1417,355 @@
                     allowedLgas: ALLOWED_LGAS,
                     puPlaceholder: 'Select Official Polling Unit'
                 });
+                window.bindEbonyiLocationCascade({
+                    lgaId: 'am-lga', wardId: 'am-ward', wardOtherId: 'am-ward-other',
+                    puId: 'am-pu', puOtherId: 'am-pu-other',
+                    puPlaceholder: 'Assigned PU (optional)'
+                });
             }
 
+            // =================================================================
+            // PRIVATE ACCREDITED AGENT VIDEOS, PHOTOS & FIELD REPORTS DESK
+            // =================================================================
+            window.loadFieldReports = async function () {
+                const grid = document.getElementById('agent-field-reports-grid');
+                if (!grid) return;
+                const lga = document.getElementById('fr-filter-lga')?.value || 'ALL';
+                const type = document.getElementById('fr-filter-type')?.value || 'ALL';
+                try {
+                    const res = await fetch(`/api/admin/field-reports?race=${encodeURIComponent(RACE)}&lga=${encodeURIComponent(lga)}&type=${encodeURIComponent(type)}`, {
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (res.status === 403) return;
+                    const data = await res.json();
+                    if (!data.success) return;
+
+                    const c = data.counts || {};
+                    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = fmt(v || 0); };
+                    setTxt('fr-cnt-total', c.total);
+                    setTxt('fr-cnt-videos', c.videos);
+                    setTxt('fr-cnt-images', c.images);
+                    setTxt('fr-cnt-sos', c.sos);
+
+                    const list = data.reports || [];
+                    if (!list.length) {
+                        grid.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-zinc-400">
+                            No private field videos, photos or reports uploaded yet for this race. Click <strong class="text-white">+ Add Agent</strong> above to issue agent PINs.
+                        </div>`;
+                        return;
+                    }
+
+                    grid.innerHTML = list.map((r) => {
+                        const isSos = r.report_type === 'SOS' || r.severity === 'CRITICAL';
+                        const borderCls = isSos ? 'border-rose-500/45 bg-rose-950/20' : 'border-white/12 bg-white/[0.03]';
+                        const badgeCls = isSos
+                            ? 'bg-rose-500/20 text-rose-200 border-rose-500/40'
+                            : (r.report_type === 'MEDIA'
+                                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
+                                : 'bg-amber-400/15 text-amber-200 border-amber-400/35');
+
+                        let mediaHtml = '';
+                        if (r.media_type === 'video' && r.media_path) {
+                            mediaHtml = `<div class="rounded-xl overflow-hidden bg-black border border-white/15">
+                                <video controls playsinline preload="metadata" class="w-full max-h-56 bg-black">
+                                    <source src="${esc(r.media_path)}" type="video/mp4">
+                                </video>
+                            </div>`;
+                        } else if (r.media_type === 'image' && r.media_path) {
+                            mediaHtml = `<button type="button" onclick="window.openSheetLightbox('${esc(r.media_path)}')" class="block w-full rounded-xl overflow-hidden border border-white/15 cursor-pointer group">
+                                <img src="${esc(r.media_path)}" alt="${esc(r.title)}" loading="lazy" class="w-full h-44 object-cover group-hover:scale-[1.02] transition-transform">
+                            </button>`;
+                        }
+
+                        const statusBadge = r.status === 'DISPATCHED'
+                            ? '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 text-[10px] font-extrabold">DISPATCHED</span>'
+                            : (r.status === 'REVIEWED'
+                                ? '<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] text-[10px] font-extrabold">REVIEWED</span>'
+                                : '<span class="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-200 text-[10px] font-extrabold">NEW</span>');
+
+                        return `<article class="rounded-2xl p-3.5 border ${borderCls} flex flex-col justify-between gap-3">
+                            <div class="space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="px-2 py-0.5 rounded-md border text-[10px] font-black ${badgeCls}">${esc(r.report_type)} • ${esc(r.category)}</span>
+                                        ${statusBadge}
+                                    </div>
+                                    <span class="text-[10px] text-zinc-400 shrink-0">${esc(r.time_ago)}</span>
+                                </div>
+                                <div>
+                                    <h3 class="text-xs sm:text-sm font-extrabold text-white leading-snug">${esc(r.title)}</h3>
+                                    <div class="text-[11px] text-emerald-300/90 font-semibold mt-0.5">
+                                        📍 ${esc(r.lga)}${r.ward ? ' • ' + esc(r.ward) : ''}${r.polling_unit ? ' • ' + esc(r.polling_unit) : ''}
+                                    </div>
+                                </div>
+                                ${mediaHtml}
+                                ${r.notes ? `<p class="text-xs text-zinc-300 whitespace-pre-line leading-relaxed">${esc(r.notes)}</p>` : ''}
+                            </div>
+                            <div class="pt-2.5 border-t border-white/10 space-y-2">
+                                <div class="flex items-center justify-between gap-2 text-[10px] text-zinc-400">
+                                    <span class="truncate font-bold text-zinc-200">🛡️ ${esc(r.agent_name)} (${esc(r.agent_code)})</span>
+                                    <span class="font-mono-num shrink-0">${esc(r.agent_phone)}</span>
+                                </div>
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    ${r.status !== 'REVIEWED' ? `<button type="button" onclick="window.updateFieldReportStatus(${r.id}, 'REVIEWED')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-extrabold text-white cursor-pointer">✓ Mark Reviewed</button>` : ''}
+                                    ${isSos && r.status !== 'DISPATCHED' ? `<button type="button" onclick="window.updateFieldReportStatus(${r.id}, 'DISPATCHED')" class="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-[10px] font-extrabold text-rose-200 cursor-pointer">🚨 Dispatch Team</button>` : ''}
+                                    ${r.is_published_to_feed
+                                        ? '<span class="px-2.5 py-1 rounded-lg bg-[#22E57A]/15 text-[#22E57A] text-[10px] font-extrabold">📢 On Live Feed</span>'
+                                        : `<button type="button" onclick="window.publishFieldReport(${r.id})" class="px-2.5 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[10px] font-extrabold text-[#22E57A] cursor-pointer">📢 Publish to Live Feed</button>`}
+                                    <button type="button" onclick="window.deleteFieldReport(${r.id})" class="ml-auto px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-[10px] font-extrabold text-rose-300 cursor-pointer">🗑 Delete</button>
+                                </div>
+                            </div>
+                        </article>`;
+                    }).join('');
+                } catch {}
+            };
+
+            window.updateFieldReportStatus = async function (id, status) {
+                const res = await fetch(`/api/admin/field-reports/${id}/status`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                    body: JSON.stringify({ status }),
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                if (res.ok) await window.loadFieldReports();
+            };
+
+            window.publishFieldReport = async function (id) {
+                if (!confirm('Publish this private agent report/media onto the public /live-feed with an Official Agent badge?')) return;
+                const res = await fetch(`/api/admin/field-reports/${id}/publish`, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.success) {
+                    await window.loadFieldReports();
+                } else {
+                    alert(data.error || 'Could not publish report.');
+                }
+            };
+
+            window.deleteFieldReport = async function (id) {
+                if (!confirm('Delete this agent upload permanently?')) return;
+                const res = await fetch(`/api/admin/field-reports/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                if (res.ok) await window.loadFieldReports();
+            };
+
+            // =================================================================
+            // MANAGE ACCREDITED AGENTS MODAL (UNLIMITED AGENTS + 6-DIGIT PIN)
+            // =================================================================
+            function showIssuedPinBox(pin, waMessage, phone) {
+                const box = document.getElementById('am-pin-box');
+                const pinEl = document.getElementById('am-issued-pin');
+                const ta = document.getElementById('am-wa-text');
+                const waLink = document.getElementById('am-wa-link');
+                if (!box || !pinEl || !ta) return;
+                pinEl.textContent = pin || '------';
+                ta.value = waMessage || '';
+                const digits = String(phone || '').replace(/\D+/g, '');
+                const intl = digits.startsWith('0') && digits.length === 11 ? '234' + digits.slice(1) : digits;
+                if (waLink) {
+                    waLink.href = intl.length >= 10
+                        ? `https://wa.me/${intl}?text=${encodeURIComponent(waMessage || '')}`
+                        : `https://wa.me/?text=${encodeURIComponent(waMessage || '')}`;
+                }
+                box.classList.remove('hidden');
+            }
+
+            window.copyIssuedAgentInvite = function (btn) {
+                const txt = document.getElementById('am-wa-text')?.value || '';
+                if (!txt) return;
+                navigator.clipboard?.writeText(txt).then(() => {
+                    const orig = btn.textContent;
+                    btn.textContent = '✓ Invite Copied!';
+                    setTimeout(() => { btn.textContent = orig; }, 2000);
+                }).catch(() => {
+                    document.getElementById('am-wa-text')?.select();
+                    document.execCommand('copy');
+                });
+            };
+
+            window.openAgentManagerModal = function () {
+                const m = document.getElementById('agent-manager-modal');
+                if (!m) return;
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+                window.loadAgentsList();
+            };
+
+            window.closeAgentManagerModal = function () {
+                const m = document.getElementById('agent-manager-modal');
+                if (!m) return;
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+            };
+
+            window.loadAgentsList = async function () {
+                const listEl = document.getElementById('am-agents-list');
+                const q = document.getElementById('am-search')?.value || '';
+                const race = document.getElementById('am-filter-race')?.value || 'ALL';
+                try {
+                    const res = await fetch(`/api/admin/agents?q=${encodeURIComponent(q)}&race=${encodeURIComponent(race)}`, {
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                    const data = await res.json();
+                    if (!data.success) return;
+
+                    const hdrCount = document.getElementById('hdr-agents-count');
+                    if (hdrCount) hdrCount.textContent = fmt(data.active || 0);
+                    const countsEl = document.getElementById('am-counts');
+                    if (countsEl) countsEl.textContent = `${fmt(data.active || 0)} active / ${fmt(data.total || 0)} total`;
+
+                    if (!listEl) return;
+                    const agents = data.agents || [];
+                    if (!agents.length) {
+                        listEl.innerHTML = '<div class="text-center py-8 text-xs text-zinc-400">No accredited agents found yet. Create your first agent on the left — there is zero limit!</div>';
+                        return;
+                    }
+
+                    listEl.innerHTML = agents.map((a) => {
+                        const raceLabel = a.allowed_races === 'BOTH'
+                            ? 'Both (Igboke + Anyichuks)'
+                            : (a.allowed_races === 'OHANIVO_REPS' ? 'Ohanivo (Igboke)' : 'Ebonyi Gov (Anyichuks)');
+                        const statusPill = a.is_active
+                            ? '<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] text-[10px] font-extrabold">ACTIVE</span>'
+                            : '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[10px] font-extrabold">SUSPENDED</span>';
+
+                        return `<div class="p-3 rounded-2xl bg-white/[0.03] border ${a.is_active ? 'border-white/10' : 'border-rose-500/35 opacity-80'} space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs sm:text-sm font-extrabold text-white">${esc(a.name)}</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono-num text-emerald-200">${esc(a.agent_code)}</span>
+                                        ${statusPill}
+                                    </div>
+                                    <div class="text-[11px] text-zinc-300 mt-0.5">
+                                        📞 <span class="font-mono-num">${esc(a.phone)}</span> • <span class="text-amber-300 font-bold">${esc(raceLabel)}</span>
+                                    </div>
+                                    <div class="text-[10px] text-zinc-400 mt-0.5">
+                                        ${a.assigned_lga ? '📍 ' + esc(a.assigned_lga) + (a.assigned_ward ? ' • ' + esc(a.assigned_ward) : '') + (a.assigned_polling_unit ? ' • ' + esc(a.assigned_polling_unit) : '') : '📍 Any Assigned LGA'}
+                                        • 📄 ${fmt(a.results_count)} EC8A • 🎥 ${fmt(a.reports_count)} Media/Reports • Last login: ${esc(a.last_login_ago)}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-white/[0.08]">
+                                <button type="button" onclick="window.toggleAgentActive(${a.id})"
+                                    class="px-2.5 py-1 rounded-lg ${a.is_active ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200' : 'bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A]'} text-[10px] font-extrabold cursor-pointer">
+                                    ${a.is_active ? '⏸ Suspend' : '▶ Reactivate'}
+                                </button>
+                                <button type="button" onclick="window.resetAgentPin(${a.id}, '${esc(a.phone)}')"
+                                    class="px-2.5 py-1 rounded-lg bg-cyan-400/15 hover:bg-cyan-400/25 text-cyan-200 text-[10px] font-extrabold cursor-pointer">
+                                    🔑 Reset PIN
+                                </button>
+                                <button type="button" onclick="window.deleteAccreditedAgent(${a.id})"
+                                    class="ml-auto px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 text-[10px] font-extrabold cursor-pointer">
+                                    🗑 Delete
+                                </button>
+                            </div>
+                        </div>`;
+                    }).join('');
+                } catch {}
+            };
+
+            document.getElementById('am-create-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('am-create-btn');
+                const alertEl = document.getElementById('am-alert');
+                btn.disabled = true;
+                btn.textContent = 'Creating Agent...';
+                alertEl.classList.add('hidden');
+                try {
+                    const pinVal = (document.getElementById('am-pin')?.value || '').trim();
+                    const wardVal = window.getSelectedWardValue
+                        ? window.getSelectedWardValue('am-ward', 'am-ward-other')
+                        : (document.getElementById('am-ward')?.value || '').trim();
+                    const puVal = window.getSelectedPollingUnitValue
+                        ? window.getSelectedPollingUnitValue('am-pu', 'am-pu-other')
+                        : (document.getElementById('am-pu')?.value || '').trim();
+
+                    const phoneVal = (document.getElementById('am-phone')?.value || '').trim();
+                    const res = await fetch('/api/admin/agents', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({
+                            name: (document.getElementById('am-name')?.value || '').trim(),
+                            phone: phoneVal,
+                            pin: pinVal !== '' ? pinVal : undefined,
+                            allowed_races: document.getElementById('am-races')?.value || 'BOTH',
+                            role_title: (document.getElementById('am-role')?.value || '').trim() || 'Polling Unit Agent',
+                            assigned_lga: (document.getElementById('am-lga')?.value || '').trim() || undefined,
+                            assigned_ward: wardVal || undefined,
+                            assigned_polling_unit: puVal || undefined,
+                        }),
+                    });
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok || !data.success) {
+                        const firstErr = data.errors ? Object.values(data.errors).flat()[0] : null;
+                        throw new Error(data.error || firstErr || 'Could not create agent.');
+                    }
+
+                    alertEl.className = 'px-3 py-2 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]';
+                    alertEl.textContent = data.message;
+                    alertEl.classList.remove('hidden');
+                    showIssuedPinBox(data.issued_pin, data.whatsapp_message, phoneVal);
+                    document.getElementById('am-create-form').reset();
+                    await window.loadAgentsList();
+                } catch (err) {
+                    alertEl.className = 'px-3 py-2 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-200';
+                    alertEl.textContent = err.message;
+                    alertEl.classList.remove('hidden');
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = '✓ Create Accredited Agent & Issue PIN';
+                }
+            });
+
+            window.toggleAgentActive = async function (id) {
+                const res = await fetch(`/api/admin/agents/${id}/toggle-active`, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                if (res.ok) await window.loadAgentsList();
+            };
+
+            window.resetAgentPin = async function (id, phone) {
+                if (!confirm('Generate a brand-new 6-digit PIN for this agent? Their old PIN will stop working immediately.')) return;
+                const res = await fetch(`/api/admin/agents/${id}/reset-pin`, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.success) {
+                    showIssuedPinBox(data.issued_pin, data.whatsapp_message, phone);
+                    await window.loadAgentsList();
+                }
+            };
+
+            window.deleteAccreditedAgent = async function (id) {
+                if (!confirm('Delete this accredited agent? Their already-submitted EC8A sheets remain safely archived.')) return;
+                const res = await fetch(`/api/admin/agents/${id}`, {
+                    method: 'DELETE',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                if (res.ok) await window.loadAgentsList();
+            };
+
             window.refreshWarRoom(false);
+            window.loadFieldReports();
+            window.loadAgentsList();
             setInterval(() => {
                 if (document.getElementById('auto-refresh-toggle')?.checked) {
                     window.refreshWarRoom(false);
+                    window.loadFieldReports();
                 }
             }, 5000);
         })();

@@ -1,0 +1,287 @@
+<?php
+
+use App\Models\AgentFieldReport;
+use App\Models\CommunityPost;
+use App\Models\ElectionIncident;
+use App\Models\ElectionResult;
+use App\Models\FieldAgent;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+
+uses(RefreshDatabase::class);
+
+test('public visitors cannot access agent portal or upload EC8A/media/reports without credentials', function () {
+    $this->get('/agent-login')->assertStatus(200)->assertSee('Accredited Field Agent Login');
+    $this->get('/agent-portal')->assertRedirect('/agent-login');
+    $this->get('/agent-upload')->assertRedirect('/agent-login?race=EBONYI_GOV');
+    $this->get('/ohanivo-upload')->assertRedirect('/agent-login?race=OHANIVO_REPS');
+
+    $this->postJson('/api/agent/ec8a', [])->assertStatus(401);
+    $this->postJson('/api/agent/reports', [])->assertStatus(401);
+    $this->postJson('/api/agent/media-chunk', [])->assertStatus(401);
+    $this->getJson('/api/agent/my-submissions')->assertStatus(401);
+    $this->postJson('/api/election/ec8a', [])->assertStatus(401);
+    $this->postJson('/api/ohanivo/ec8a', [])->assertStatus(401);
+
+    // Public admin agent endpoints reject unauthenticated guests
+    $this->getJson('/api/admin/agents')->assertStatus(403);
+    $this->postJson('/api/admin/agents', [])->assertStatus(403);
+    $this->getJson('/api/admin/field-reports')->assertStatus(403);
+
+    // Public robots.txt disallows private agent & war room paths
+    $this->get('/robots.txt')
+        ->assertStatus(200)
+        ->assertSee('Disallow: /agent-login')
+        ->assertSee('Disallow: /agent-portal')
+        ->assertSee('Disallow: /war-room-login');
+});
+
+test('admin can create unlimited accredited agents, never leaks pin_hash, and agents log in via normalized phone + 6-digit PIN', function () {
+    $warRoom = $this->withSession(['war_room_logged_in' => true]);
+
+    // Create Agent A with BOTH races (auto-generated 6-digit PIN)
+    $createA = $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Chukwuma Okafor',
+        'phone' => '0803 111 2222',
+        'allowed_races' => 'BOTH',
+        'assigned_lga' => 'Ohaozara',
+        'assigned_ward' => 'Obiozara',
+        'assigned_polling_unit' => 'PU 001',
+    ])->assertStatus(201)->assertJsonPath('success', true);
+
+    $pinA = (string) $createA->json('issued_pin');
+    expect($pinA)->toMatch('/^\d{6}$/');
+    expect($createA->json('whatsapp_message'))->toContain($pinA);
+    expect($createA->json('agent'))->not->toHaveKey('pin_hash');
+
+    // Duplicate phone rejected cleanly
+    $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Duplicate Phone',
+        'phone' => '+2348031112222',
+        'allowed_races' => 'BOTH',
+    ])->assertStatus(422);
+
+    // Create Agent B restricted ONLY to OHANIVO_REPS with custom PIN
+    $createB = $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Ngozi Igboke',
+        'phone' => '08094445555',
+        'pin' => '778899',
+        'allowed_races' => 'OHANIVO_REPS',
+        'assigned_lga' => 'Ivo',
+    ])->assertStatus(201)->assertJsonPath('issued_pin', '778899');
+
+    // List agents never leaks pin_hash
+    $list = $warRoom->getJson('/api/admin/agents')->assertStatus(200);
+    expect($list->json('total'))->toBe(2);
+    expect($list->json('active'))->toBe(2);
+    expect($list->json('agents.0'))->not->toHaveKey('pin_hash');
+
+    // Flush War Room session and test Agent A login from clean guest session using +234 format!
+    $this->flushSession();
+
+    // Wrong PIN fails
+    $this->postJson('/agent-login', [
+        'phone' => '+2348031112222',
+        'pin' => '000000',
+    ])->assertStatus(422);
+
+    // Valid Phone (+234 normalized against 0803) + 6-digit PIN succeeds
+    $this->postJson('/agent-login', [
+        'phone' => '+2348031112222',
+        'pin' => $pinA,
+        'race' => 'OHANIVO_REPS',
+    ])->assertStatus(200)
+      ->assertJsonPath('success', true)
+      ->assertJsonPath('redirect', '/agent-portal?race=OHANIVO_REPS');
+
+    // Logged-in Field Agent can view /agent-portal, but CANNOT access War Room, CRM, or Admin APIs!
+    $this->get('/agent-portal')->assertStatus(200)
+        ->assertSee('Chukwuma Okafor')
+        ->assertSee('Felix Ogbonnaya Igboke')
+        ->assertSee('Dr. Ifeanyi Chukwuma Odii');
+
+    $this->get('/admin/war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/war-room'));
+    $this->get('/admin/ohanivo-war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
+    $this->get('/contacts-dashboard')->assertRedirect('/contacts-login');
+    $this->getJson('/api/admin/agents')->assertStatus(403);
+    $this->getJson('/api/admin/field-reports')->assertStatus(403);
+});
+
+test('dual-race uploads enforce strict race permissions, magic-byte validation, cross-agent isolation, and instant suspension', function () {
+    $warRoom = $this->withSession(['war_room_logged_in' => true]);
+
+    $a = $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Agent Dual Race',
+        'phone' => '08030001111',
+        'pin' => '112233',
+        'allowed_races' => 'BOTH',
+    ])->assertStatus(201)->json('agent');
+
+    $b = $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Agent Ohanivo Only',
+        'phone' => '08030002222',
+        'pin' => '445566',
+        'allowed_races' => 'OHANIVO_REPS',
+    ])->assertStatus(201)->json('agent');
+
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=');
+
+    // 1. Agent B (OHANIVO_REPS only) is blocked from submitting to EBONYI_GOV (403)
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $b['id']])->post('/api/agent/ec8a', [
+        'election_race' => 'EBONYI_GOV',
+        'lga' => 'Abakaliki',
+        'ward' => 'Abakpa',
+        'polling_unit' => 'PU 001',
+        'pdp_votes' => 100,
+        'apc_votes' => 50,
+        'sheet_image' => UploadedFile::fake()->createWithContent('sheet.png', $pngBytes),
+    ], ['Accept' => 'application/json'])->assertStatus(403);
+
+    // 2. Agent B submits Ohanivo EC8A with non-Ohanivo LGA -> blocked 422
+    $this->withSession(['field_agent_id' => $b['id']])->post('/api/agent/ec8a', [
+        'election_race' => 'OHANIVO_REPS',
+        'lga' => 'Abakaliki',
+        'ward' => 'Abakpa',
+        'polling_unit' => 'PU 001',
+        'pdp_votes' => 100,
+        'apc_votes' => 50,
+        'sheet_image' => UploadedFile::fake()->createWithContent('sheet.png', $pngBytes),
+    ], ['Accept' => 'application/json'])->assertStatus(422);
+
+    // 3. Agent B submits valid Ohanivo EC8A -> queued for Ohanivo War Room (unverified)
+    $ohSub = $this->withSession(['field_agent_id' => $b['id']])->post('/api/agent/ec8a', [
+        'election_race' => 'OHANIVO_REPS',
+        'lga' => 'Onicha',
+        'ward' => 'Isu',
+        'polling_unit' => 'PU 002 Central School',
+        'pdp_votes' => 350,
+        'apc_votes' => 120,
+        'third_votes' => 80,
+        'sheet_image' => UploadedFile::fake()->createWithContent('oh_sheet.png', $pngBytes),
+    ], ['Accept' => 'application/json'])->assertStatus(201);
+    $ohSheetPath = ElectionResult::find($ohSub->json('result.id'))->sheet_image_path;
+
+    // 4. Agent A uploads malicious PHP disguised as video -> rejected 422 by magic-byte finfo
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $a['id']])->post('/api/agent/media-chunk', [
+        'upload_id' => 'malicious_001',
+        'chunk_index' => 0,
+        'total_chunks' => 1,
+        'media_kind' => 'video',
+        'chunk' => UploadedFile::fake()->createWithContent('evil.mp4', '<?php phpinfo(); ?>'),
+    ], ['Accept' => 'application/json'])->assertStatus(422);
+
+    // 5. Agent A uploads genuine WebM video chunk + submits private MEDIA report for EBONYI_GOV
+    $webmHeader = "\x1A\x45\xDF\xA3\x9F\x42\x86\x81\x01\x42\xF7\x81\x01\x42\xF2\x81\x04\x42\xF3\x81\x08\x42\x82\x84webm";
+    $chunkUp = $this->withSession(['field_agent_id' => $a['id']])->post('/api/agent/media-chunk', [
+        'upload_id' => 'vid_test_001',
+        'chunk_index' => 0,
+        'total_chunks' => 1,
+        'media_kind' => 'video',
+        'chunk' => UploadedFile::fake()->createWithContent('rally.webm', $webmHeader . str_repeat("\x00", 256)),
+    ], ['Accept' => 'application/json'])->assertStatus(200)->assertJsonPath('complete', true);
+    $videoPath = (string) $chunkUp->json('media_path');
+    expect($videoPath)->toStartWith('/uploads/agent-media/vid_a' . $a['id'] . '_');
+
+    // Cross-agent media theft blocked: Agent B cannot attach Agent A's uploaded video path!
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $b['id']])->postJson('/api/agent/reports', [
+        'election_race' => 'OHANIVO_REPS',
+        'report_type' => 'MEDIA',
+        'lga' => 'Onicha',
+        'title' => 'Attempted cross-agent media attach',
+        'media_path' => $videoPath,
+    ])->assertStatus(422);
+
+    $this->flushSession();
+    $repA = $this->withSession(['field_agent_id' => $a['id']])->postJson('/api/agent/reports', [
+        'election_race' => 'EBONYI_GOV',
+        'report_type' => 'MEDIA',
+        'category' => 'SORTING_COUNTING',
+        'lga' => 'Ikwo',
+        'ward' => 'Ekpelu',
+        'polling_unit' => 'PU 005',
+        'title' => 'Peaceful Vote Counting Video at Ikwo PU 005',
+        'notes' => 'PDP leading clearly with full agent presence.',
+        'media_path' => $videoPath,
+    ])->assertStatus(201);
+    $repAId = (int) $repA->json('report.id');
+
+    // Agent A also submits an Ohanivo SOS report -> mirrors into ElectionIncident automatically!
+    $sosA = $this->withSession(['field_agent_id' => $a['id']])->postJson('/api/agent/reports', [
+        'election_race' => 'OHANIVO_REPS',
+        'report_type' => 'SOS',
+        'category' => 'SOS_INCIDENT',
+        'severity' => 'CRITICAL',
+        'lga' => 'Ohaozara',
+        'ward' => 'Uburu',
+        'title' => 'BVAS Delay at Uburu PU 003',
+        'notes' => 'Requesting rapid legal observer backup.',
+    ])->assertStatus(201);
+    $sosAId = (int) $sosA->json('report.id');
+    expect(ElectionIncident::where('lga', 'Ohaozara')->count())->toBe(1);
+
+    // 6. Strict cross-agent isolation: Agent B ONLY sees their own Ohanivo EC8A, NEVER Agent A's video/SOS!
+    $this->flushSession();
+    $mineB = $this->withSession(['field_agent_id' => $b['id']])->getJson('/api/agent/my-submissions')->assertStatus(200);
+    expect(count($mineB->json('ec8a')))->toBe(1);
+    expect(count($mineB->json('reports')))->toBe(0);
+
+    $this->flushSession();
+    $mineA = $this->withSession(['field_agent_id' => $a['id']])->getJson('/api/agent/my-submissions')->assertStatus(200);
+    expect(count($mineA->json('ec8a')))->toBe(0);
+    expect(count($mineA->json('reports')))->toBe(2);
+
+    // 7. War Room Private Media Desk filters strictly by race!
+    $this->flushSession();
+    $govReports = $this->withSession(['war_room_logged_in' => true])->getJson('/api/admin/field-reports?race=EBONYI_GOV')->assertStatus(200);
+    expect($govReports->json('counts.total'))->toBe(1);
+    expect($govReports->json('counts.videos'))->toBe(1);
+    expect($govReports->json('reports.0.id'))->toBe($repAId);
+
+    $ohReports = $this->withSession(['war_room_logged_in' => true])->getJson('/api/admin/field-reports?race=OHANIVO_REPS')->assertStatus(200);
+    expect($ohReports->json('counts.total'))->toBe(1);
+    expect($ohReports->json('counts.sos'))->toBe(1);
+    expect($ohReports->json('reports.0.id'))->toBe($sosAId);
+
+    // 8. Admin updates status & publishes Agent A's video to public /live-feed idempotently (no duplicate posts!)
+    $this->withSession(['war_room_logged_in' => true])->postJson("/api/admin/field-reports/{$repAId}/status", ['status' => 'REVIEWED'])
+        ->assertStatus(200)->assertJsonPath('status', 'REVIEWED');
+
+    $pub1 = $this->withSession(['war_room_logged_in' => true])->postJson("/api/admin/field-reports/{$repAId}/publish")->assertStatus(200);
+    $postId = (int) $pub1->json('post_id');
+    expect(CommunityPost::find($postId)->media_path)->toBe($videoPath);
+
+    // Re-clicking Publish is idempotent and returns same post_id (never duplicates!)
+    $pub2 = $this->withSession(['war_room_logged_in' => true])->postJson("/api/admin/field-reports/{$repAId}/publish")->assertStatus(200);
+    expect($pub2->json('post_id'))->toBe($postId);
+    expect(CommunityPost::where('media_path', $videoPath)->count())->toBe(1);
+
+    // 9. Instant Suspension: Admin suspends Agent A -> Agent A's active session is immediately blocked (401)!
+    $this->withSession(['war_room_logged_in' => true])->postJson("/api/admin/agents/{$a['id']}/toggle-active")
+        ->assertStatus(200)->assertJsonPath('is_active', false);
+
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $a['id']])
+        ->getJson('/api/agent/my-submissions')
+        ->assertStatus(401);
+
+    // Reset PIN returns a brand-new 6-digit PIN
+    $this->flushSession();
+    $reset = $this->withSession(['war_room_logged_in' => true])->postJson("/api/admin/agents/{$b['id']}/reset-pin")->assertStatus(200);
+    expect((string) $reset->json('issued_pin'))->toMatch('/^\d{6}$/');
+
+    // Delete unpublished SOS report cleans up cleanly; delete published report preserves live feed video file
+    $this->withSession(['war_room_logged_in' => true])->deleteJson("/api/admin/field-reports/{$sosAId}")->assertStatus(200);
+    expect(AgentFieldReport::find($sosAId))->toBeNull();
+
+    $this->withSession(['war_room_logged_in' => true])->deleteJson("/api/admin/field-reports/{$repAId}")->assertStatus(200);
+    expect(file_exists(public_path(ltrim($videoPath, '/'))))->toBeTrue();
+
+    // Cleanup test files
+    @unlink(public_path(ltrim($videoPath, '/')));
+    if ($ohSheetPath) {
+        @unlink(public_path(ltrim($ohSheetPath, '/')));
+    }
+});

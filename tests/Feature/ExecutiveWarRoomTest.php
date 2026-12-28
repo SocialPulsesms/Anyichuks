@@ -197,8 +197,8 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
         ->assertJsonPath('is_verified', true);
     expect(ElectionResult::where('is_verified', true)->count())->toBe(1);
 
-    // Regression 5: /agent-upload shortcut redirects straight to /live-feed?upload=ec8a
-    $this->get('/agent-upload')->assertRedirect('/live-feed?upload=ec8a');
+    // Regression 5: /agent-upload shortcut redirects straight to secured /agent-login?race=EBONYI_GOV
+    $this->get('/agent-upload')->assertRedirect('/agent-login?race=EBONYI_GOV');
 
     // Regression 6: INEC entry saves & cleans up uploaded sheet_image safely
     $inecSheet = UploadedFile::fake()->image('inec_ec8c.jpg', 500, 700);
@@ -219,16 +219,35 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
 });
 
 test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Ivo with strict race isolation from Governorship', function () {
-    // Guest redirected on /admin/ohanivo-war-room to /war-room-login, public /ohanivo-upload returns 200 and allows Camera OR Gallery
+    // Guest redirected on /admin/ohanivo-war-room to /war-room-login, and /ohanivo-upload redirects to secured /agent-login?race=OHANIVO_REPS
     $this->get('/admin/ohanivo-war-room')->assertRedirect('/war-room-login?next=' . urlencode('/admin/ohanivo-war-room'));
-    $this->get('/ohanivo-upload')
-        ->assertStatus(200)
-        ->assertSee('OHANIVO')
-        ->assertSee('NDC Votes')
-        ->assertDontSee('capture="environment"', false);
+    $this->get('/ohanivo-upload')->assertRedirect('/agent-login?race=OHANIVO_REPS');
 
-    // Public OHANIVO field agent rejects non-OHANIVO LGA (e.g., Abakaliki)
+    // Unauthenticated guest blocked from /api/ohanivo/ec8a with 401
     $this->post('/api/ohanivo/ec8a', [
+        'submitter_name' => 'Unauthenticated Guest',
+        'lga' => 'Ohaozara',
+        'ward' => 'Obiozara',
+        'polling_unit' => 'PU 001',
+        'pdp_votes' => 100,
+        'apc_votes' => 50,
+        'sheet_image' => UploadedFile::fake()->image('guest.jpg', 300, 300),
+    ])->assertStatus(401);
+
+    // Accredited OHANIVO Field Agent session
+    $ohAgent = \App\Models\FieldAgent::create([
+        'agent_code' => 'AGT-OHA-2002',
+        'name' => 'Ohaozara Field Agent',
+        'phone' => '08037778899',
+        'phone_normalized' => '2348037778899',
+        'pin_hash' => \Illuminate\Support\Facades\Hash::make('654321'),
+        'allowed_races' => 'OHANIVO_REPS',
+        'is_active' => true,
+    ]);
+    $ohSession = $this->withSession(['field_agent_id' => $ohAgent->id]);
+
+    // Accredited OHANIVO field agent rejects non-OHANIVO LGA (e.g., Abakaliki)
+    $ohSession->post('/api/ohanivo/ec8a', [
         'submitter_name' => 'Test Agent',
         'lga' => 'Abakaliki',
         'ward' => 'Abakpa',
@@ -239,9 +258,9 @@ test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Iv
         'sheet_image' => UploadedFile::fake()->image('bad.jpg', 300, 300),
     ])->assertStatus(422);
 
-    // Public OHANIVO field agent submits a valid Ohaozara PU sheet -> enters OHANIVO pending queue (NOT Governorship!)
+    // Accredited OHANIVO field agent submits a valid Ohaozara PU sheet -> enters OHANIVO pending queue (NOT Governorship!)
     $agentSheet = UploadedFile::fake()->image('oh_ec8a.jpg', 400, 500);
-    $pub = $this->post('/api/ohanivo/ec8a', [
+    $pub = $ohSession->post('/api/ohanivo/ec8a', [
         'submitter_name' => 'Ohaozara Field Agent',
         'lga' => 'Ohaozara',
         'ward' => 'Obiozara',

@@ -141,10 +141,10 @@
                         ANYI GA EMEYA 2027 • Live Updates Across All 13 LGAs
                     </div>
                     <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">
-                        Ebonyi Live Feed, Go-Live &amp; Result Uploads
+                        Ebonyi Live Feed &amp; Go-Live Situation Desk
                     </h1>
                     <p class="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-                        Watch live videos from polling units, upload Form EC8A result sheets, report any election problem right away, and download your 2027 Supporter Card.
+                        Watch live videos from across all 13 LGAs, report any election problem right away, and download your 2027 Supporter Card.
                     </p>
                 </div>
 
@@ -179,10 +179,6 @@
                         class="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
                         🔴 Go Live
                     </button>
-                    <button type="button" onclick="window.openEc8aModal()"
-                        class="px-3.5 py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
-                        📄 Upload Form EC8A
-                    </button>
                     <button type="button" onclick="window.openCardMakerModal()"
                         class="px-3.5 py-2.5 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
                         🪪 Supporter Card
@@ -191,6 +187,10 @@
                         class="px-3.5 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
                         🚨 Report SOS
                     </button>
+                    <a href="/agent-login"
+                        class="px-3.5 py-2.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/40 text-[#22E57A] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors">
+                        🛡️ Agent Login
+                    </a>
                 </div>
 
                 <div class="grid grid-cols-4 sm:flex sm:items-center gap-2 shrink-0">
@@ -280,10 +280,10 @@
                         class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-[11px] font-extrabold text-white cursor-pointer">
                         View Uploaded Sheets
                     </button>
-                    <button type="button" onclick="window.openEc8aModal()"
-                        class="px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] text-[11px] font-extrabold cursor-pointer">
-                        + Upload EC8A
-                    </button>
+                    <a href="/agent-login"
+                        class="px-3 py-1.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/40 text-[#22E57A] text-[11px] font-extrabold">
+                        🛡️ Accredited Agent Portal
+                    </a>
                 </div>
             </div>
 
@@ -683,81 +683,6 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- FORM EC8A RESULT SHEET UPLOAD MODAL                                 -->
-    <!-- =================================================================== -->
-    <div id="ec8a-modal" class="fixed inset-0 z-[125] hidden items-start sm:items-center justify-center p-3 sm:p-6 bg-black/88 backdrop-blur-xl overflow-y-auto" onclick="if(event.target===this) window.closeEc8aModal()">
-        <div class="kp-card rounded-3xl max-w-lg w-full my-auto overflow-hidden border border-cyan-400/40">
-            <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-cyan-950/30">
-                <h3 class="text-sm sm:text-base font-extrabold text-white">📄 Upload Form EC8A Result Sheet</h3>
-                <button type="button" onclick="window.closeEc8aModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer">✕</button>
-            </div>
-            <form id="ec8a-form" class="p-5 space-y-3 max-h-[82dvh] overflow-y-auto">
-                <div id="ec8a-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input type="text" id="ec8a-name" required maxlength="120" placeholder="Your Full Name *"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
-                    <input type="tel" id="ec8a-phone" maxlength="40" placeholder="Phone / WhatsApp (optional)"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <select id="ec8a-lga" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
-                        @foreach($lgas as $lga)
-                            <option value="{{ $lga }}">{{ $lga }}</option>
-                        @endforeach
-                    </select>
-                    <div class="space-y-1.5">
-                        <select id="ec8a-ward" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400 cursor-pointer">
-                            <option value="">Select Ward *</option>
-                        </select>
-                        <input type="text" id="ec8a-ward-other" maxlength="100" placeholder="Enter Ward name *"
-                            class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
-                    </div>
-                </div>
-                <div class="space-y-1.5">
-                    <select id="ec8a-pu" required class="w-full px-3 py-2.5 rounded-xl bg-[#0A130F] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400 cursor-pointer">
-                        <option value="">Select Official Polling Unit *</option>
-                    </select>
-                    <input type="text" id="ec8a-pu-other" maxlength="140" placeholder="Enter Polling Unit name / INEC code *"
-                        class="hidden w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none focus:border-cyan-400">
-                </div>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    <div>
-                        <label class="text-[10px] font-black text-[#22E57A] block mb-1">PDP Votes *</label>
-                        <input type="number" id="ec8a-pdp" required min="0" max="50000" value="0"
-                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-[#22E57A]/40 text-xs font-mono-num text-white">
-                    </div>
-                    <div>
-                        <label class="text-[10px] font-black text-sky-300 block mb-1">APC Votes *</label>
-                        <input type="number" id="ec8a-apc" required min="0" max="50000" value="0"
-                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white">
-                    </div>
-                    <div>
-                        <label class="text-[10px] font-black text-amber-300 block mb-1">LP Votes</label>
-                        <input type="number" id="ec8a-lp" min="0" max="50000" value="0"
-                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white">
-                    </div>
-                    <div>
-                        <label class="text-[10px] font-black text-zinc-300 block mb-1">Others</label>
-                        <input type="number" id="ec8a-other" min="0" max="50000" value="0"
-                            class="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white">
-                    </div>
-                </div>
-                <div class="p-3 rounded-2xl bg-white/[0.03] border border-dashed border-cyan-400/40 space-y-2">
-                    <label class="block text-xs font-extrabold text-cyan-300">Clear Photo of Form EC8A Sheet *</label>
-                    <input type="file" id="ec8a-photo" accept="image/*" required class="w-full text-xs text-zinc-300">
-                    <div id="ec8a-upload-status" class="text-[11px] text-zinc-400">Snap directly in good light so INEC stamps &amp; figures are legible.</div>
-                </div>
-                <textarea id="ec8a-notes" rows="2" maxlength="600" placeholder="Optional remarks (e.g. Peaceful collation, agents signed)"
-                    class="w-full px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white focus:outline-none"></textarea>
-                <button type="submit" id="ec8a-submit-btn"
-                    class="w-full py-3 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer">
-                    Submit Form EC8A for Verification &rarr;
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <!-- =================================================================== -->
     <!-- ONE-TAP ELECTION INCIDENT / SOS RAPID-RESPONSE MODAL                -->
     <!-- =================================================================== -->
     <div id="sos-modal" class="fixed inset-0 z-[125] hidden items-start sm:items-center justify-center p-3 sm:p-6 bg-black/88 backdrop-blur-xl overflow-y-auto" onclick="if(event.target===this) window.closeSosModal()">
@@ -882,8 +807,8 @@
         <button type="button" onclick="window.openGoLiveModal()" class="flex flex-col items-center py-1 rounded-xl bg-rose-600/20 border border-rose-500/40 text-rose-300 cursor-pointer">
             <span class="text-sm">🔴</span><span>Go Live</span>
         </button>
-        <button type="button" onclick="window.openEc8aModal()" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 text-[#22E57A] cursor-pointer">
-            <span class="text-sm">📄</span><span>EC8A</span>
+        <button type="button" onclick="window.openSosModal()" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 text-rose-300 cursor-pointer">
+            <span class="text-sm">🚨</span><span>SOS</span>
         </button>
         <button type="button" onclick="window.openCardMakerModal()" class="flex flex-col items-center py-1 rounded-xl hover:bg-white/5 text-amber-300 cursor-pointer">
             <span class="text-sm">🪪</span><span>Card</span>
@@ -2542,71 +2467,6 @@
                 if (btn) btn.textContent = willShow ? 'Hide Uploaded Sheets' : 'View Uploaded Sheets';
             };
 
-            window.openEc8aModal = function () {
-                const n = document.getElementById('ec8a-name');
-                if (n && !n.value && savedName) n.value = savedName;
-                document.getElementById('ec8a-alert')?.classList.add('hidden');
-                const m = document.getElementById('ec8a-modal');
-                m.classList.remove('hidden'); m.classList.add('flex');
-            };
-            window.closeEc8aModal = function () {
-                const m = document.getElementById('ec8a-modal');
-                m.classList.add('hidden'); m.classList.remove('flex');
-            };
-
-            document.getElementById('ec8a-form')?.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const btn = document.getElementById('ec8a-submit-btn');
-                const alertEl = document.getElementById('ec8a-alert');
-                const fileInput = document.getElementById('ec8a-photo');
-                const file = fileInput?.files?.[0];
-                if (!file) return;
-
-                btn.disabled = true; btn.textContent = 'Uploading Form EC8A...';
-                alertEl.classList.add('hidden');
-                try {
-                    const compressed = await compressImageIfNeeded(file);
-                    const up = await uploadFileInChunks(compressed, (pct) => {
-                        document.getElementById('ec8a-upload-status').textContent = `Uploading sheet photo... ${pct}%`;
-                    });
-                    const headers = { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' };
-                    if (broadcasterAuth.token) headers['X-Broadcaster-Token'] = broadcasterAuth.token;
-                    const res = await fetch('/api/election/ec8a', {
-                        method: 'POST',
-                        headers,
-                        body: JSON.stringify({
-                            submitter_name: document.getElementById('ec8a-name').value.trim(),
-                            submitter_phone: document.getElementById('ec8a-phone').value.trim() || undefined,
-                            lga: document.getElementById('ec8a-lga').value,
-                            ward: window.getSelectedWardValue ? window.getSelectedWardValue('ec8a-ward', 'ec8a-ward-other') : document.getElementById('ec8a-ward').value.trim(),
-                            polling_unit: window.getSelectedPollingUnitValue ? window.getSelectedPollingUnitValue('ec8a-pu', 'ec8a-pu-other') : document.getElementById('ec8a-pu').value.trim(),
-                            sheet_image_path: up.media_path,
-                            pdp_votes: Number(document.getElementById('ec8a-pdp').value || 0),
-                            apc_votes: Number(document.getElementById('ec8a-apc').value || 0),
-                            lp_votes: Number(document.getElementById('ec8a-lp').value || 0),
-                            other_votes: Number(document.getElementById('ec8a-other').value || 0),
-                            notes: document.getElementById('ec8a-notes').value.trim() || undefined,
-                        }),
-                    });
-                    const data = await res.json().catch(() => ({}));
-                    if (!res.ok || !data.success) throw new Error(data.error || data.message || 'Could not submit Form EC8A.');
-
-                    alertEl.textContent = data.message;
-                    alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/35 text-[#22E57A]';
-                    alertEl.classList.remove('hidden');
-                    document.getElementById('ec8a-form').reset();
-                    await window.loadEc8a();
-                    await window.loadLgaPulse();
-                    setTimeout(() => window.closeEc8aModal(), 1200);
-                } catch (err) {
-                    alertEl.textContent = err.message || 'Could not upload Form EC8A.';
-                    alertEl.className = 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/35 text-rose-300';
-                    alertEl.classList.remove('hidden');
-                } finally {
-                    btn.disabled = false; btn.textContent = 'Submit Form EC8A for Verification →';
-                }
-            });
-
             // --- ONE-TAP ELECTION INCIDENT / SOS DESK ---
             let sosLat = null, sosLng = null;
             window.openSosModal = function () {
@@ -2922,14 +2782,6 @@
         if (window.bindEbonyiLocationCascade) {
             window.bindEbonyiLocationCascade({ lgaId: 'reg-lga', wardId: 'reg-ward', wardOtherId: 'reg-ward-other' });
             window.bindEbonyiLocationCascade({
-                lgaId: 'ec8a-lga',
-                wardId: 'ec8a-ward',
-                wardOtherId: 'ec8a-ward-other',
-                puId: 'ec8a-pu',
-                puOtherId: 'ec8a-pu-other',
-                puPlaceholder: 'Select Ward first (2,946 Official PUs)'
-            });
-            window.bindEbonyiLocationCascade({
                 lgaId: 'sos-lga',
                 wardId: 'sos-ward',
                 wardOtherId: 'sos-ward-other',
@@ -2938,13 +2790,6 @@
                 puPlaceholder: 'Select Polling Unit (optional)'
             });
         }
-        // Auto-open Form EC8A Agent Upload modal when arriving via /agent-upload or /live-feed?upload=ec8a
-        try {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('upload') === 'ec8a' && typeof window.openEc8aModal === 'function') {
-                setTimeout(() => window.openEc8aModal(), 250);
-            }
-        } catch {}
     </script>
 </body>
 </html>
