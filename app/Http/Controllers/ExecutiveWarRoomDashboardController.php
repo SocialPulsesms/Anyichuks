@@ -1251,14 +1251,19 @@ class ExecutiveWarRoomDashboardController extends Controller
         $mime = 'image/jpeg';
 
         if ($request->hasFile('image')) {
-            $request->validate(['image' => 'required|image|max:10240']);
+            $request->validate(['image' => 'required|file|mimes:jpg,jpeg,png,webp,gif,pdf|max:15360']);
             $file = $request->file('image');
-            $binary = (string) file_get_contents($file->getRealPath());
-            $mime = (string) ($file->getMimeType() ?: 'image/jpeg');
+            $realPath = $file->getRealPath();
+            $binary = $realPath ? (string) file_get_contents($realPath) : '';
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $mime = $realPath ? (string) $finfo->file($realPath) : (string) ($file->getMimeType() ?: 'image/jpeg');
+            if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'], true)) {
+                return response()->json(['error' => 'Unsupported file format. Upload a JPG, PNG, WebP, or PDF Form EC8A sheet.'], 422);
+            }
         } else {
             $rawPath = trim((string) $request->input('sheet_image_path', ''));
             if (!preg_match('#^/uploads/community/img_[a-f0-9-]+\.(jpg|jpeg|png|webp|gif)$#i', $rawPath)) {
-                return response()->json(['error' => 'Please upload a Form EC8A image or select a valid agent sheet.'], 422);
+                return response()->json(['error' => 'Please upload a Form EC8A image/PDF or select a valid agent sheet.'], 422);
             }
             $abs = public_path(ltrim($rawPath, '/'));
             if (!file_exists($abs)) {
@@ -1269,11 +1274,191 @@ class ExecutiveWarRoomDashboardController extends Controller
         }
 
         if ($binary === '') {
-            return response()->json(['error' => 'Uploaded image file is empty.'], 422);
+            return response()->json(['error' => 'Uploaded file is empty.'], 422);
         }
 
         $scan = $this->visionReader->scanImageBytes($binary, $mime, $thirdParty);
+        if (!empty($scan['lga'])) {
+            $scan['lga'] = $this->normalizeLga((string) $scan['lga']);
+        }
         return response()->json($scan, $scan['success'] ? 200 : 502);
+    }
+
+    /**
+     * Batch import reviewed Multi-Sheet AI scans OR official INEC CSV/JSON exports.
+     */
+    public function bulkImportInecResults(Request $request)
+    {
+        if (!$this->isWarRoomUnlocked()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+
+        $race = $this->resolveRace($request);
+        $metaMap = $this->metaForRace($race);
+
+        $rows = [];
+        if ($request->hasFile('import_file')) {
+            $request->validate(['import_file' => 'required|file|max:5120']);
+            $rawText = (string) file_get_contents($request->file('import_file')->getRealPath());
+            $ext = strtolower((string) $request->file('import_file')->getClientOriginalExtension());
+            $rows = $ext === 'json' || str_starts_with(ltrim($rawText), '[') || str_starts_with(ltrim($rawText), '{')
+                ? $this->parseJsonInecRows($rawText)
+                : $this->parseCsvInecRows($rawText);
+        } elseif ($request->filled('csv_text')) {
+            $rawText = trim((string) $request->input('csv_text'));
+            $rows = (str_starts_with($rawText, '[') || str_starts_with($rawText, '{'))
+                ? $this->parseJsonInecRows($rawText)
+                : $this->parseCsvInecRows($rawText);
+        } elseif (is_array($request->input('entries'))) {
+            $rows = $request->input('entries');
+        } else {
+            return response()->json(['error' => 'Provide entries[], csv_text, or an uploaded CSV/JSON file.'], 422);
+        }
+
+        if (empty($rows)) {
+            return response()->json(['error' => 'No valid INEC result rows were found to import.'], 422);
+        }
+        if (count($rows) > 300) {
+            return response()->json(['error' => 'Maximum 300 rows per import batch. Please split larger files.'], 422);
+        }
+
+        $imported = 0;
+        $updated = 0;
+        $errors = [];
+
+        DB::transaction(function () use ($rows, $race, $metaMap, &$imported, &$updated, &$errors) {
+            foreach ($rows as $idx => $raw) {
+                $rowNum = $idx + 1;
+                if (!is_array($raw)) {
+                    $errors[] = "Row {$rowNum}: Invalid format.";
+                    continue;
+                }
+
+                $level = strtoupper(trim((string) ($raw['level'] ?? 'PU')));
+                if (!in_array($level, ['PU', 'WARD', 'LGA'], true)) {
+                    $level = 'PU';
+                }
+
+                $lga = $this->normalizeLga((string) ($raw['lga'] ?? ''));
+                if (!isset($metaMap[$lga])) {
+                    $errors[] = "Row {$rowNum}: Invalid LGA '{$lga}' for " . ($race === self::RACE_OHANIVO_REPS ? 'OHANIVO (use Ohaozara, Onicha, or Ivo)' : 'Ebonyi State') . '.';
+                    continue;
+                }
+
+                $ward = $level === 'LGA' ? null : (trim((string) ($raw['ward'] ?? '')) ?: null);
+                $pu = $level === 'PU' ? (trim((string) ($raw['polling_unit'] ?? $raw['pu'] ?? '')) ?: null) : null;
+
+                if ($level === 'WARD' && !$ward) {
+                    $errors[] = "Row {$rowNum} ({$lga}): Ward name is required for WARD-level entries.";
+                    continue;
+                }
+                if ($level === 'PU' && (!$ward || !$pu)) {
+                    $errors[] = "Row {$rowNum} ({$lga}): Both Ward and Polling Unit are required for PU-level entries.";
+                    continue;
+                }
+
+                $pdp = max(0, min(500000, (int) ($raw['pdp_votes'] ?? $raw['pdp'] ?? 0)));
+                $apc = max(0, min(500000, (int) ($raw['apc_votes'] ?? $raw['apc'] ?? 0)));
+                $third = max(0, min(500000, (int) ($raw['lp_votes'] ?? $raw['ndc_votes'] ?? $raw['third_votes'] ?? $raw['ndc'] ?? $raw['lp'] ?? 0)));
+                $other = max(0, min(500000, (int) ($raw['other_votes'] ?? $raw['other'] ?? $raw['others'] ?? 0)));
+                $accredited = max(0, min(1000000, (int) ($raw['total_accredited'] ?? $raw['accredited'] ?? 0)));
+                $notes = mb_substr(trim((string) ($raw['notes'] ?? '')), 0, 600) ?: null;
+                $sourceUrl = trim((string) ($raw['source_url'] ?? ''));
+                if ($sourceUrl !== '' && !filter_var($sourceUrl, FILTER_VALIDATE_URL)) {
+                    $sourceUrl = null;
+                }
+
+                $exists = InecOfficialResult::where('election_race', $race)
+                    ->where('level', $level)
+                    ->where('lga', $lga)
+                    ->where('ward', $ward)
+                    ->where('polling_unit', $pu)
+                    ->exists();
+
+                InecOfficialResult::updateOrCreate(
+                    [
+                        'election_race' => $race,
+                        'level'         => $level,
+                        'lga'           => $lga,
+                        'ward'          => $ward,
+                        'polling_unit'  => $pu,
+                    ],
+                    [
+                        'pdp_votes'        => $pdp,
+                        'apc_votes'        => $apc,
+                        'lp_votes'         => $third,
+                        'other_votes'      => $other,
+                        'total_accredited' => $accredited,
+                        'source_url'       => $sourceUrl ?: null,
+                        'notes'            => $notes,
+                    ]
+                );
+
+                if ($exists) {
+                    $updated++;
+                } else {
+                    $imported++;
+                }
+            }
+        });
+
+        $totalSaved = $imported + $updated;
+        if ($totalSaved === 0 && !empty($errors)) {
+            return response()->json([
+                'success' => false,
+                'error'   => $errors[0],
+                'errors'  => array_slice($errors, 0, 15),
+            ], 422);
+        }
+
+        return response()->json([
+            'success'  => true,
+            'imported' => $imported,
+            'updated'  => $updated,
+            'skipped'  => count($errors),
+            'errors'   => array_slice($errors, 0, 15),
+            'message'  => "Saved {$totalSaved} official INEC sheet(s) ({$imported} new, {$updated} updated)" . (count($errors) ? ' • ' . count($errors) . ' skipped.' : ' & ran live Variance Audit!'),
+        ]);
+    }
+
+    private function parseJsonInecRows(string $raw): array
+    {
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded)) {
+            return [];
+        }
+        if (isset($decoded['entries']) && is_array($decoded['entries'])) {
+            return $decoded['entries'];
+        }
+        if (isset($decoded['results']) && is_array($decoded['results'])) {
+            return $decoded['results'];
+        }
+        return array_is_list($decoded) ? $decoded : [$decoded];
+    }
+
+    private function parseCsvInecRows(string $raw): array
+    {
+        $lines = preg_split('/\r\n|\r|\n/', trim($raw)) ?: [];
+        if (count($lines) < 2) {
+            return [];
+        }
+        $headers = array_map(fn ($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), str_getcsv($lines[0]));
+        $out = [];
+        for ($i = 1; $i < count($lines); $i++) {
+            $line = trim($lines[$i]);
+            if ($line === '') {
+                continue;
+            }
+            $cols = str_getcsv($line);
+            $row = [];
+            foreach ($headers as $idx => $key) {
+                if ($key !== '') {
+                    $row[$key] = $cols[$idx] ?? '';
+                }
+            }
+            $out[] = $row;
+        }
+        return $out;
     }
 
     public static function lgaAliases(string $canonLga): array

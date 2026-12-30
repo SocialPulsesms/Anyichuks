@@ -329,3 +329,53 @@ test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Iv
     $warRoomOnly->deleteJson("/api/admin/war-room/agent-sheet/{$ohResId}")->assertStatus(200);
     expect(file_exists(public_path(ltrim($uploadedFile, '/'))))->toBeFalse();
 });
+
+test('INEC Express Multi-Sheet AI scanner accepts PDFs and bulk importer saves JSON & CSV atomically with race isolation', function () {
+    // Unauthenticated guest blocked
+    $this->postJson('/api/admin/war-room/inec-bulk-import', ['race' => 'OHANIVO_REPS', 'entries' => []])->assertStatus(403);
+
+    $warRoom = $this->withSession(['war_room_logged_in' => true]);
+
+    // Gemini Vision scanner accepts official INEC IReV PDF files & returns structured location + votes
+    $fakePdf = UploadedFile::fake()->createWithContent('irev_ec8a.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF");
+    $warRoom->post('/api/admin/war-room/scan-ec8a', [
+        'race' => 'OHANIVO_REPS',
+        'image' => $fakePdf,
+    ], ['Accept' => 'application/json'])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('lga', 'Ohaozara')
+        ->assertJsonStructure(['level', 'lga', 'ward', 'polling_unit', 'pdp_votes', 'apc_votes', 'ndc_votes', 'confidence']);
+
+    // Bulk JSON import for OHANIVO: imports Ohaozara & Ivo, skips invalid non-Ohanivo Abakaliki row cleanly!
+    $batch = $warRoom->postJson('/api/admin/war-room/inec-bulk-import', [
+        'race' => 'OHANIVO_REPS',
+        'entries' => [
+            ['level' => 'PU', 'lga' => 'Ohaozara', 'ward' => 'Obiozara', 'polling_unit' => 'PU 001', 'pdp_votes' => 420, 'apc_votes' => 110, 'ndc_votes' => 40, 'other_votes' => 5],
+            ['level' => 'PU', 'lga' => 'Ivo', 'ward' => 'Akaeze Ukwu', 'polling_unit' => 'PU 002', 'pdp_votes' => 380, 'apc_votes' => 95, 'ndc_votes' => 35, 'other_votes' => 2],
+            ['level' => 'PU', 'lga' => 'Abakaliki', 'ward' => 'Abakpa', 'polling_unit' => 'PU 001', 'pdp_votes' => 999, 'apc_votes' => 10],
+        ],
+    ])->assertStatus(200)
+      ->assertJsonPath('imported', 2)
+      ->assertJsonPath('skipped', 1);
+
+    // CSV bulk import updates existing Ohaozara PU idempotently (ZERO double counting!) and adds Onicha LGA
+    $csv = "level,lga,ward,polling_unit,pdp,apc,ndc,other,notes\n"
+         . "PU,Ohaozara,Obiozara,PU 001,450,110,40,5,Updated IReV\n"
+         . "LGA,Onicha,,,12000,4500,900,100,Official EC8C\n";
+
+    $warRoom->postJson('/api/admin/war-room/inec-bulk-import', [
+        'race' => 'OHANIVO_REPS',
+        'csv_text' => $csv,
+    ])->assertStatus(200)
+      ->assertJsonPath('imported', 1)
+      ->assertJsonPath('updated', 1)
+      ->assertJsonPath('skipped', 0);
+
+    // Verify OHANIVO INEC totals = 450 (Ohaozara updated) + 380 (Ivo) + 12000 (Onicha) = 12830 PDP, ZERO bleed into EBONYI_GOV!
+    $ohState = $warRoom->getJson('/api/admin/war-room/state?race=OHANIVO_REPS')->assertStatus(200);
+    expect($ohState->json('inec_totals.pdp'))->toBe(12830);
+
+    $govState = $warRoom->getJson('/api/admin/war-room/state?race=EBONYI_GOV')->assertStatus(200);
+    expect($govState->json('inec_totals.pdp'))->toBe(0);
+});

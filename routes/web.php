@@ -331,9 +331,10 @@ Route::get('/agent-login', [FieldAgentPortalController::class, 'showLogin']);
 Route::post('/agent-login', [FieldAgentPortalController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/agent-logout', [FieldAgentPortalController::class, 'logout']);
 Route::get('/agent-portal', [FieldAgentPortalController::class, 'portal']);
-Route::post('/api/agent/ec8a', [FieldAgentPortalController::class, 'storeEc8a'])->middleware('throttle:30,1');
+Route::get('/api/agent/csrf-token', [FieldAgentPortalController::class, 'csrfToken']);
+Route::post('/api/agent/ec8a', [FieldAgentPortalController::class, 'storeEc8a'])->middleware('throttle:40,1');
 Route::post('/api/agent/media-chunk', [FieldAgentPortalController::class, 'uploadMediaChunk'])->middleware('throttle:240,1');
-Route::post('/api/agent/reports', [FieldAgentPortalController::class, 'storeReport'])->middleware('throttle:30,1');
+Route::post('/api/agent/reports', [FieldAgentPortalController::class, 'storeReport'])->middleware('throttle:40,1');
 Route::get('/api/agent/my-submissions', [FieldAgentPortalController::class, 'mySubmissions']);
 
 // Admin / War Room: Unlimited Accredited Agent Management & Private Field Media Desk
@@ -398,8 +399,9 @@ Route::post('/api/admin/war-room/verify/{id}', [ExecutiveWarRoomDashboardControl
 Route::post('/api/admin/war-room/agent-entry', [ExecutiveWarRoomDashboardController::class, 'storeAdminAgentResult']);
 Route::delete('/api/admin/war-room/agent-sheet/{id}', [ExecutiveWarRoomDashboardController::class, 'deleteAgentSheet']);
 Route::post('/api/admin/war-room/inec-entry', [ExecutiveWarRoomDashboardController::class, 'storeInecResult']);
+Route::post('/api/admin/war-room/inec-bulk-import', [ExecutiveWarRoomDashboardController::class, 'bulkImportInecResults'])->middleware('throttle:30,1');
 Route::delete('/api/admin/war-room/inec-entry/{id}', [ExecutiveWarRoomDashboardController::class, 'deleteInecResult']);
-Route::post('/api/admin/war-room/scan-ec8a', [ExecutiveWarRoomDashboardController::class, 'scanEc8a'])->middleware('throttle:20,1');
+Route::post('/api/admin/war-room/scan-ec8a', [ExecutiveWarRoomDashboardController::class, 'scanEc8a'])->middleware('throttle:60,1');
 
 Route::get('/press', [PressController::class, 'index']);
 Route::get('/press/download/{id}', [PressController::class, 'downloadAsset']);

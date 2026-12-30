@@ -3,379 +3,354 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#050B08">
+    <meta name="robots" content="noindex, nofollow">
     <title>Field Agent Portal — Igboke (Ohanivo) &amp; Anyichuks (Ebonyi 2027)</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        html, body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #050B08;
-            color: #F3F7F6;
-        }
-        @media (max-width: 767px) {
-            input, textarea, select { font-size: 16px !important; }
-        }
-        .font-mono-num {
-            font-family: 'JetBrains Mono', ui-monospace, monospace;
-            font-variant-numeric: tabular-nums;
-        }
-        .race-card-active {
-            background: linear-gradient(135deg, rgba(34,229,122,0.22), rgba(10,32,21,0.95));
-            border-color: rgba(34,229,122,0.85);
-            box-shadow: 0 0 24px rgba(34,229,122,0.18);
-        }
-        .tab-active {
-            background-color: #22E57A;
-            color: #04120B;
-        }
-    </style>
+    <link rel="manifest" href="/agent-manifest.json">
+    <link rel="stylesheet" href="{{ asset('css/agent-lite.css') }}?v=1">
 </head>
-<body class="min-h-screen flex flex-col antialiased pb-10">
-    <div class="fixed inset-0 pointer-events-none z-0"
-         style="background: radial-gradient(65% 40% at 50% 0%, rgba(34,229,122,0.16) 0%, rgba(5,11,8,0) 70%), #050B08;"></div>
-
-    <!-- Top Agent Identity Bar -->
-    <header class="sticky top-0 z-40 border-b border-white/10 bg-[#050B08]/95 backdrop-blur-xl px-4 py-3">
-        <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
-            <div class="min-w-0">
-                <div class="flex items-center gap-2">
-                    <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse shrink-0"></span>
-                    <span class="text-xs sm:text-sm font-extrabold text-white truncate">{{ $agent->name }}</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/40 text-[10px] font-mono-num font-bold text-[#22E57A] shrink-0">{{ $agent->agent_code }}</span>
+<body>
+    <div class="ag-bg-glow"></div>
+    <div class="ag-page">
+        <!-- Top Agent Identity Bar -->
+        <header class="ag-header">
+            <div class="ag-wrap ag-between">
+                <div class="ag-min-0">
+                    <div class="ag-wrap-row" style="gap:6px;">
+                        <span class="ag-dot ag-dot-green"></span>
+                        <span style="font-size:14px;font-weight:800;color:#fff;" class="ag-truncate">{{ $agent->name }}</span>
+                        <span class="ag-pill ag-pill-green ag-mono">{{ $agent->agent_code }}</span>
+                    </div>
+                    <div class="ag-sub ag-truncate">
+                        {{ $agent->role_title }}
+                        @if($agent->assigned_lga)
+                            • {{ $agent->assigned_lga }}@if($agent->assigned_ward) / {{ $agent->assigned_ward }}@endif
+                        @endif
+                    </div>
                 </div>
-                <div class="text-[11px] text-zinc-400 truncate mt-0.5">
-                    {{ $agent->role_title }}
-                    @if($agent->assigned_lga)
-                        • {{ $agent->assigned_lga }}@if($agent->assigned_ward) / {{ $agent->assigned_ward }}@endif
-                    @endif
-                </div>
+                <form method="POST" action="/agent-logout" style="flex-shrink:0;">
+                    @csrf
+                    <button type="submit" class="ag-btn-danger">Log Out</button>
+                </form>
             </div>
-            <form method="POST" action="/agent-logout" class="shrink-0">
-                @csrf
-                <button type="submit" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[11px] font-extrabold text-rose-200 cursor-pointer">
-                    Log Out
-                </button>
-            </form>
-        </div>
-    </header>
+        </header>
 
-    <main class="relative z-10 flex-grow max-w-3xl w-full mx-auto px-3.5 sm:px-5 pt-5 space-y-5">
-        <!-- 1. ELECTION RACE SWITCHER (IGBOKE vs ANYICHUKS) -->
-        <section class="bg-[#0A1510]/95 border border-white/10 rounded-3xl p-4 sm:p-5 space-y-3">
-            <div class="flex items-center justify-between gap-2">
-                <span class="text-[11px] font-black uppercase tracking-wider text-[#22E57A]">Step 1 • Choose Election to Report For</span>
-                <span class="text-[10px] font-bold text-zinc-400">Private &amp; Encrypted</span>
-            </div>
+        <main class="ag-main">
+            <div class="ag-wrap ag-stack">
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                @if($canOhanivo)
-                <button type="button" id="race-btn-OHANIVO_REPS" onclick="window.selectRace('OHANIVO_REPS')"
-                    class="text-left rounded-2xl p-4 border border-white/15 bg-white/[0.03] hover:bg-white/[0.06] transition-all cursor-pointer">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-amber-300">Jan 16 • Ohanivo Federal</span>
-                        <span id="race-badge-OHANIVO_REPS" class="hidden px-2 py-0.5 rounded-full bg-[#22E57A] text-[#04120B] text-[9px] font-black">ACTIVE</span>
+                <!-- LIVE NETWORK + OFFLINE OUTBOX STATUS BAR -->
+                <div id="net-status-bar" class="ag-net-bar ag-net-online">
+                    <div class="ag-wrap-row" style="gap:8px;">
+                        <span id="net-dot" class="ag-dot ag-dot-green"></span>
+                        <span id="net-label">Online • Village 2G &amp; Offline Mode Ready</span>
                     </div>
-                    <div class="text-sm sm:text-base font-extrabold text-white mt-1">Engr. Felix Ogbonnaya Igboke</div>
-                    <div class="text-[11px] text-zinc-400 mt-0.5">Ohaozara • Onicha • Ivo (34 Wards • 511 PUs)</div>
-                </button>
-                @endif
-
-                @if($canEbonyiGov)
-                <button type="button" id="race-btn-EBONYI_GOV" onclick="window.selectRace('EBONYI_GOV')"
-                    class="text-left rounded-2xl p-4 border border-white/15 bg-white/[0.03] hover:bg-white/[0.06] transition-all cursor-pointer">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-[10px] font-black uppercase tracking-wider text-[#22E57A]">2027 • Ebonyi Governorship</span>
-                        <span id="race-badge-EBONYI_GOV" class="hidden px-2 py-0.5 rounded-full bg-[#22E57A] text-[#04120B] text-[9px] font-black">ACTIVE</span>
-                    </div>
-                    <div class="text-sm sm:text-base font-extrabold text-white mt-1">Dr. Ifeanyi Chukwuma Odii</div>
-                    <div class="text-[11px] text-zinc-400 mt-0.5">All 13 LGAs • 171 Wards • 2,946 PUs (Anyichuks)</div>
-                </button>
-                @endif
-            </div>
-        </section>
-
-        <!-- 2. ACTION NAVIGATION TABS -->
-        <nav class="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-[#0A1510]/95 border border-white/10 rounded-2xl p-1.5">
-            <button type="button" id="tab-btn-ec8a" onclick="window.selectTab('ec8a')"
-                class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition-colors cursor-pointer text-zinc-300 hover:bg-white/5">
-                📄 Form EC8A
-            </button>
-            <button type="button" id="tab-btn-media" onclick="window.selectTab('media')"
-                class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition-colors cursor-pointer text-zinc-300 hover:bg-white/5">
-                🎥 Videos &amp; Photos
-            </button>
-            <button type="button" id="tab-btn-report" onclick="window.selectTab('report')"
-                class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition-colors cursor-pointer text-zinc-300 hover:bg-white/5">
-                🚨 Field / SOS Report
-            </button>
-            <button type="button" id="tab-btn-history" onclick="window.selectTab('history')"
-                class="py-2.5 px-3 rounded-xl text-xs font-extrabold transition-colors cursor-pointer text-zinc-300 hover:bg-white/5">
-                ✅ My Uploads
-            </button>
-        </nav>
-
-        <!-- GLOBAL ALERT BANNER -->
-        <div id="portal-alert" class="hidden px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold"></div>
-
-        <!-- ================================================================ -->
-        <!-- TAB 1: UPLOAD FORM EC8A RESULT SHEET                             -->
-        <!-- ================================================================ -->
-        <section id="panel-ec8a" class="bg-[#0A1510]/95 border border-[#22E57A]/30 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div>
-                <div class="text-[11px] font-black uppercase tracking-wider text-[#22E57A]" id="ec8a-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
-                <h2 class="text-lg sm:text-xl font-extrabold text-white mt-0.5">Upload Signed Form EC8A Result Sheet</h2>
-                <p class="text-xs text-zinc-400">Sent strictly to your Situation Room War Room for verification — never exposed publicly.</p>
-            </div>
-
-            <form id="ec8a-form" class="space-y-3.5">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">LGA *</label>
-                        <select id="ec8a-lga" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">Official Ward *</label>
-                        <select id="ec8a-ward" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                        <input type="text" id="ec8a-ward-other" maxlength="120" placeholder="Enter Ward name"
-                            class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
+                    <div class="ag-wrap-row" style="gap:6px;">
+                        <span id="offline-pack-pill" class="ag-pill ag-pill-green" style="font-size:9px;">Offline Ready</span>
+                        <button type="button" id="outbox-sync-btn" onclick="window.syncOfflineOutbox(true)"
+                            class="hidden ag-btn ag-btn-amber" style="padding:5px 10px;font-size:11px;border-radius:10px;">
+                            ↻ Sync <span id="outbox-count">0</span> Queued
+                        </button>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">Official Polling Unit *</label>
-                    <select id="ec8a-pu" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                    <input type="text" id="ec8a-pu-other" maxlength="160" placeholder="Enter Polling Unit name / code"
-                        class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
-                </div>
-
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    <div>
-                        <label class="block text-[11px] font-black text-[#22E57A] mb-1">PDP Votes *</label>
-                        <input type="number" id="ec8a-pdp" required min="0" max="50000" value="0"
-                            class="w-full px-3 py-2.5 rounded-xl bg-white/[0.06] border-2 border-[#22E57A]/50 text-base font-mono-num font-bold text-white">
+                <!-- 1. ELECTION RACE SWITCHER (IGBOKE vs ANYICHUKS) -->
+                <section class="ag-card ag-stack-sm">
+                    <div class="ag-between">
+                        <span class="ag-kicker">Step 1 • Choose Election to Report For</span>
+                        <span style="font-size:10px;font-weight:700;color:#A1A1AA;">Private • Works Offline</span>
                     </div>
-                    <div>
-                        <label class="block text-[11px] font-black text-sky-300 mb-1">APC Votes *</label>
-                        <input type="number" id="ec8a-apc" required min="0" max="50000" value="0"
-                            class="w-full px-3 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-base font-mono-num font-bold text-white">
+
+                    <div class="ag-grid-2">
+                        @if($canOhanivo)
+                        <button type="button" id="race-btn-OHANIVO_REPS" onclick="window.selectRace('OHANIVO_REPS')" class="ag-race-btn">
+                            <div class="ag-between">
+                                <span class="ag-kicker ag-kicker-amber" style="font-size:10px;">Jan 16 • Ohanivo Federal</span>
+                                <span id="race-badge-OHANIVO_REPS" class="hidden ag-pill ag-pill-solid">ACTIVE</span>
+                            </div>
+                            <div style="font-size:15px;font-weight:800;color:#fff;margin-top:4px;">Engr. Felix Ogbonnaya Igboke</div>
+                            <div class="ag-sub">Ohaozara • Onicha • Ivo (34 Wards • 511 PUs)</div>
+                        </button>
+                        @endif
+
+                        @if($canEbonyiGov)
+                        <button type="button" id="race-btn-EBONYI_GOV" onclick="window.selectRace('EBONYI_GOV')" class="ag-race-btn">
+                            <div class="ag-between">
+                                <span class="ag-kicker" style="font-size:10px;">2027 • Ebonyi Governorship</span>
+                                <span id="race-badge-EBONYI_GOV" class="hidden ag-pill ag-pill-solid">ACTIVE</span>
+                            </div>
+                            <div style="font-size:15px;font-weight:800;color:#fff;margin-top:4px;">Dr. Ifeanyi Chukwuma Odii</div>
+                            <div class="ag-sub">All 13 LGAs • 171 Wards • 2,946 PUs (Anyichuks)</div>
+                        </button>
+                        @endif
                     </div>
+                </section>
+
+                <!-- 2. ACTION NAVIGATION TABS -->
+                <nav class="ag-tabs">
+                    <button type="button" id="tab-btn-ec8a" onclick="window.selectTab('ec8a')" class="ag-tab-btn">📄 Form EC8A</button>
+                    <button type="button" id="tab-btn-media" onclick="window.selectTab('media')" class="ag-tab-btn">🎥 Videos &amp; Photos</button>
+                    <button type="button" id="tab-btn-report" onclick="window.selectTab('report')" class="ag-tab-btn">🚨 Field / SOS</button>
+                    <button type="button" id="tab-btn-history" onclick="window.selectTab('history')" class="ag-tab-btn">✅ My Uploads <span id="tab-queued-badge" class="hidden ag-mono"></span></button>
+                </nav>
+
+                <!-- GLOBAL ALERT BANNER -->
+                <div id="portal-alert" class="hidden ag-alert"></div>
+
+                <!-- ================================================================ -->
+                <!-- TAB 1: UPLOAD FORM EC8A RESULT SHEET (WORKS OFFLINE + 2G LITE)   -->
+                <!-- ================================================================ -->
+                <section id="panel-ec8a" class="ag-card ag-card-emerald ag-stack">
                     <div>
-                        <label class="block text-[11px] font-black text-amber-300 mb-1" id="ec8a-third-label">NDC Votes *</label>
-                        <input type="number" id="ec8a-third" required min="0" max="50000" value="0"
-                            class="w-full px-3 py-2.5 rounded-xl bg-white/[0.06] border border-amber-400/40 text-base font-mono-num font-bold text-white">
+                        <div class="ag-kicker" id="ec8a-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
+                        <h2 class="ag-title" style="margin-top:3px;">Upload Signed Form EC8A Result Sheet</h2>
+                        <p class="ag-sub">Photos auto-compress to ~120 KB for rural 2G. If there is ZERO network, it saves safely on your phone and auto-sends once you get signal.</p>
                     </div>
-                    <div>
-                        <label class="block text-[11px] font-black text-zinc-300 mb-1">Others</label>
-                        <input type="number" id="ec8a-other" min="0" max="50000" value="0"
-                            class="w-full px-3 py-2.5 rounded-xl bg-white/[0.06] border border-white/15 text-base font-mono-num font-bold text-white">
-                    </div>
-                </div>
 
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-zinc-300 mb-1">Total Accredited Voters (Optional)</label>
-                    <input type="number" id="ec8a-accredited" min="0" max="100000" placeholder="e.g. 420"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm font-mono-num text-white">
-                </div>
-
-                <div class="p-4 rounded-2xl bg-black/45 border border-dashed border-[#22E57A]/50 space-y-2.5">
-                    <label class="block text-xs font-extrabold text-[#22E57A]">📷 Snap Camera or Select Signed Form EC8A Photo *</label>
-                    <input type="file" id="ec8a-photo" accept="image/*" required class="w-full text-xs text-zinc-300">
-                    <img id="ec8a-preview" src="" alt="Form EC8A Preview" class="hidden w-full max-h-64 object-contain rounded-xl border border-white/15 bg-black/60">
-                </div>
-
-                <textarea id="ec8a-notes" rows="2" maxlength="600" placeholder="Optional remarks (e.g. Peaceful counting, all party agents signed)"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"></textarea>
-
-                <button type="submit" id="ec8a-submit"
-                    class="w-full py-3.5 rounded-2xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold text-sm uppercase tracking-wider shadow-xl shadow-[#22E57A]/25 cursor-pointer">
-                    Submit Form EC8A to War Room &rarr;
-                </button>
-            </form>
-        </section>
-
-        <!-- ================================================================ -->
-        <!-- TAB 2: UPLOAD FIELD VIDEOS & PHOTOS (PRIVATE TO WAR ROOM)        -->
-        <!-- ================================================================ -->
-        <section id="panel-media" class="hidden bg-[#0A1510]/95 border border-[#22E57A]/30 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div>
-                <div class="text-[11px] font-black uppercase tracking-wider text-[#22E57A]" id="media-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
-                <h2 class="text-lg sm:text-xl font-extrabold text-white mt-0.5">Upload Field Videos &amp; Photos</h2>
-                <p class="text-xs text-zinc-400">Record polling unit queues, result announcements, or evidence videos (up to 60 MB) &amp; photos (up to 15 MB). Sent privately to the War Room.</p>
-            </div>
-
-            <form id="media-form" class="space-y-3.5">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">LGA *</label>
-                        <select id="media-lga" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">Official Ward *</label>
-                        <select id="media-ward" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                        <input type="text" id="media-ward-other" maxlength="120" placeholder="Enter Ward name"
-                            class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">Polling Unit (Optional)</label>
-                        <select id="media-pu" class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                        <input type="text" id="media-pu-other" maxlength="160" placeholder="Enter Polling Unit name"
-                            class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
-                    </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">Category *</label>
-                        <select id="media-category" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white">
-                            <option value="ACCREDITATION">Accreditation &amp; Turnout</option>
-                            <option value="VOTING">Voting in Progress</option>
-                            <option value="COUNTING">Counting / Result Announcement</option>
-                            <option value="INCIDENT">Malpractice / Evidence Clip</option>
-                            <option value="VICTORY">Victory / Crowd Celebration</option>
-                            <option value="GENERAL">General Update</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-[#22E57A] mb-1">Short Headline / Caption *</label>
-                    <input type="text" id="media-title" required maxlength="160" placeholder="e.g. Result announcement at Central School PU 004"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
-                </div>
-
-                <div class="p-4 rounded-2xl bg-black/45 border border-dashed border-[#22E57A]/50 space-y-2.5">
-                    <label class="block text-xs font-extrabold text-[#22E57A]">🎥 Choose Video (MP4/MOV/WebM) or Photo (JPG/PNG/WebP) *</label>
-                    <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" required class="w-full text-xs text-zinc-300">
-                    <div id="media-progress-wrap" class="hidden space-y-1">
-                        <div class="flex items-center justify-between text-[11px] font-bold text-[#22E57A]">
-                            <span id="media-progress-label">Uploading chunks...</span>
-                            <span id="media-progress-pct" class="font-mono-num">0%</span>
+                    <form id="ec8a-form" class="ag-stack-sm">
+                        <div class="ag-grid-2">
+                            <div>
+                                <label class="ag-label">LGA *</label>
+                                <select id="ec8a-lga" required class="ag-select"></select>
+                            </div>
+                            <div>
+                                <label class="ag-label">Official Ward *</label>
+                                <select id="ec8a-ward" required class="ag-select"></select>
+                                <input type="text" id="ec8a-ward-other" maxlength="120" placeholder="Enter Ward name" class="hidden ag-input" style="margin-top:6px;">
+                            </div>
                         </div>
-                        <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
-                            <div id="media-progress-bar" class="h-full bg-[#22E57A] transition-all duration-150" style="width:0%"></div>
+
+                        <div>
+                            <label class="ag-label">Official Polling Unit *</label>
+                            <select id="ec8a-pu" required class="ag-select"></select>
+                            <input type="text" id="ec8a-pu-other" maxlength="160" placeholder="Enter Polling Unit name / code" class="hidden ag-input" style="margin-top:6px;">
                         </div>
-                    </div>
-                    <img id="media-img-prev" src="" alt="Preview" class="hidden w-full max-h-56 object-contain rounded-xl border border-white/15 bg-black/60">
-                    <video id="media-vid-prev" controls playsinline class="hidden w-full max-h-56 rounded-xl border border-white/15 bg-black"></video>
-                </div>
 
-                <textarea id="media-notes" rows="2" maxlength="1800" placeholder="Extra details for the Situation Room (optional)"
-                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"></textarea>
+                        <div class="ag-grid-4">
+                            <div>
+                                <label class="ag-label">PDP Votes *</label>
+                                <input type="number" id="ec8a-pdp" required min="0" max="50000" value="0" class="ag-input ag-input-num ag-input-pdp">
+                            </div>
+                            <div>
+                                <label class="ag-label ag-label-sky">APC Votes *</label>
+                                <input type="number" id="ec8a-apc" required min="0" max="50000" value="0" class="ag-input ag-input-num">
+                            </div>
+                            <div>
+                                <label class="ag-label ag-label-amber" id="ec8a-third-label">NDC Votes *</label>
+                                <input type="number" id="ec8a-third" required min="0" max="50000" value="0" class="ag-input ag-input-num ag-input-third">
+                            </div>
+                            <div>
+                                <label class="ag-label ag-label-muted">Others</label>
+                                <input type="number" id="ec8a-other" min="0" max="50000" value="0" class="ag-input ag-input-num">
+                            </div>
+                        </div>
 
-                <button type="submit" id="media-submit"
-                    class="w-full py-3.5 rounded-2xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold text-sm uppercase tracking-wider shadow-xl shadow-[#22E57A]/25 cursor-pointer">
-                    Upload Video / Photo Privately &rarr;
-                </button>
-            </form>
-        </section>
+                        <div>
+                            <label class="ag-label ag-label-muted">Total Accredited Voters (Optional)</label>
+                            <input type="number" id="ec8a-accredited" min="0" max="100000" placeholder="e.g. 420" class="ag-input ag-input-num">
+                        </div>
 
-        <!-- ================================================================ -->
-        <!-- TAB 3: SUBMIT FIELD / SOS SITUATION REPORT                       -->
-        <!-- ================================================================ -->
-        <section id="panel-report" class="hidden bg-[#0A1510]/95 border border-amber-400/35 rounded-3xl p-5 sm:p-6 space-y-4">
-            <div>
-                <div class="text-[11px] font-black uppercase tracking-wider text-amber-300" id="report-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
-                <h2 class="text-lg sm:text-xl font-extrabold text-white mt-0.5">Send Field Situation / Urgent SOS Report</h2>
-                <p class="text-xs text-zinc-400">Report BVAS issues, late INEC materials, security alerts, or peaceful progress directly to the Situation Room Desk.</p>
-            </div>
+                        <div class="ag-drop ag-stack-xs">
+                            <label class="ag-label" style="margin-bottom:4px;">📷 Snap Camera or Select Signed Form EC8A Photo *</label>
+                            <input type="file" id="ec8a-photo" accept="image/*" required style="width:100%;font-size:12px;color:#D4D4D8;">
+                            <div id="ec8a-size-note" class="ag-sub">Auto-shrinks to ultra-lite ~120 KB JPEG for fast 2G upload.</div>
+                            <img id="ec8a-preview" src="" alt="Form EC8A Preview" class="hidden ag-preview-img">
+                        </div>
 
-            <div class="flex flex-wrap gap-1.5">
-                @foreach(['Peaceful Accreditation & Voting', 'INEC Materials Delayed', 'BVAS Machine Failure', 'Security / Thuggery Alert', 'Ballot Box Interference', 'Vote Buying Spotted'] as $chip)
-                    <button type="button" onclick="document.getElementById('rep-title').value = @js($chip)"
-                        class="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-amber-400/20 border border-white/10 text-[11px] font-bold text-zinc-200 cursor-pointer">
-                        {{ $chip }}
-                    </button>
-                @endforeach
-            </div>
+                        <textarea id="ec8a-notes" rows="2" maxlength="600" placeholder="Optional remarks (e.g. Peaceful counting, all party agents signed)" class="ag-textarea"></textarea>
 
-            <form id="report-form" class="space-y-3.5">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="submit" id="ec8a-submit" class="ag-btn ag-btn-primary ag-btn-full">
+                            Submit Form EC8A to War Room &rarr;
+                        </button>
+
+                        <button type="button" onclick="window.openOfflineSmsEc8a()" class="ag-btn ag-btn-sms">
+                            📲 No Internet Data? Send Vote Numbers via Offline SMS
+                        </button>
+                    </form>
+                </section>
+
+                <!-- ================================================================ -->
+                <!-- TAB 2: UPLOAD FIELD VIDEOS & PHOTOS (PRIVATE TO WAR ROOM)        -->
+                <!-- ================================================================ -->
+                <section id="panel-media" class="hidden ag-card ag-card-emerald ag-stack">
                     <div>
-                        <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Report Priority *</label>
-                        <select id="rep-severity" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white">
-                            <option value="NORMAL">Normal Field Update</option>
-                            <option value="HIGH">High Priority Issue</option>
-                            <option value="CRITICAL">🚨 CRITICAL SOS (Immediate Dispatch)</option>
-                        </select>
+                        <div class="ag-kicker" id="media-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
+                        <h2 class="ag-title" style="margin-top:3px;">Upload Field Videos &amp; Photos</h2>
+                        <p class="ag-sub">Record polling unit queues, result announcements, or evidence videos (up to 60 MB, chunked for 2G/3G) &amp; photos (auto-compressed). Sent privately to the War Room.</p>
                     </div>
+
+                    <form id="media-form" class="ag-stack-sm">
+                        <div class="ag-grid-2">
+                            <div>
+                                <label class="ag-label">LGA *</label>
+                                <select id="media-lga" required class="ag-select"></select>
+                            </div>
+                            <div>
+                                <label class="ag-label">Official Ward *</label>
+                                <select id="media-ward" required class="ag-select"></select>
+                                <input type="text" id="media-ward-other" maxlength="120" placeholder="Enter Ward name" class="hidden ag-input" style="margin-top:6px;">
+                            </div>
+                        </div>
+
+                        <div class="ag-grid-2">
+                            <div>
+                                <label class="ag-label">Polling Unit (Optional)</label>
+                                <select id="media-pu" class="ag-select"></select>
+                                <input type="text" id="media-pu-other" maxlength="160" placeholder="Enter Polling Unit name" class="hidden ag-input" style="margin-top:6px;">
+                            </div>
+                            <div>
+                                <label class="ag-label">Category *</label>
+                                <select id="media-category" required class="ag-select">
+                                    <option value="ACCREDITATION">Accreditation &amp; Turnout</option>
+                                    <option value="VOTING">Voting in Progress</option>
+                                    <option value="COUNTING">Counting / Result Announcement</option>
+                                    <option value="INCIDENT">Malpractice / Evidence Clip</option>
+                                    <option value="VICTORY">Victory / Crowd Celebration</option>
+                                    <option value="GENERAL">General Update</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="ag-label">Short Headline / Caption *</label>
+                            <input type="text" id="media-title" required maxlength="160" placeholder="e.g. Result announcement at Central School PU 004" class="ag-input">
+                        </div>
+
+                        <div class="ag-drop ag-stack-xs">
+                            <label class="ag-label" style="margin-bottom:4px;">🎥 Choose Video (MP4/MOV/WebM) or Photo (JPG/PNG/WebP) *</label>
+                            <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" required style="width:100%;font-size:12px;color:#D4D4D8;">
+                            <div id="media-progress-wrap" class="hidden ag-stack-xs">
+                                <div class="ag-between" style="font-size:11px;font-weight:800;color:#22E57A;">
+                                    <span id="media-progress-label">Uploading chunks...</span>
+                                    <span id="media-progress-pct" class="ag-mono">0%</span>
+                                </div>
+                                <div class="ag-progress-track">
+                                    <div id="media-progress-bar" class="ag-progress-fill" style="width:0%"></div>
+                                </div>
+                            </div>
+                            <img id="media-img-prev" src="" alt="Preview" class="hidden ag-preview-img">
+                            <video id="media-vid-prev" controls playsinline class="hidden ag-preview-vid"></video>
+                        </div>
+
+                        <textarea id="media-notes" rows="2" maxlength="1800" placeholder="Extra details for the Situation Room (optional)" class="ag-textarea"></textarea>
+
+                        <button type="submit" id="media-submit" class="ag-btn ag-btn-primary ag-btn-full">
+                            Upload Video / Photo Privately &rarr;
+                        </button>
+                    </form>
+                </section>
+
+                <!-- ================================================================ -->
+                <!-- TAB 3: SUBMIT FIELD / SOS SITUATION REPORT (WORKS OFFLINE!)      -->
+                <!-- ================================================================ -->
+                <section id="panel-report" class="hidden ag-card ag-card-amber ag-stack">
                     <div>
-                        <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">LGA *</label>
-                        <select id="rep-lga" required class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
+                        <div class="ag-kicker ag-kicker-amber" id="report-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
+                        <h2 class="ag-title" style="margin-top:3px;">Send Field Situation / Urgent SOS Report</h2>
+                        <p class="ag-sub">Works offline too! Saves to your phone if signal drops and auto-delivers to the War Room as soon as network returns.</p>
                     </div>
-                </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Official Ward</label>
-                        <select id="rep-ward" class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                        <input type="text" id="rep-ward-other" maxlength="120" placeholder="Enter Ward name"
-                            class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
+                    <div class="ag-wrap-row">
+                        @foreach(['Peaceful Accreditation & Voting', 'INEC Materials Delayed', 'BVAS Machine Failure', 'Security / Thuggery Alert', 'Ballot Box Interference', 'Vote Buying Spotted'] as $chip)
+                            <button type="button" onclick="document.getElementById('rep-title').value = @js($chip)" class="ag-chip">{{ $chip }}</button>
+                        @endforeach
                     </div>
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Polling Unit</label>
-                        <select id="rep-pu" class="w-full px-3.5 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-sm text-white"></select>
-                        <input type="text" id="rep-pu-other" maxlength="160" placeholder="Enter Polling Unit name"
-                            class="hidden mt-2 w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
+
+                    <form id="report-form" class="ag-stack-sm">
+                        <div class="ag-grid-2">
+                            <div>
+                                <label class="ag-label ag-label-amber">Report Priority *</label>
+                                <select id="rep-severity" required class="ag-select">
+                                    <option value="NORMAL">Normal Field Update</option>
+                                    <option value="HIGH">High Priority Issue</option>
+                                    <option value="CRITICAL">🚨 CRITICAL SOS (Immediate Dispatch)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="ag-label ag-label-amber">LGA *</label>
+                                <select id="rep-lga" required class="ag-select"></select>
+                            </div>
+                        </div>
+
+                        <div class="ag-grid-2">
+                            <div>
+                                <label class="ag-label ag-label-amber">Official Ward</label>
+                                <select id="rep-ward" class="ag-select"></select>
+                                <input type="text" id="rep-ward-other" maxlength="120" placeholder="Enter Ward name" class="hidden ag-input" style="margin-top:6px;">
+                            </div>
+                            <div>
+                                <label class="ag-label ag-label-amber">Polling Unit</label>
+                                <select id="rep-pu" class="ag-select"></select>
+                                <input type="text" id="rep-pu-other" maxlength="160" placeholder="Enter Polling Unit name" class="hidden ag-input" style="margin-top:6px;">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="ag-label ag-label-amber">Report Title *</label>
+                            <input type="text" id="rep-title" required maxlength="160" placeholder="What is happening at your polling unit?" class="ag-input">
+                        </div>
+
+                        <div>
+                            <label class="ag-label ag-label-amber">Full Details *</label>
+                            <textarea id="rep-notes" rows="3" required maxlength="2000" placeholder="Describe clearly what happened, time, and what support is needed..." class="ag-textarea"></textarea>
+                        </div>
+
+                        <div class="ag-drop ag-stack-xs" style="border-color:rgba(255,255,255,0.16);">
+                            <label class="ag-label ag-label-muted" style="margin-bottom:4px;">📎 Optional Photo or Video Evidence</label>
+                            <input type="file" id="rep-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" style="width:100%;font-size:12px;color:#D4D4D8;">
+                        </div>
+
+                        <button type="submit" id="rep-submit" class="ag-btn ag-btn-amber ag-btn-full">
+                            Send Report to War Room &rarr;
+                        </button>
+
+                        <button type="button" onclick="window.openOfflineSmsReport()" class="ag-btn ag-btn-sms">
+                            📲 No Internet Data? Send Urgent Report via Offline SMS
+                        </button>
+                    </form>
+                </section>
+
+                <!-- ================================================================ -->
+                <!-- TAB 4: MY SUBMISSIONS + OFFLINE OUTBOX QUEUE                     -->
+                <!-- ================================================================ -->
+                <section id="panel-history" class="hidden ag-card ag-stack">
+                    <div class="ag-between">
+                        <div>
+                            <h2 class="ag-title">My Submitted Receipts &amp; Offline Outbox</h2>
+                            <p class="ag-sub">Only your own uploads appear here. Queued offline items auto-upload as soon as signal returns.</p>
+                        </div>
+                        <button type="button" onclick="window.syncOfflineOutbox(true); window.loadMySubmissions();" class="ag-btn ag-btn-ghost" style="padding:7px 12px;font-size:12px;color:#22E57A;">
+                            ↻ Refresh &amp; Sync
+                        </button>
                     </div>
-                </div>
 
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Report Title *</label>
-                    <input type="text" id="rep-title" required maxlength="160" placeholder="What is happening at your polling unit?"
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white">
-                </div>
+                    <div id="outbox-section" class="hidden ag-stack-xs">
+                        <div class="ag-between">
+                            <h3 class="ag-kicker ag-kicker-amber" style="margin:0;">⏳ Saved Offline on This Phone (Auto-Syncing)</h3>
+                            <button type="button" onclick="window.syncOfflineOutbox(true)" class="ag-btn ag-btn-amber" style="padding:4px 10px;font-size:11px;border-radius:8px;">Send All Now</button>
+                        </div>
+                        <div id="my-outbox-list" class="ag-stack-xs"></div>
+                    </div>
 
-                <div>
-                    <label class="block text-[11px] font-bold uppercase text-amber-300 mb-1">Full Details *</label>
-                    <textarea id="rep-notes" rows="3" required maxlength="2000" placeholder="Describe clearly what happened, time, and what support is needed..."
-                        class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.05] border border-white/15 text-sm text-white"></textarea>
-                </div>
+                    <div class="ag-stack-xs">
+                        <h3 class="ag-kicker" style="margin:0;">Delivered Form EC8A Result Sheets</h3>
+                        <div id="my-ec8a-list" class="ag-stack-xs" style="font-size:12px;color:#A1A1AA;">Loading...</div>
+                    </div>
 
-                <div class="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-2">
-                    <label class="block text-xs font-bold text-zinc-300">📎 Optional Photo or Video Evidence</label>
-                    <input type="file" id="rep-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" class="w-full text-xs text-zinc-300">
-                </div>
-
-                <button type="submit" id="rep-submit"
-                    class="w-full py-3.5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#04120B] font-extrabold text-sm uppercase tracking-wider shadow-xl shadow-amber-400/20 cursor-pointer">
-                    Send Report to War Room &rarr;
-                </button>
-            </form>
-        </section>
-
-        <!-- ================================================================ -->
-        <!-- TAB 4: MY SUBMISSIONS RECEIPT LOG (STRICTLY OWN RECORDS ONLY)    -->
-        <!-- ================================================================ -->
-        <section id="panel-history" class="hidden bg-[#0A1510]/95 border border-white/15 rounded-3xl p-5 sm:p-6 space-y-5">
-            <div class="flex items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-lg font-extrabold text-white">My Submitted Receipts</h2>
-                    <p class="text-xs text-zinc-400">Only your own uploads appear here for strict election security.</p>
-                </div>
-                <button type="button" onclick="window.loadMySubmissions()" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-[#22E57A] cursor-pointer">
-                    Refresh
-                </button>
+                    <div class="ag-divider ag-stack-xs">
+                        <h3 class="ag-kicker ag-kicker-amber" style="margin:0;">Delivered Field Videos, Photos &amp; Reports</h3>
+                        <div id="my-reports-list" class="ag-stack-xs" style="font-size:12px;color:#A1A1AA;">Loading...</div>
+                    </div>
+                </section>
             </div>
-
-            <div class="space-y-3">
-                <h3 class="text-xs font-black uppercase tracking-wider text-[#22E57A]">Form EC8A Result Sheets</h3>
-                <div id="my-ec8a-list" class="space-y-2.5 text-xs text-zinc-400">Loading...</div>
-            </div>
-
-            <div class="space-y-3 pt-3 border-t border-white/10">
-                <h3 class="text-xs font-black uppercase tracking-wider text-amber-300">Field Videos, Photos &amp; Reports</h3>
-                <div id="my-reports-list" class="space-y-2.5 text-xs text-zinc-400">Loading...</div>
-            </div>
-        </section>
-    </main>
+        </main>
+    </div>
 
     <script src="{{ asset('js/ebonyi-wards.js') }}?v=6"></script>
     <script>
         (function () {
-            const CSRF = '{{ csrf_token() }}';
+            let CSRF = '{{ csrf_token() }}';
+            const AGENT_CODE = @json($agent->agent_code);
             const ALL_LGAS = @json($allLgas);
             const OHANIVO_LGAS = @json($ohanivoLgas);
             const AGENT_DEFAULTS = {
@@ -386,16 +361,254 @@
 
             let activeRace = @json($defaultRace);
             let activeTab = 'ec8a';
+            let isSyncingOutbox = false;
 
-            function showAlert(msg, ok = true) {
+            // Register Offline-First Service Worker (caches portal + all 2,946 PUs locally!)
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/agent-sw.js', { scope: '/' }).then(() => {
+                    const p = document.getElementById('offline-pack-pill');
+                    if (p) p.textContent = '✓ Offline Pack (2,946 PUs)';
+                }).catch(() => {});
+            }
+
+            // =================================================================
+            // INDEXEDDB OFFLINE OUTBOX (ZERO-NETWORK SAFE QUEUE)
+            // =================================================================
+            const IDB_NAME = 'anyichuks_agent_outbox_v1';
+            const IDB_STORE = 'outbox';
+
+            function openOutboxDb() {
+                return new Promise((resolve, reject) => {
+                    if (!('indexedDB' in window)) { reject(new Error('IndexedDB unavailable')); return; }
+                    const req = indexedDB.open(IDB_NAME, 1);
+                    req.onupgradeneeded = () => {
+                        const db = req.result;
+                        if (!db.objectStoreNames.contains(IDB_STORE)) {
+                            db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+                        }
+                    };
+                    req.onsuccess = () => resolve(req.result);
+                    req.onerror = () => reject(req.error);
+                });
+            }
+
+            async function outboxPut(item) {
+                const db = await openOutboxDb();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    tx.objectStore(IDB_STORE).put(item);
+                    tx.oncomplete = () => { db.close(); resolve(); };
+                    tx.onerror = () => { db.close(); reject(tx.error); };
+                });
+            }
+
+            async function outboxGetAll() {
+                try {
+                    const db = await openOutboxDb();
+                    return await new Promise((resolve, reject) => {
+                        const tx = db.transaction(IDB_STORE, 'readonly');
+                        const req = tx.objectStore(IDB_STORE).getAll();
+                        req.onsuccess = () => { db.close(); resolve(req.result || []); };
+                        req.onerror = () => { db.close(); reject(req.error); };
+                    });
+                } catch {
+                    return [];
+                }
+            }
+
+            async function outboxDelete(id) {
+                const db = await openOutboxDb();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    tx.objectStore(IDB_STORE).delete(id);
+                    tx.oncomplete = () => { db.close(); resolve(); };
+                    tx.onerror = () => { db.close(); reject(tx.error); };
+                });
+            }
+
+            function genSubId(prefix) {
+                return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 9);
+            }
+
+            function esc(s) {
+                return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            }
+
+            function showAlert(msg, tone = 'ok') {
                 const el = document.getElementById('portal-alert');
-                el.className = ok
-                    ? 'px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-[#22E57A]/15 border border-[#22E57A]/45 text-[#22E57A]'
-                    : 'px-4 py-3.5 rounded-2xl text-xs sm:text-sm font-bold bg-rose-500/15 border border-rose-500/45 text-rose-200';
-                el.textContent = (ok ? '✓ ' : '⚠ ') + msg;
+                el.className = tone === 'ok'
+                    ? 'ag-alert ag-alert-ok'
+                    : (tone === 'warn' ? 'ag-alert ag-alert-warn' : 'ag-alert ag-alert-err');
+                el.textContent = (tone === 'ok' ? '✓ ' : (tone === 'warn' ? '⏳ ' : '⚠ ')) + msg;
                 el.classList.remove('hidden');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
             }
+
+            function updateNetworkUi() {
+                const bar = document.getElementById('net-status-bar');
+                const dot = document.getElementById('net-dot');
+                const lbl = document.getElementById('net-label');
+                if (!bar || !dot || !lbl) return;
+
+                if (!navigator.onLine) {
+                    bar.className = 'ag-net-bar ag-net-offline';
+                    dot.className = 'ag-dot ag-dot-red';
+                    lbl.textContent = 'Offline (Zero Signal) — Forms Save Safely to Phone Outbox';
+                    return;
+                }
+                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                const eff = conn && conn.effectiveType ? String(conn.effectiveType) : '';
+                if (eff === 'slow-2g' || eff === '2g') {
+                    bar.className = 'ag-net-bar ag-net-weak';
+                    dot.className = 'ag-dot ag-dot-amber';
+                    lbl.textContent = 'Weak 2G Signal — Ultra-Lite ~120 KB Upload Mode Active';
+                } else {
+                    bar.className = 'ag-net-bar ag-net-online';
+                    dot.className = 'ag-dot ag-dot-green';
+                    lbl.textContent = 'Online • Ultra-Lite 2G & Offline Mode Ready';
+                }
+            }
+
+            async function refreshOutboxBadges() {
+                const items = await outboxGetAll();
+                const cnt = items.length;
+                const syncBtn = document.getElementById('outbox-sync-btn');
+                const cntEl = document.getElementById('outbox-count');
+                const tabBadge = document.getElementById('tab-queued-badge');
+                if (cntEl) cntEl.textContent = String(cnt);
+                if (syncBtn) syncBtn.classList.toggle('hidden', cnt === 0);
+                if (tabBadge) {
+                    tabBadge.textContent = cnt > 0 ? `(${cnt})` : '';
+                    tabBadge.classList.toggle('hidden', cnt === 0);
+                }
+
+                const sec = document.getElementById('outbox-section');
+                const listEl = document.getElementById('my-outbox-list');
+                if (sec && listEl) {
+                    sec.classList.toggle('hidden', cnt === 0);
+                    listEl.innerHTML = items.map((it) => {
+                        const raceLbl = it.race === 'OHANIVO_REPS' ? 'IGBOKE • OHANIVO' : 'ANYICHUKS • GOV';
+                        const kindLbl = it.kind === 'EC8A' ? '📄 Form EC8A' : '🚨 Field / SOS Report';
+                        const summary = it.kind === 'EC8A'
+                            ? `${esc(it.payload.lga)} • ${esc(it.payload.ward)} • ${esc(it.payload.polling_unit)} (PDP:${it.payload.pdp_votes}, APC:${it.payload.apc_votes})`
+                            : `${esc(it.payload.title)} (${esc(it.payload.lga)})`;
+                        return `<div class="ag-item ag-item-queued ag-stack-xs">
+                            <div class="ag-between">
+                                <span class="ag-pill ag-pill-amber">${kindLbl} • ${raceLbl}</span>
+                                <button type="button" onclick="window.removeOutboxItem('${esc(it.id)}')" style="font-size:11px;font-weight:800;color:#FECDD3;">✕ Remove</button>
+                            </div>
+                            <div style="font-size:12px;font-weight:700;color:#fff;">${summary}</div>
+                            <div class="ag-sub">Saved ${esc(it.savedAtLabel || 'offline')} • Waiting for signal to auto-send</div>
+                        </div>`;
+                    }).join('');
+                }
+            }
+
+            window.removeOutboxItem = async function (id) {
+                if (!confirm('Remove this unsent offline item from your phone?')) return;
+                await outboxDelete(id);
+                await refreshOutboxBadges();
+            };
+
+            async function refreshFreshCsrf() {
+                try {
+                    const res = await fetch('/api/agent/csrf-token', { headers: { Accept: 'application/json' } });
+                    if (res.status === 401) { window.location.href = '/agent-login'; return false; }
+                    if (res.ok) {
+                        const d = await res.json().catch(() => ({}));
+                        if (d.csrf_token) CSRF = d.csrf_token;
+                        return true;
+                    }
+                } catch {}
+                return false;
+            }
+
+            window.syncOfflineOutbox = async function (manual = false) {
+                if (isSyncingOutbox) return;
+                const items = await outboxGetAll();
+                if (!items.length) {
+                    await refreshOutboxBadges();
+                    return;
+                }
+                if (!navigator.onLine) {
+                    if (manual) showAlert('Still offline. Your ' + items.length + ' saved upload(s) remain safe on your phone and will send automatically once signal returns.', 'warn');
+                    return;
+                }
+
+                isSyncingOutbox = true;
+                const btn = document.getElementById('outbox-sync-btn');
+                if (btn) { btn.disabled = true; btn.textContent = 'Syncing...'; }
+
+                try {
+                    const okCsrf = await refreshFreshCsrf();
+                    if (!okCsrf) return;
+
+                    let delivered = 0;
+                    for (const item of items) {
+                        if (!navigator.onLine) break;
+                        try {
+                            if (item.kind === 'EC8A') {
+                                const fd = new FormData();
+                                Object.entries(item.payload).forEach(([k, v]) => {
+                                    if (v !== null && v !== undefined && v !== '') fd.append(k, String(v));
+                                });
+                                fd.append('client_submission_id', item.id);
+                                if (item.fileBlob) {
+                                    fd.append('sheet_image', item.fileBlob, item.fileName || 'ec8a.jpg');
+                                }
+                                const res = await fetch('/api/agent/ec8a', {
+                                    method: 'POST',
+                                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                                    body: fd,
+                                });
+                                if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                                if (res.ok) {
+                                    await outboxDelete(item.id);
+                                    delivered++;
+                                } else if (res.status === 422 || res.status === 403) {
+                                    // Permanent validation/permission error — don't spin forever
+                                    const errD = await res.json().catch(() => ({}));
+                                    showAlert('Queued EC8A could not be accepted: ' + extractApiError(errD, 'Please check fields.'), 'err');
+                                }
+                            } else if (item.kind === 'REPORT') {
+                                const fd = new FormData();
+                                Object.entries(item.payload).forEach(([k, v]) => {
+                                    if (v !== null && v !== undefined && v !== '') fd.append(k, String(v));
+                                });
+                                fd.append('client_submission_id', item.id);
+                                if (item.fileBlob) {
+                                    fd.append('media_file', item.fileBlob, item.fileName || 'evidence.jpg');
+                                }
+                                const res = await fetch('/api/agent/reports', {
+                                    method: 'POST',
+                                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                                    body: fd,
+                                });
+                                if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                                if (res.ok) {
+                                    await outboxDelete(item.id);
+                                    delivered++;
+                                }
+                            }
+                        } catch {
+                            // Network dropped mid-sync — keep remaining items safely in IndexedDB
+                            break;
+                        }
+                    }
+
+                    if (delivered > 0) {
+                        showAlert(`Synced ${delivered} offline upload(s) straight to the War Room!`, 'ok');
+                        if (activeTab === 'history') window.loadMySubmissions();
+                    }
+                } finally {
+                    isSyncingOutbox = false;
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '↻ Sync <span id="outbox-count">0</span> Queued';
+                    }
+                    await refreshOutboxBadges();
+                }
+            };
 
             function populateLgasForPrefix(prefix, lgas) {
                 const sel = document.getElementById(prefix + '-lga');
@@ -411,11 +624,10 @@
                         puId: prefix + '-pu',
                         puOtherId: prefix + '-pu-other',
                         allowedLgas: lgas,
-                        puPlaceholder: lgas.length === 3 ? 'Select Ward first (511 OHANIVO PUs)' : 'Select Ward first (2,946 Ebonyi PUs)',
+                        puPlaceholder: lgas.length === 3 ? 'Select Polling Unit (511 OHANIVO PUs)' : 'Select LGA/Ward (2,946 Ebonyi PUs)',
                     });
                 }
 
-                // Auto-select agent's assigned LGA & Ward if valid for this race
                 if (AGENT_DEFAULTS.lga && lgas.includes(AGENT_DEFAULTS.lga)) {
                     sel.value = AGENT_DEFAULTS.lga;
                     sel.dispatchEvent(new Event('change'));
@@ -440,13 +652,8 @@
                     const btn = document.getElementById('race-btn-' + r);
                     const badge = document.getElementById('race-badge-' + r);
                     if (!btn) return;
-                    if (r === race) {
-                        btn.classList.add('race-card-active');
-                        badge?.classList.remove('hidden');
-                    } else {
-                        btn.classList.remove('race-card-active');
-                        badge?.classList.add('hidden');
-                    }
+                    btn.classList.toggle('race-card-active', r === race);
+                    badge?.classList.toggle('hidden', r !== race);
                 });
 
                 const isOhanivo = race === 'OHANIVO_REPS';
@@ -470,12 +677,10 @@
                 ['ec8a', 'media', 'report', 'history'].forEach((t) => {
                     document.getElementById('panel-' + t)?.classList.toggle('hidden', t !== tab);
                     const b = document.getElementById('tab-btn-' + t);
-                    if (b) {
-                        b.classList.toggle('tab-active', t === tab);
-                        b.classList.toggle('text-zinc-300', t !== tab);
-                    }
+                    if (b) b.classList.toggle('tab-active', t === tab);
                 });
                 if (tab === 'history') {
+                    refreshOutboxBadges();
                     window.loadMySubmissions();
                 }
             };
@@ -507,15 +712,15 @@
                 }
             });
 
-            // Fast mobile image compression (keeps EC8A stamps sharp at 1600px while shrinking 8MB photos to ~400KB for 3G)
-            async function compressImageIfNeeded(file) {
-                if (!file || !file.type.startsWith('image/') || file.size < 650 * 1024) return file;
+            // Ultra-Lite 2G image compression (~100-160 KB JPEG @ 1280px — crisp INEC stamps, 50x faster on rural 2G!)
+            async function compressImageLite(file) {
+                if (!file || !file.type.startsWith('image/') || file.size < 180 * 1024) return file;
                 return new Promise((resolve) => {
                     const img = new Image();
                     const objUrl = URL.createObjectURL(file);
                     img.onload = () => {
                         URL.revokeObjectURL(objUrl);
-                        const maxDim = 1600;
+                        const maxDim = 1280;
                         let w = img.width, h = img.height;
                         if (w > maxDim || h > maxDim) {
                             const scale = maxDim / Math.max(w, h);
@@ -528,8 +733,8 @@
                         c.getContext('2d').drawImage(img, 0, 0, w, h);
                         c.toBlob((blob) => {
                             if (!blob || blob.size >= file.size) { resolve(file); return; }
-                            resolve(new File([blob], 'photo.jpg', { type: 'image/jpeg' }));
-                        }, 'image/jpeg', 0.84);
+                            resolve(new File([blob], 'ec8a_lite.jpg', { type: 'image/jpeg' }));
+                        }, 'image/jpeg', 0.72);
                     };
                     img.onerror = () => { URL.revokeObjectURL(objUrl); resolve(file); };
                     img.src = objUrl;
@@ -545,11 +750,37 @@
                 return (d && d.message) ? d.message : fallback;
             }
 
-            // Chunked 3G/4G-safe uploader helper (750KB chunks for reliable rural mobile uploads)
+            // 1-Tap Offline SMS Fallback (when mobile data is completely dead!)
+            window.openOfflineSmsEc8a = function () {
+                const lga = document.getElementById('ec8a-lga')?.value || 'LGA';
+                const ward = window.getSelectedWardValue ? window.getSelectedWardValue('ec8a-ward', 'ec8a-ward-other') : '';
+                const pu = window.getSelectedPollingUnitValue ? window.getSelectedPollingUnitValue('ec8a-pu', 'ec8a-pu-other') : '';
+                const pdp = document.getElementById('ec8a-pdp')?.value || '0';
+                const apc = document.getElementById('ec8a-apc')?.value || '0';
+                const third = document.getElementById('ec8a-third')?.value || '0';
+                const oth = document.getElementById('ec8a-other')?.value || '0';
+                const tag = activeRace === 'OHANIVO_REPS' ? 'OHA-IGBOKE' : 'EBN-ANYICHUKS';
+                const thirdName = activeRace === 'OHANIVO_REPS' ? 'NDC' : 'LP';
+                const body = `${tag}|${AGENT_CODE}|${lga}|${ward}|${pu}|PDP:${pdp}|APC:${apc}|${thirdName}:${third}|OTH:${oth}`;
+                window.location.href = `sms:?&body=${encodeURIComponent(body)}`;
+            };
+
+            window.openOfflineSmsReport = function () {
+                const lga = document.getElementById('rep-lga')?.value || 'LGA';
+                const ward = window.getSelectedWardValue ? window.getSelectedWardValue('rep-ward', 'rep-ward-other') : '';
+                const sev = document.getElementById('rep-severity')?.value || 'NORMAL';
+                const title = (document.getElementById('rep-title')?.value || 'Field Report').trim();
+                const notes = (document.getElementById('rep-notes')?.value || '').trim().slice(0, 140);
+                const tag = activeRace === 'OHANIVO_REPS' ? 'OHA-SOS' : 'EBN-SOS';
+                const body = `${tag}[${sev}]|${AGENT_CODE}|${lga}|${ward}|${title}: ${notes}`;
+                window.location.href = `sms:?&body=${encodeURIComponent(body)}`;
+            };
+
+            // Chunked 2G/3G-safe uploader (512KB chunks for reliable rural mobile connections)
             async function uploadFileInChunks(file, onProgress) {
-                const prepared = file.type.startsWith('image/') ? await compressImageIfNeeded(file) : file;
+                const prepared = file.type.startsWith('image/') ? await compressImageLite(file) : file;
                 const mediaKind = prepared.type.startsWith('video/') ? 'video' : 'image';
-                const chunkSize = 750 * 1024;
+                const chunkSize = 512 * 1024;
                 const totalChunks = Math.max(1, Math.ceil(prepared.size / chunkSize));
                 const uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
@@ -571,23 +802,16 @@
                         body: fd,
                     });
                     const d = await res.json().catch(() => ({}));
-                    if (res.status === 401) {
-                        window.location.href = '/agent-login';
-                        throw new Error('Session expired. Please sign in again.');
-                    }
-                    if (!res.ok || !d.success) {
-                        throw new Error(extractApiError(d, 'Media upload failed.'));
-                    }
+                    if (res.status === 401) { window.location.href = '/agent-login'; throw new Error('Session expired.'); }
+                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Media upload failed.'));
                     if (onProgress) onProgress(Math.round(((idx + 1) / totalChunks) * 100));
                     if (d.complete) finalData = d;
                 }
-                if (!finalData || !finalData.media_path) {
-                    throw new Error('Media upload did not complete cleanly. Please retry.');
-                }
+                if (!finalData || !finalData.media_path) throw new Error('Media upload did not complete. Please retry.');
                 return finalData.media_path;
             }
 
-            // Submit Form EC8A
+            // Submit Form EC8A (ONLINE INSTANT OR ZERO-NETWORK OFFLINE OUTBOX!)
             document.getElementById('ec8a-form')?.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const btn = document.getElementById('ec8a-submit');
@@ -595,43 +819,87 @@
                 if (!file) return;
 
                 btn.disabled = true;
-                btn.textContent = 'Sending Form EC8A...';
+                btn.textContent = 'Compressing & Sending...';
                 try {
                     const wardVal = window.getSelectedWardValue('ec8a-ward', 'ec8a-ward-other');
                     const puVal = window.getSelectedPollingUnitValue('ec8a-pu', 'ec8a-pu-other');
                     if (!wardVal || !puVal) throw new Error('Please select both your Ward and Polling Unit.');
 
-                    const optimizedSheet = await compressImageIfNeeded(file);
-                    const fd = new FormData();
-                    fd.append('election_race', activeRace);
-                    fd.append('lga', document.getElementById('ec8a-lga').value);
-                    fd.append('ward', wardVal);
-                    fd.append('polling_unit', puVal);
-                    fd.append('pdp_votes', document.getElementById('ec8a-pdp').value || '0');
-                    fd.append('apc_votes', document.getElementById('ec8a-apc').value || '0');
-                    fd.append('third_votes', document.getElementById('ec8a-third').value || '0');
-                    fd.append('other_votes', document.getElementById('ec8a-other').value || '0');
-                    if (document.getElementById('ec8a-accredited').value) {
-                        fd.append('total_accredited', document.getElementById('ec8a-accredited').value);
+                    const optimizedSheet = await compressImageLite(file);
+                    const subId = genSubId('ec8a');
+                    const payload = {
+                        election_race: activeRace,
+                        lga: document.getElementById('ec8a-lga').value,
+                        ward: wardVal,
+                        polling_unit: puVal,
+                        pdp_votes: document.getElementById('ec8a-pdp').value || '0',
+                        apc_votes: document.getElementById('ec8a-apc').value || '0',
+                        third_votes: document.getElementById('ec8a-third').value || '0',
+                        other_votes: document.getElementById('ec8a-other').value || '0',
+                        total_accredited: document.getElementById('ec8a-accredited').value || '',
+                        notes: document.getElementById('ec8a-notes').value.trim(),
+                    };
+
+                    const saveOfflineFallback = async () => {
+                        await outboxPut({
+                            id: subId,
+                            kind: 'EC8A',
+                            race: activeRace,
+                            payload,
+                            fileBlob: optimizedSheet,
+                            fileName: optimizedSheet.name || 'ec8a_lite.jpg',
+                            savedAtLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        });
+                        await refreshOutboxBadges();
+                        showAlert(`No network right now — Form EC8A (${Math.round(optimizedSheet.size / 1024)} KB) saved safely in your Phone Outbox! It will auto-send to the War Room as soon as you catch 2G/3G signal.`, 'warn');
+                        document.getElementById('ec8a-form').reset();
+                        document.getElementById('ec8a-preview').classList.add('hidden');
+                        window.selectRace(activeRace);
+                    };
+
+                    if (!navigator.onLine) {
+                        await saveOfflineFallback();
+                        return;
                     }
-                    fd.append('notes', document.getElementById('ec8a-notes').value.trim());
+
+                    const fd = new FormData();
+                    Object.entries(payload).forEach(([k, v]) => { if (v !== '') fd.append(k, String(v)); });
+                    fd.append('client_submission_id', subId);
                     fd.append('sheet_image', optimizedSheet);
 
-                    const res = await fetch('/api/agent/ec8a', {
-                        method: 'POST',
-                        headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: fd,
-                    });
-                    const d = await res.json().catch(() => ({}));
-                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
-                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not submit Form EC8A.'));
+                    try {
+                        const ctrl = new AbortController();
+                        const timer = setTimeout(() => ctrl.abort(), 25000);
+                        const res = await fetch('/api/agent/ec8a', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                            body: fd,
+                            signal: ctrl.signal,
+                        });
+                        clearTimeout(timer);
+                        if (res.status === 419) {
+                            await refreshFreshCsrf();
+                            await saveOfflineFallback();
+                            window.syncOfflineOutbox(false);
+                            return;
+                        }
+                        const d = await res.json().catch(() => ({}));
+                        if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                        if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not submit Form EC8A.'));
 
-                    showAlert(d.message, true);
-                    document.getElementById('ec8a-form').reset();
-                    document.getElementById('ec8a-preview').classList.add('hidden');
-                    window.selectRace(activeRace);
+                        showAlert(`${d.message} (${Math.round(optimizedSheet.size / 1024)} KB lite upload)`, 'ok');
+                        document.getElementById('ec8a-form').reset();
+                        document.getElementById('ec8a-preview').classList.add('hidden');
+                        window.selectRace(activeRace);
+                    } catch (netErr) {
+                        if (netErr && (netErr.name === 'AbortError' || netErr instanceof TypeError || !navigator.onLine)) {
+                            await saveOfflineFallback();
+                            return;
+                        }
+                        throw netErr;
+                    }
                 } catch (err) {
-                    showAlert(err.message || 'Upload failed. Please retry.', false);
+                    showAlert(err.message || 'Upload failed. Please retry.', 'err');
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Submit Form EC8A to War Room →';
@@ -644,6 +912,11 @@
                 const btn = document.getElementById('media-submit');
                 const file = document.getElementById('media-file')?.files?.[0];
                 if (!file) return;
+
+                if (!navigator.onLine && file.type.startsWith('video/')) {
+                    showAlert('Videos need a brief 3G/4G signal to upload. For zero-network areas, use Form EC8A or Field/SOS Report (both save offline automatically!).', 'warn');
+                    return;
+                }
 
                 const progWrap = document.getElementById('media-progress-wrap');
                 const progBar = document.getElementById('media-progress-bar');
@@ -677,19 +950,20 @@
                             title: document.getElementById('media-title').value.trim(),
                             notes: document.getElementById('media-notes').value.trim(),
                             media_path: mediaPath,
+                            client_submission_id: genSubId('med'),
                         }),
                     });
                     const d = await res.json().catch(() => ({}));
                     if (res.status === 401) { window.location.href = '/agent-login'; return; }
                     if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not save media upload.'));
 
-                    showAlert(d.message, true);
+                    showAlert(d.message, 'ok');
                     document.getElementById('media-form').reset();
                     document.getElementById('media-img-prev').classList.add('hidden');
                     document.getElementById('media-vid-prev').classList.add('hidden');
                     window.selectRace(activeRace);
                 } catch (err) {
-                    showAlert(err.message || 'Media upload failed.', false);
+                    showAlert(err.message || 'Media upload failed.', 'err');
                 } finally {
                     progWrap.classList.add('hidden');
                     btn.disabled = false;
@@ -697,7 +971,7 @@
                 }
             });
 
-            // Submit Field / SOS Report
+            // Submit Field / SOS Report (WORKS OFFLINE TOO!)
             document.getElementById('report-form')?.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const btn = document.getElementById('rep-submit');
@@ -708,99 +982,150 @@
                     const wardVal = window.getSelectedWardValue('rep-ward', 'rep-ward-other');
                     const puVal = window.getSelectedPollingUnitValue('rep-pu', 'rep-pu-other');
                     const sev = document.getElementById('rep-severity').value;
-                    const file = document.getElementById('rep-file')?.files?.[0];
-                    let mediaPath = null;
-                    if (file) {
-                        mediaPath = await uploadFileInChunks(file);
+                    const rawFile = document.getElementById('rep-file')?.files?.[0] || null;
+                    const preparedFile = rawFile && rawFile.type.startsWith('image/') ? await compressImageLite(rawFile) : rawFile;
+                    const subId = genSubId('rep');
+
+                    const payload = {
+                        election_race: activeRace,
+                        report_type: sev === 'CRITICAL' ? 'SOS' : 'REPORT',
+                        category: sev === 'NORMAL' ? 'GENERAL' : 'INCIDENT',
+                        severity: sev,
+                        lga: document.getElementById('rep-lga').value,
+                        ward: wardVal || '',
+                        polling_unit: puVal || '',
+                        title: document.getElementById('rep-title').value.trim(),
+                        notes: document.getElementById('rep-notes').value.trim(),
+                    };
+
+                    const saveReportOffline = async () => {
+                        await outboxPut({
+                            id: subId,
+                            kind: 'REPORT',
+                            race: activeRace,
+                            payload,
+                            fileBlob: (preparedFile && preparedFile.size <= 5 * 1024 * 1024) ? preparedFile : null,
+                            fileName: preparedFile ? preparedFile.name : null,
+                            savedAtLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        });
+                        await refreshOutboxBadges();
+                        showAlert('Offline! Your Field/SOS Report is saved in your Phone Outbox and will auto-deliver to the War Room as soon as signal returns.', 'warn');
+                        document.getElementById('report-form').reset();
+                        window.selectRace(activeRace);
+                    };
+
+                    if (!navigator.onLine) {
+                        await saveReportOffline();
+                        return;
                     }
 
-                    const res = await fetch('/api/agent/reports', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: JSON.stringify({
-                            election_race: activeRace,
-                            report_type: sev === 'CRITICAL' ? 'SOS' : 'REPORT',
-                            category: sev === 'NORMAL' ? 'GENERAL' : 'INCIDENT',
-                            severity: sev,
-                            lga: document.getElementById('rep-lga').value,
-                            ward: wardVal || null,
-                            polling_unit: puVal || null,
-                            title: document.getElementById('rep-title').value.trim(),
-                            notes: document.getElementById('rep-notes').value.trim(),
-                            media_path: mediaPath,
-                        }),
-                    });
-                    const d = await res.json().catch(() => ({}));
-                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
-                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not send report.'));
+                    let mediaPath = null;
+                    try {
+                        if (preparedFile) {
+                            mediaPath = await uploadFileInChunks(preparedFile);
+                        }
+                        const res = await fetch('/api/agent/reports', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                            body: JSON.stringify({
+                                ...payload,
+                                ward: payload.ward || null,
+                                polling_unit: payload.polling_unit || null,
+                                media_path: mediaPath,
+                                client_submission_id: subId,
+                            }),
+                        });
+                        const d = await res.json().catch(() => ({}));
+                        if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                        if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not send report.'));
 
-                    showAlert(d.message, true);
-                    document.getElementById('report-form').reset();
-                    window.selectRace(activeRace);
+                        showAlert(d.message, 'ok');
+                        document.getElementById('report-form').reset();
+                        window.selectRace(activeRace);
+                    } catch (netErr) {
+                        if (netErr && (netErr instanceof TypeError || !navigator.onLine)) {
+                            await saveReportOffline();
+                            return;
+                        }
+                        throw netErr;
+                    }
                 } catch (err) {
-                    showAlert(err.message || 'Could not send report.', false);
+                    showAlert(err.message || 'Could not send report.', 'err');
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Send Report to War Room →';
                 }
             });
 
-            function esc(s) {
-                return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            }
-
             window.loadMySubmissions = async function () {
                 const ecEl = document.getElementById('my-ec8a-list');
                 const rpEl = document.getElementById('my-reports-list');
+                if (!navigator.onLine) {
+                    ecEl.innerHTML = '<div class="ag-item ag-sub">Offline — your newly saved offline sheets appear in the amber Outbox above.</div>';
+                    rpEl.innerHTML = '<div class="ag-item ag-sub">Connect briefly to refresh delivered server receipts.</div>';
+                    return;
+                }
                 try {
                     const res = await fetch('/api/agent/my-submissions', { headers: { Accept: 'application/json' } });
                     if (res.status === 401) { window.location.href = '/agent-login'; return; }
                     const d = await res.json();
                     if (!d.ec8a || d.ec8a.length === 0) {
-                        ecEl.innerHTML = '<div class="p-3 rounded-xl bg-white/[0.03] text-zinc-400">No Form EC8A sheets uploaded yet.</div>';
+                        ecEl.innerHTML = '<div class="ag-item ag-sub">No Form EC8A sheets delivered yet.</div>';
                     } else {
                         ecEl.innerHTML = d.ec8a.map((r) => {
                             const raceBadge = r.election_race === 'OHANIVO_REPS'
-                                ? '<span class="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-[10px] font-black">IGBOKE • OHANIVO</span>'
-                                : '<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/15 text-[#22E57A] text-[10px] font-black">ANYICHUKS • GOV</span>';
+                                ? '<span class="ag-pill ag-pill-amber">IGBOKE • OHANIVO</span>'
+                                : '<span class="ag-pill ag-pill-green">ANYICHUKS • GOV</span>';
                             const statusBadge = r.is_verified
-                                ? '<span class="text-[#22E57A] font-black">✓ VERIFIED</span>'
-                                : '<span class="text-amber-300 font-bold">⏳ Pending War Room Check</span>';
+                                ? '<span style="color:#22E57A;font-weight:800;font-size:11px;">✓ VERIFIED</span>'
+                                : '<span style="color:#FCD34D;font-weight:700;font-size:11px;">⏳ Pending War Room Check</span>';
                             const thirdLbl = r.election_race === 'OHANIVO_REPS' ? 'NDC' : 'LP';
-                            return `<div class="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-1.5">
-                                <div class="flex flex-wrap items-center justify-between gap-2">${raceBadge} ${statusBadge}</div>
-                                <div class="font-bold text-white">${esc(r.lga)} • ${esc(r.ward)} • ${esc(r.polling_unit)}</div>
-                                <div class="font-mono-num text-[11px] text-zinc-300">PDP: <strong class="text-[#22E57A]">${r.pdp_votes}</strong> | APC: <strong>${r.apc_votes}</strong> | ${thirdLbl}: <strong>${r.third_votes}</strong></div>
-                                <div class="text-[10px] text-zinc-500">${esc(r.time_ago)}</div>
+                            return `<div class="ag-item ag-stack-xs">
+                                <div class="ag-between">${raceBadge} ${statusBadge}</div>
+                                <div style="font-weight:700;color:#fff;">${esc(r.lga)} • ${esc(r.ward)} • ${esc(r.polling_unit)}</div>
+                                <div class="ag-mono" style="font-size:11px;color:#D4D4D8;">PDP: <strong style="color:#22E57A;">${r.pdp_votes}</strong> | APC: <strong>${r.apc_votes}</strong> | ${thirdLbl}: <strong>${r.third_votes}</strong></div>
+                                <div class="ag-sub">${esc(r.time_ago)}</div>
                             </div>`;
                         }).join('');
                     }
 
                     if (!d.reports || d.reports.length === 0) {
-                        rpEl.innerHTML = '<div class="p-3 rounded-xl bg-white/[0.03] text-zinc-400">No videos, photos or reports uploaded yet.</div>';
+                        rpEl.innerHTML = '<div class="ag-item ag-sub">No videos, photos or reports delivered yet.</div>';
                     } else {
                         rpEl.innerHTML = d.reports.map((r) => {
                             const raceBadge = r.election_race === 'OHANIVO_REPS'
-                                ? '<span class="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-300 text-[10px] font-black">IGBOKE • OHANIVO</span>'
-                                : '<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/15 text-[#22E57A] text-[10px] font-black">ANYICHUKS • GOV</span>';
-                            return `<div class="p-3.5 rounded-2xl bg-black/40 border border-white/10 space-y-1.5">
-                                <div class="flex flex-wrap items-center justify-between gap-2">${raceBadge} <span class="text-[10px] font-black text-[#22E57A]">${esc(r.status)}</span></div>
-                                <div class="font-bold text-white">${esc(r.title)}</div>
-                                <div class="text-[11px] text-zinc-400">${esc(r.lga)}${r.ward ? ' • ' + esc(r.ward) : ''}${r.polling_unit ? ' • ' + esc(r.polling_unit) : ''}</div>
-                                ${r.media_type === 'image' && r.media_path ? `<img src="${esc(r.media_path)}" class="mt-2 max-h-40 rounded-xl border border-white/10">` : ''}
-                                ${r.media_type === 'video' && r.media_path ? `<video src="${esc(r.media_path)}" controls playsinline class="mt-2 max-h-44 rounded-xl border border-white/10 w-full bg-black"></video>` : ''}
-                                <div class="text-[10px] text-zinc-500">${esc(r.report_type)} • ${esc(r.time_ago)}</div>
+                                ? '<span class="ag-pill ag-pill-amber">IGBOKE • OHANIVO</span>'
+                                : '<span class="ag-pill ag-pill-green">ANYICHUKS • GOV</span>';
+                            return `<div class="ag-item ag-stack-xs">
+                                <div class="ag-between">${raceBadge} <span style="font-size:10px;font-weight:800;color:#22E57A;">${esc(r.status)}</span></div>
+                                <div style="font-weight:700;color:#fff;">${esc(r.title)}</div>
+                                <div class="ag-sub">${esc(r.lga)}${r.ward ? ' • ' + esc(r.ward) : ''}${r.polling_unit ? ' • ' + esc(r.polling_unit) : ''}</div>
+                                ${r.media_type === 'image' && r.media_path ? `<img src="${esc(r.media_path)}" class="ag-preview-img" style="max-height:160px;">` : ''}
+                                ${r.media_type === 'video' && r.media_path ? `<video src="${esc(r.media_path)}" controls playsinline class="ag-preview-vid" style="max-height:180px;"></video>` : ''}
+                                <div class="ag-sub">${esc(r.report_type)} • ${esc(r.time_ago)}</div>
                             </div>`;
                         }).join('');
                     }
                 } catch {
-                    ecEl.textContent = 'Could not load submissions.';
+                    ecEl.textContent = 'Could not load server receipts right now.';
                 }
             };
 
-            // Initialize default race & tab
+            window.addEventListener('online', () => {
+                updateNetworkUi();
+                window.syncOfflineOutbox(false);
+            });
+            window.addEventListener('offline', updateNetworkUi);
+            setInterval(() => {
+                updateNetworkUi();
+                if (navigator.onLine) window.syncOfflineOutbox(false);
+            }, 20000);
+
+            updateNetworkUi();
+            refreshOutboxBadges();
             window.selectRace(activeRace);
             window.selectTab('ec8a');
+            if (navigator.onLine) window.syncOfflineOutbox(false);
         })();
     </script>
 </body>

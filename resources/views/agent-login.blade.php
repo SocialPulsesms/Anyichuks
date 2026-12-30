@@ -3,126 +3,110 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#050B08">
+    <meta name="robots" content="noindex, nofollow">
     <title>Accredited Field Agent Login — Igboke (Ohanivo) &amp; Anyichuks (Ebonyi 2027)</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700;800&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        html, body {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #050B08;
-            color: #F3F7F6;
-        }
-        @media (max-width: 767px) {
-            input { font-size: 16px !important; }
-        }
-        .font-mono-num {
-            font-family: 'JetBrains Mono', ui-monospace, monospace;
-            font-variant-numeric: tabular-nums;
-        }
-    </style>
+    <link rel="manifest" href="/agent-manifest.json">
+    <link rel="stylesheet" href="{{ asset('css/agent-lite.css') }}?v=1">
 </head>
-<body class="min-h-screen flex flex-col antialiased">
-    <div class="fixed inset-0 pointer-events-none z-0"
-         style="background: radial-gradient(65% 45% at 50% 0%, rgba(34,229,122,0.18) 0%, rgba(5,11,8,0) 70%), #050B08;"></div>
-
-    <header class="relative z-10 border-b border-white/10 bg-[#050B08]/90 backdrop-blur-xl px-4 py-3">
-        <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
-            <div>
-                <div class="text-xs font-black uppercase tracking-widest text-[#22E57A]">ACCREDITED FIELD AGENT PORTAL</div>
-                <div class="text-[11px] text-zinc-400">Engr. Felix Igboke (Ohanivo) &amp; Dr. Ifeanyi Odii (Ebonyi 2027)</div>
-            </div>
-            <a href="/" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200 hover:text-[#22E57A]">Home</a>
-        </div>
-    </header>
-
-    <main class="relative z-10 flex-grow flex items-center justify-center px-4 py-8">
-        <div class="w-full max-w-md bg-[#0A1510]/95 border border-[#22E57A]/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
-            <div class="text-center space-y-2">
-                <div class="w-14 h-14 mx-auto rounded-2xl bg-[#22E57A]/15 border border-[#22E57A]/40 flex items-center justify-center text-2xl">
-                    🛡️
+<body>
+    <div class="ag-bg-glow"></div>
+    <div class="ag-page">
+        <header class="ag-header">
+            <div class="ag-wrap-sm ag-between">
+                <div class="ag-min-0">
+                    <div class="ag-kicker">ACCREDITED FIELD AGENT PORTAL</div>
+                    <div class="ag-sub ag-truncate">Engr. Felix Igboke (Ohanivo) &amp; Dr. Ifeanyi Odii (Ebonyi 2027)</div>
                 </div>
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#22E57A]/12 border border-[#22E57A]/35 text-[10px] font-black uppercase tracking-wider text-[#22E57A]">
-                    Secured Polling Unit &amp; Ward Access
-                </span>
-                <h1 class="text-2xl font-extrabold text-white">Field Agent Sign In</h1>
-                <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                    Enter your accredited phone number and the 6-digit Agent PIN issued by the Situation Room to upload Form EC8A sheets, field videos, photos &amp; reports.
-                </p>
+                <a href="/" class="ag-btn ag-btn-ghost" style="padding:7px 12px;font-size:12px;">Home</a>
             </div>
+        </header>
 
-            <div id="login-error" class="hidden px-4 py-3 rounded-2xl bg-rose-500/15 border border-rose-500/40 text-xs sm:text-sm font-bold text-rose-200"></div>
-
-            <form id="agent-login-form" class="space-y-4">
-                <div>
-                    <label for="agent-phone" class="block text-[11px] font-extrabold uppercase tracking-wider text-[#22E57A] mb-1.5">
-                        Registered Phone / WhatsApp Number
-                    </label>
-                    <input
-                        type="tel"
-                        id="agent-phone"
-                        name="phone"
-                        required
-                        autocomplete="tel"
-                        placeholder="e.g. 0803 123 4567"
-                        class="w-full px-4 py-3 rounded-xl bg-white/[0.06] border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#22E57A]"
-                    >
-                </div>
-
-                <div>
-                    <label for="agent-pin" class="block text-[11px] font-extrabold uppercase tracking-wider text-[#22E57A] mb-1.5">
-                        6-Digit Agent PIN
-                    </label>
-                    <div class="relative">
-                        <input
-                            type="password"
-                            id="agent-pin"
-                            name="pin"
-                            required
-                            inputmode="numeric"
-                            pattern="\d{6}"
-                            maxlength="6"
-                            autocomplete="one-time-code"
-                            placeholder="••••••"
-                            class="w-full px-4 py-3 pr-16 rounded-xl bg-white/[0.06] border border-white/15 text-lg font-mono-num font-extrabold tracking-[0.35em] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#22E57A]"
-                        >
-                        <button
-                            type="button"
-                            id="toggle-pin"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-extrabold text-[#22E57A] px-2 py-1 rounded-lg hover:bg-white/5 cursor-pointer"
-                        >
-                            SHOW
-                        </button>
+        <main class="ag-main-center">
+            <div class="ag-wrap-sm ag-card ag-card-emerald ag-card-lg ag-stack-lg">
+                <div class="ag-center ag-stack-sm">
+                    <div class="ag-icon-badge">🛡️</div>
+                    <div>
+                        <span class="ag-pill ag-pill-green">Ultra-Lite 2G &amp; Offline Ready</span>
                     </div>
+                    <h1 class="ag-title-xl">Field Agent Sign In</h1>
+                    <p class="ag-sub" style="line-height:1.55;">
+                        Enter your accredited phone number and the 6-digit Agent PIN issued by the Situation Room to upload Form EC8A sheets, field videos, photos &amp; reports — even in low-network villages.
+                    </p>
                 </div>
 
-                <button
-                    type="submit"
-                    id="login-btn"
-                    class="w-full py-3.5 rounded-2xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] font-extrabold text-sm uppercase tracking-wider shadow-xl shadow-[#22E57A]/25 transition-colors cursor-pointer"
-                >
-                    Sign In to Agent Portal &rarr;
-                </button>
-            </form>
+                <div id="login-error" class="hidden ag-alert ag-alert-err"></div>
 
-            <div class="pt-4 border-t border-white/10 text-center space-y-1.5">
-                <p class="text-[11px] text-zinc-400">
-                    Need your 6-digit Agent PIN or accreditation? Contact your Ward/LGA Situation Room Coordinator.
-                </p>
-                <p class="text-[11px] text-zinc-500">
-                    Looking for the public supporter feed? <a href="/live-feed" class="text-[#22E57A] font-bold hover:underline">Open Ebonyi Live Feed</a>
-                </p>
+                <form id="agent-login-form" class="ag-stack">
+                    <div>
+                        <label for="agent-phone" class="ag-label">Registered Phone / WhatsApp Number</label>
+                        <input
+                            type="tel"
+                            id="agent-phone"
+                            name="phone"
+                            required
+                            autocomplete="tel"
+                            placeholder="e.g. 0803 123 4567"
+                            class="ag-input"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="agent-pin" class="ag-label">6-Digit Agent PIN</label>
+                        <div class="ag-pin-wrap">
+                            <input
+                                type="password"
+                                id="agent-pin"
+                                name="pin"
+                                required
+                                inputmode="numeric"
+                                pattern="\d{6}"
+                                maxlength="6"
+                                autocomplete="one-time-code"
+                                placeholder="••••••"
+                                class="ag-input ag-input-num ag-input-pin"
+                            >
+                            <button type="button" id="toggle-pin" class="ag-pin-toggle">SHOW</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="login-btn" class="ag-btn ag-btn-primary ag-btn-full">
+                        Sign In to Agent Portal &rarr;
+                    </button>
+                </form>
+
+                <div class="ag-divider ag-center ag-stack-xs">
+                    <div id="sw-cache-badge" class="ag-sub" style="color:#22E57A;font-weight:700;"></div>
+                    <p class="ag-sub">
+                        Need your 6-digit Agent PIN? Contact your Ward/LGA Situation Room Coordinator.
+                    </p>
+                    <p class="ag-sub">
+                        Looking for the public feed? <a href="/live-feed" style="color:#22E57A;font-weight:800;">Open Ebonyi Live Feed</a>
+                    </p>
+                </div>
             </div>
-        </div>
-    </main>
+        </main>
+    </div>
 
     <script>
         (function () {
             const CSRF = '{{ csrf_token() }}';
             const pinInput = document.getElementById('agent-pin');
             const toggleBtn = document.getElementById('toggle-pin');
+
+            // Register Offline-First PWA Service Worker early so all 2,946 PUs cache on phone immediately!
+            // Also purge any previous user's cached /agent-portal HTML on shared phones while keeping static PU data cached.
+            if ('caches' in window) {
+                caches.open('anyichuks-agent-lite-v1').then((c) => c.delete('/agent-portal')).catch(() => {});
+            }
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/agent-sw.js', { scope: '/' }).then(() => {
+                    const b = document.getElementById('sw-cache-badge');
+                    if (b) b.textContent = '✓ Offline Village Pack Ready (All 2,946 PUs Cached)';
+                }).catch(() => {});
+            }
+
             toggleBtn?.addEventListener('click', () => {
                 const isPass = pinInput.type === 'password';
                 pinInput.type = isPass ? 'text' : 'password';
@@ -161,7 +145,9 @@
                     }
                     window.location.href = d.redirect || '/agent-portal';
                 } catch (err) {
-                    errEl.textContent = err.message || 'Network error. Please retry.';
+                    errEl.textContent = !navigator.onLine
+                        ? 'You are currently offline. Connect briefly once to sign in, then uploads work 100% offline!'
+                        : (err.message || 'Network error. Please retry.');
                     errEl.classList.remove('hidden');
                     btn.disabled = false;
                     btn.textContent = 'Sign In to Agent Portal →';

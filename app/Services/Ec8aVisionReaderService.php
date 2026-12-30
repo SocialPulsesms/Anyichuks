@@ -32,13 +32,17 @@ class Ec8aVisionReaderService
         if (app()->runningUnitTests()) {
             return [
                 'success' => true,
+                'level' => 'PU',
+                'lga' => $thirdParty === 'NDC' ? 'Ohaozara' : 'Onicha',
+                'ward' => $thirdParty === 'NDC' ? 'Obiozara' : 'Obeagu-Isu',
+                'polling_unit' => $thirdParty === 'NDC' ? 'PU 001 — Central School Obiozara (11/11/04/001)' : 'PU 001 — Obeagu Primary School (11/13/08/001)',
                 'pdp_votes' => 312,
                 'apc_votes' => 118,
                 'lp_votes' => 24,
                 'ndc_votes' => 24,
                 'other_votes' => 6,
                 'total_accredited' => 465,
-                'pu_code' => '11/13/01/001',
+                'pu_code' => $thirdParty === 'NDC' ? '11/11/04/001' : '11/13/08/001',
                 'confidence' => 'high',
                 'notes' => "Test-mode Form EC8A Vision extraction ({$thirdParty}).",
                 'engine' => 'test-stub',
@@ -62,7 +66,7 @@ class Ec8aVisionReaderService
             ];
         }
 
-        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
         $safeMime = in_array($mimeType, $allowedMimes, true) ? $mimeType : 'image/jpeg';
         $b64 = base64_encode($binaryBytes);
 
@@ -74,22 +78,26 @@ class Ec8aVisionReaderService
             : 'Ebonyi State Governorship election';
 
         $prompt = <<<PROMPT
-You are a precision Nigerian INEC Election Result Sheet (Form EC8A / EC8B / EC8C / IReV) OCR extractor for the {$raceContext}.
+You are a precision Nigerian INEC Election Result Sheet (Form EC8A / EC8B / EC8C / IReV PDF or photo) OCR extractor for the {$raceContext}.
 
-Carefully examine the uploaded image and extract the handwritten or printed numerical vote totals for:
+Carefully examine the uploaded document and extract the header location + handwritten or printed numerical vote totals:
+- level: strictly "PU" (Form EC8A Polling Unit), "WARD" (Form EC8B Ward Collation), or "LGA" (Form EC8C LGA Collation)
+- lga: Ebonyi State LGA name if visible (e.g., "Ohaozara", "Onicha", "Ivo", "Abakaliki", "Ikwo", etc.) or null
+- ward: Registration Area / Ward name if visible or null
+- polling_unit: Polling Unit name/number if visible or null
 - PDP (Peoples Democratic Party) -> pdp_votes (non-negative integer)
 - APC (All Progressives Congress) -> apc_votes (non-negative integer)
 {$thirdPartyDesc}
 - Sum of all other minor parties combined -> other_votes (non-negative integer)
 - Total accredited voters (if visible on the sheet) -> total_accredited (integer or null)
-- INEC Polling Unit / Ward code if visible (e.g., "11/01/01/001") -> pu_code (string or null)
+- INEC Polling Unit / Ward code if visible (e.g., "11/11/04/001") -> pu_code (string or null)
 - confidence: strictly "high", "medium", or "low"
 - notes: short 1-sentence note flagging any smudged figures, cancellations, altered totals, or confirming legibility.
 
 RULES:
 - Cross-check "Votes in Figures" against "Votes in Words" if both appear; if they conflict, flag it clearly in `notes` and set confidence to "low".
-- Return ONLY a single valid JSON object with keys: pdp_votes, apc_votes, lp_votes, other_votes, total_accredited, pu_code, confidence, notes.
-- If the image is NOT a result sheet or numbers are unreadable, set confidence to "low" and explain in `notes`.
+- Return ONLY a single valid JSON object with keys: level, lga, ward, polling_unit, pdp_votes, apc_votes, lp_votes, other_votes, total_accredited, pu_code, confidence, notes.
+- If the file is NOT a result sheet or numbers are unreadable, set confidence to "low" and explain in `notes`.
 PROMPT;
 
         foreach (['gemini-2.5-flash', 'gemini-3.5-flash-lite'] as $modelId) {
@@ -148,9 +156,15 @@ PROMPT;
                     : 'medium';
 
                 $thirdVal = max(0, min(500000, (int) ($decoded['lp_votes'] ?? $decoded['ndc_votes'] ?? 0)));
+                $rawLvl = strtoupper(trim((string) ($decoded['level'] ?? 'PU')));
+                $level = in_array($rawLvl, ['PU', 'WARD', 'LGA'], true) ? $rawLvl : 'PU';
 
                 return [
                     'success' => true,
+                    'level' => $level,
+                    'lga' => !empty($decoded['lga']) ? mb_substr(trim((string) $decoded['lga']), 0, 80) : null,
+                    'ward' => !empty($decoded['ward']) ? mb_substr(trim((string) $decoded['ward']), 0, 120) : null,
+                    'polling_unit' => !empty($decoded['polling_unit']) ? mb_substr(trim((string) $decoded['polling_unit']), 0, 160) : null,
                     'pdp_votes' => max(0, min(500000, (int) ($decoded['pdp_votes'] ?? 0))),
                     'apc_votes' => max(0, min(500000, (int) ($decoded['apc_votes'] ?? 0))),
                     'lp_votes' => $thirdVal,

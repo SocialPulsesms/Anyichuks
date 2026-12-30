@@ -385,6 +385,10 @@
                             class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] cursor-pointer">
                             📥 Log / Scan INEC
                         </button>
+                        <button type="button" onclick="window.switchRightTab('inec-express')" id="rtab-inec-express"
+                            class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/[0.06] text-amber-300 hover:bg-white/[0.12] cursor-pointer">
+                            ⚡ Multi-Sheet AI + CSV
+                        </button>
                         <button type="button" onclick="window.switchRightTab('ledger')" id="rtab-ledger"
                             class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white/[0.06] text-zinc-200 hover:bg-white/[0.12] cursor-pointer">
                             📋 Ledger
@@ -450,8 +454,8 @@
                             <div class="text-[11px] text-zinc-300">Drop an INEC IReV sheet image to auto-fill official PDP, APC &amp; {{ $thirdPartyCode }} figures.</div>
                         </div>
                         <label class="px-3.5 py-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#04120B] text-xs font-extrabold cursor-pointer shrink-0 text-center">
-                            📷 Scan INEC Sheet
-                            <input type="file" id="inec-vision-file" accept="image/*" class="hidden" onchange="window.scanSheetIntoForm('inec', this)">
+                            📷 Scan INEC Sheet / PDF
+                            <input type="file" id="inec-vision-file" accept="image/*,.pdf,application/pdf" class="hidden" onchange="window.scanSheetIntoForm('inec', this)">
                         </label>
                     </div>
                     <div id="inec-entry-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
@@ -527,7 +531,83 @@
                     </form>
                 </div>
 
-                <!-- RIGHT TAB 3: Recent Official INEC Entries Ledger -->
+                <!-- RIGHT TAB 3: INEC Express Multi-Sheet AI Dropzone + Official CSV/JSON Bulk Importer -->
+                <div id="right-pane-inec-express" class="hidden p-4 sm:p-5 space-y-4">
+                    <div id="inec-express-alert" class="hidden px-3.5 py-2.5 rounded-xl text-xs font-bold"></div>
+
+                    <!-- Box 1: Multi-Sheet AI Dropzone -->
+                    <div class="p-4 rounded-2xl bg-amber-400/[0.08] border border-amber-400/35 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-extrabold text-amber-300">⚡ INEC Express Multi-Sheet AI Dropzone (Up to 20 Sheets at Once)</div>
+                                <div class="text-[11px] text-zinc-300">Download Form EC8A/EC8B/EC8C photos or PDFs from <strong class="text-white">inecelectionresults.ng</strong> and drop up to 20 files at once — Gemini Vision AI extracts all figures automatically.</div>
+                            </div>
+                            <label class="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#04120B] text-xs font-extrabold cursor-pointer shrink-0 text-center">
+                                📂 Select 1–20 IReV Sheets / PDFs
+                                <input type="file" id="inec-express-files" multiple accept="image/*,.pdf,application/pdf" class="hidden" onchange="window.handleExpressBatchFiles(this.files)">
+                            </label>
+                        </div>
+
+                        <div id="inec-express-dropzone"
+                            ondragover="event.preventDefault(); this.classList.add('border-amber-300','bg-amber-400/15');"
+                            ondragleave="this.classList.remove('border-amber-300','bg-amber-400/15');"
+                            ondrop="event.preventDefault(); this.classList.remove('border-amber-300','bg-amber-400/15'); window.handleExpressBatchFiles(event.dataTransfer.files);"
+                            class="p-4 rounded-xl border-2 border-dashed border-amber-400/35 bg-black/35 text-center text-xs text-zinc-300">
+                            Drag &amp; drop official INEC IReV Form EC8A/EC8B/EC8C <strong class="text-white">JPG, PNG, WebP, or PDF</strong> files here
+                        </div>
+
+                        <div id="inec-express-progress" class="hidden space-y-1.5">
+                            <div class="flex items-center justify-between text-[11px] font-bold text-amber-200">
+                                <span id="inec-express-prog-label">Scanning sheets with Gemini Vision AI...</span>
+                                <span id="inec-express-prog-pct" class="font-mono-num">0%</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+                                <div id="inec-express-prog-bar" class="h-full bg-amber-400 transition-all duration-150" style="width:0%"></div>
+                            </div>
+                        </div>
+
+                        <div id="inec-express-review-wrap" class="hidden space-y-2.5">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <span class="text-[11px] font-extrabold text-white">Review AI-Extracted Sheets Before Saving:</span>
+                                <div class="flex items-center gap-2">
+                                    <button type="button" onclick="window.clearExpressBatch()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 cursor-pointer">Clear</button>
+                                    <button type="button" id="inec-express-save-btn" onclick="window.saveExpressBatchToInec()"
+                                        class="px-3.5 py-1.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold cursor-pointer">
+                                        ✓ Save All Checked to INEC Monitor
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="inec-express-rows" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+                        </div>
+                    </div>
+
+                    <!-- Box 2: Official INEC CSV / JSON Bulk Importer -->
+                    <div class="p-4 rounded-2xl bg-white/[0.03] border border-cyan-400/30 space-y-3">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-extrabold text-cyan-300">📊 Official INEC CSV / JSON Bulk Importer</div>
+                                <div class="text-[11px] text-zinc-300">Import official INEC or accredited party collation CSV/JSON exports (up to 300 rows at once).</div>
+                            </div>
+                            <button type="button" onclick="window.downloadSampleInecCsv()"
+                                class="px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.15] border border-white/15 text-[11px] font-extrabold text-cyan-200 cursor-pointer shrink-0">
+                                ⬇ Sample CSV
+                            </button>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input type="file" id="inec-csv-file" accept=".csv,.json,text/csv,application/json"
+                                class="flex-1 text-xs text-zinc-300 bg-black/35 border border-white/15 rounded-xl p-2">
+                            <button type="button" id="inec-csv-import-btn" onclick="window.submitBulkInecCsv()"
+                                class="px-4 py-2.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-[#04120B] text-xs font-extrabold cursor-pointer shrink-0">
+                                📥 Import CSV / JSON
+                            </button>
+                        </div>
+                        <textarea id="inec-csv-paste" rows="3" placeholder="Or paste CSV/JSON here (e.g. level,lga,ward,polling_unit,pdp,apc,{{ strtolower($thirdPartyCode) }},other)"
+                            class="w-full px-3 py-2 rounded-xl bg-black/35 border border-white/15 text-[11px] font-mono text-zinc-200"></textarea>
+                    </div>
+                </div>
+
+                <!-- RIGHT TAB 4: Recent Official INEC Entries Ledger -->
                 <div id="right-pane-ledger" class="hidden p-4 sm:p-5 space-y-2.5 max-h-[560px] overflow-y-auto">
                     <div id="inec-ledger-list" class="space-y-2.5"></div>
                 </div>
@@ -769,7 +849,7 @@
             };
 
             window.switchRightTab = function (tab) {
-                ['compare', 'inec-entry', 'ledger'].forEach((t) => {
+                ['compare', 'inec-entry', 'inec-express', 'ledger'].forEach((t) => {
                     document.getElementById('right-pane-' + t)?.classList.toggle('hidden', t !== tab);
                     const btn = document.getElementById('rtab-' + t);
                     if (btn) {
@@ -1381,6 +1461,235 @@
                     btn.disabled = false; btn.textContent = '✓ Save Official INEC Tally & Run Variance Audit';
                 }
             });
+
+            // =================================================================
+            // INEC EXPRESS MULTI-SHEET AI DROPZONE & CSV/JSON BULK IMPORTER
+            // =================================================================
+            let expressBatch = [];
+
+            function showExpressAlert(msg, ok = true) {
+                const el = document.getElementById('inec-express-alert');
+                if (!el) return;
+                el.className = ok
+                    ? 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-[#22E57A]/15 border border-[#22E57A]/40 text-[#22E57A]'
+                    : 'px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-500/15 border border-rose-500/40 text-rose-200';
+                el.textContent = (ok ? '✓ ' : '⚠ ') + msg;
+                el.classList.remove('hidden');
+            }
+
+            window.clearExpressBatch = function () {
+                expressBatch = [];
+                const wrap = document.getElementById('inec-express-review-wrap');
+                const rows = document.getElementById('inec-express-rows');
+                const inp = document.getElementById('inec-express-files');
+                if (rows) rows.innerHTML = '';
+                if (wrap) wrap.classList.add('hidden');
+                if (inp) inp.value = '';
+            };
+
+            function renderExpressRows() {
+                const wrap = document.getElementById('inec-express-review-wrap');
+                const box = document.getElementById('inec-express-rows');
+                if (!wrap || !box) return;
+                if (!expressBatch.length) {
+                    wrap.classList.add('hidden');
+                    box.innerHTML = '';
+                    return;
+                }
+                wrap.classList.remove('hidden');
+                const lgaOpts = (sel) => `<option value="">Select LGA *</option>` + ALLOWED_LGAS.map((l) => `<option value="${esc(l)}" ${l === sel ? 'selected' : ''}>${esc(l)}</option>`).join('');
+                box.innerHTML = expressBatch.map((row, idx) => {
+                    const confCls = row.confidence === 'high'
+                        ? 'bg-[#22E57A]/20 text-[#22E57A]'
+                        : (row.confidence === 'medium' ? 'bg-amber-400/20 text-amber-200' : 'bg-rose-500/25 text-rose-200');
+                    return `<div class="p-3 rounded-xl bg-black/45 border border-white/12 space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="inline-flex items-center gap-2 text-xs font-extrabold text-white cursor-pointer min-w-0">
+                                <input type="checkbox" ${row.checked ? 'checked' : ''} onchange="window.updateExpressRow(${idx},'checked',this.checked)" class="accent-[#22E57A]">
+                                <span class="truncate">${esc(row.filename)}</span>
+                            </label>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${confCls}">AI ${esc(row.confidence || 'low')}</span>
+                                <button type="button" onclick="window.removeExpressRow(${idx})" class="text-[11px] font-bold text-rose-300 hover:text-rose-200 cursor-pointer">✕</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                            <select onchange="window.updateExpressRow(${idx},'level',this.value)" class="px-2 py-1.5 rounded-lg bg-[#071115] border border-white/15 text-[11px] text-cyan-200 font-bold">
+                                <option value="PU" ${row.level === 'PU' ? 'selected' : ''}>PU (EC8A)</option>
+                                <option value="WARD" ${row.level === 'WARD' ? 'selected' : ''}>WARD (EC8B)</option>
+                                <option value="LGA" ${row.level === 'LGA' ? 'selected' : ''}>LGA (EC8C)</option>
+                            </select>
+                            <select onchange="window.updateExpressRow(${idx},'lga',this.value)" class="px-2 py-1.5 rounded-lg bg-[#071115] border border-white/15 text-[11px] text-white">
+                                ${lgaOpts(row.lga)}
+                            </select>
+                            <input type="text" value="${esc(row.ward)}" onchange="window.updateExpressRow(${idx},'ward',this.value)" placeholder="Ward" class="px-2 py-1.5 rounded-lg bg-white/[0.05] border border-white/15 text-[11px] text-white">
+                            <input type="text" value="${esc(row.polling_unit)}" onchange="window.updateExpressRow(${idx},'polling_unit',this.value)" placeholder="Polling Unit" class="px-2 py-1.5 rounded-lg bg-white/[0.05] border border-white/15 text-[11px] text-white">
+                        </div>
+                        <div class="grid grid-cols-4 gap-1.5">
+                            <div><span class="text-[9px] font-black text-[#22E57A] block">PDP</span><input type="number" min="0" value="${Number(row.pdp_votes || 0)}" onchange="window.updateExpressRow(${idx},'pdp_votes',Number(this.value||0))" class="w-full px-2 py-1 rounded-lg bg-white/[0.05] border border-[#22E57A]/40 text-xs font-mono-num text-white"></div>
+                            <div><span class="text-[9px] font-black text-sky-300 block">APC</span><input type="number" min="0" value="${Number(row.apc_votes || 0)}" onchange="window.updateExpressRow(${idx},'apc_votes',Number(this.value||0))" class="w-full px-2 py-1 rounded-lg bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white"></div>
+                            <div><span class="text-[9px] font-black text-amber-300 block">${esc(THIRD)}</span><input type="number" min="0" value="${Number(row.lp_votes || 0)}" onchange="window.updateExpressRow(${idx},'lp_votes',Number(this.value||0))" class="w-full px-2 py-1 rounded-lg bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white"></div>
+                            <div><span class="text-[9px] font-black text-zinc-400 block">Others</span><input type="number" min="0" value="${Number(row.other_votes || 0)}" onchange="window.updateExpressRow(${idx},'other_votes',Number(this.value||0))" class="w-full px-2 py-1 rounded-lg bg-white/[0.05] border border-white/15 text-xs font-mono-num text-white"></div>
+                        </div>
+                        ${row.notes ? `<div class="text-[10px] text-zinc-400">${esc(row.notes)}</div>` : ''}
+                    </div>`;
+                }).join('');
+            }
+
+            window.updateExpressRow = function (idx, field, val) {
+                if (expressBatch[idx]) expressBatch[idx][field] = val;
+            };
+            window.removeExpressRow = function (idx) {
+                expressBatch.splice(idx, 1);
+                renderExpressRows();
+            };
+
+            window.handleExpressBatchFiles = async function (fileList) {
+                const files = Array.from(fileList || []).slice(0, 20);
+                if (!files.length) return;
+                document.getElementById('inec-express-alert')?.classList.add('hidden');
+                const prog = document.getElementById('inec-express-progress');
+                const progLbl = document.getElementById('inec-express-prog-label');
+                const progPct = document.getElementById('inec-express-prog-pct');
+                const progBar = document.getElementById('inec-express-prog-bar');
+                prog?.classList.remove('hidden');
+
+                let completed = 0;
+                const total = files.length;
+                const updateProg = () => {
+                    const pct = Math.round((completed / total) * 100);
+                    if (progLbl) progLbl.textContent = `Scanning ${completed} / ${total} official INEC sheets with Gemini Vision AI...`;
+                    if (progPct) progPct.textContent = pct + '%';
+                    if (progBar) progBar.style.width = pct + '%';
+                };
+                updateProg();
+
+                // Process with concurrency=3 so 20 sheets scan in ~10s without rate-limit spikes
+                let cursor = 0;
+                async function worker() {
+                    while (cursor < files.length) {
+                        const f = files[cursor++];
+                        const fd = new FormData();
+                        fd.append('race', RACE);
+                        fd.append('image', f);
+                        try {
+                            const res = await fetch('/api/admin/war-room/scan-ec8a', {
+                                method: 'POST',
+                                headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                                body: fd,
+                            });
+                            if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                            const d = await res.json().catch(() => ({}));
+                            const detectedLga = (d.lga && ALLOWED_LGAS.includes(d.lga)) ? d.lga : (ALLOWED_LGAS.length === 1 ? ALLOWED_LGAS[0] : '');
+                            expressBatch.push({
+                                checked: Boolean(d.success),
+                                filename: f.name,
+                                level: d.level || 'PU',
+                                lga: detectedLga,
+                                ward: d.ward || '',
+                                polling_unit: d.polling_unit || (d.pu_code ? `PU (${d.pu_code})` : ''),
+                                pdp_votes: Number(d.pdp_votes || 0),
+                                apc_votes: Number(d.apc_votes || 0),
+                                lp_votes: Number(d.lp_votes ?? d.ndc_votes ?? 0),
+                                other_votes: Number(d.other_votes || 0),
+                                total_accredited: Number(d.total_accredited || 0),
+                                confidence: d.confidence || 'low',
+                                notes: d.notes || d.error || '',
+                            });
+                        } catch {
+                            expressBatch.push({
+                                checked: false, filename: f.name, level: 'PU', lga: '', ward: '', polling_unit: '',
+                                pdp_votes: 0, apc_votes: 0, lp_votes: 0, other_votes: 0, confidence: 'low', notes: 'Scan failed — enter manually or retry.',
+                            });
+                        }
+                        completed++;
+                        updateProg();
+                        renderExpressRows();
+                    }
+                }
+                await Promise.all([worker(), worker(), worker()]);
+                prog?.classList.add('hidden');
+                showExpressAlert(`Scanned ${total} sheet(s)! Review LGA/Ward/PU and click "Save All Checked to INEC Monitor".`, true);
+            };
+
+            window.saveExpressBatchToInec = async function () {
+                const selected = expressBatch.filter((r) => r.checked);
+                if (!selected.length) {
+                    showExpressAlert('Please check at least one scanned sheet to save.', false);
+                    return;
+                }
+                const btn = document.getElementById('inec-express-save-btn');
+                if (btn) { btn.disabled = true; btn.textContent = 'Saving Batch...'; }
+                try {
+                    const res = await fetch('/api/admin/war-room/inec-bulk-import', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({ race: RACE, entries: selected }),
+                    });
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                    const d = await res.json().catch(() => ({}));
+                    if (!res.ok || !d.success) throw new Error(d.error || 'Could not save scanned sheets.');
+                    showExpressAlert(d.message, true);
+                    if (d.skipped === 0) window.clearExpressBatch();
+                    await window.refreshWarRoom(true);
+                } catch (err) {
+                    showExpressAlert(err.message, false);
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = '✓ Save All Checked to INEC Monitor'; }
+                }
+            };
+
+            window.downloadSampleInecCsv = function () {
+                const thirdCol = THIRD.toLowerCase();
+                const sampleLga = ALLOWED_LGAS[0] || 'Ohaozara';
+                const sampleWard = IS_OHANIVO ? 'Obiozara' : 'Abakpa';
+                const csv = [
+                    `level,lga,ward,polling_unit,pdp,apc,${thirdCol},other,notes`,
+                    `PU,${sampleLga},${sampleWard},PU 001 Central School,420,130,45,8,Official IReV EC8A`,
+                    `LGA,${sampleLga},,,18450,7210,1920,310,Official Form EC8C Collation`,
+                ].join('\n');
+                const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = IS_OHANIVO ? 'ohanivo-inec-import-template.csv' : 'ebonyi-gov-inec-import-template.csv';
+                document.body.appendChild(a); a.click(); a.remove();
+                URL.revokeObjectURL(url);
+            };
+
+            window.submitBulkInecCsv = async function () {
+                const file = document.getElementById('inec-csv-file')?.files?.[0];
+                const pasted = (document.getElementById('inec-csv-paste')?.value || '').trim();
+                if (!file && !pasted) {
+                    showExpressAlert('Upload a CSV/JSON file or paste CSV/JSON rows first.', false);
+                    return;
+                }
+                const btn = document.getElementById('inec-csv-import-btn');
+                if (btn) { btn.disabled = true; btn.textContent = 'Importing...'; }
+                try {
+                    const fd = new FormData();
+                    fd.append('race', RACE);
+                    if (file) fd.append('import_file', file);
+                    else fd.append('csv_text', pasted);
+
+                    const res = await fetch('/api/admin/war-room/inec-bulk-import', {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: fd,
+                    });
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                    const d = await res.json().catch(() => ({}));
+                    if (!res.ok || !d.success) throw new Error(d.error || 'Import failed.');
+                    showExpressAlert(d.message, true);
+                    document.getElementById('inec-csv-file').value = '';
+                    document.getElementById('inec-csv-paste').value = '';
+                    await window.refreshWarRoom(true);
+                } catch (err) {
+                    showExpressAlert(err.message, false);
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = '📥 Import CSV / JSON'; }
+                }
+            };
 
             window.deleteInecEntry = async function (id) {
                 if (!confirm('Remove this official INEC ledger entry and its saved sheet photo?')) return;

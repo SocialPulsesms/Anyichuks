@@ -205,6 +205,20 @@ class FieldAgentPortalController extends Controller
         ]);
     }
 
+    public function csrfToken()
+    {
+        $agent = self::resolveActiveAgent();
+        if (!$agent) {
+            return response()->json(['active' => false, 'error' => 'Session expired or suspended.'], 401);
+        }
+
+        return response()->json([
+            'active'     => true,
+            'csrf_token' => csrf_token(),
+            'agent_code' => $agent->agent_code,
+        ]);
+    }
+
     // =========================================================================
     // AUTHENTICATED AGENT FORM EC8A UPLOAD (IGBOKE & ANYICHUKS)
     // =========================================================================
@@ -217,18 +231,45 @@ class FieldAgentPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'election_race'    => 'required|string|in:OHANIVO_REPS,EBONYI_GOV',
-            'lga'              => 'required|string|max:80',
-            'ward'             => 'required|string|min:1|max:120',
-            'polling_unit'     => 'required|string|min:2|max:160',
-            'pdp_votes'        => 'required|integer|min:0|max:50000',
-            'apc_votes'        => 'required|integer|min:0|max:50000',
-            'third_votes'      => 'nullable|integer|min:0|max:50000',
-            'other_votes'      => 'nullable|integer|min:0|max:50000',
-            'total_accredited' => 'nullable|integer|min:0|max:100000',
-            'notes'            => 'nullable|string|max:600',
-            'sheet_image'      => 'required|file|max:15360',
+            'election_race'        => 'required|string|in:OHANIVO_REPS,EBONYI_GOV',
+            'lga'                  => 'required|string|max:80',
+            'ward'                 => 'required|string|min:1|max:120',
+            'polling_unit'         => 'required|string|min:2|max:160',
+            'pdp_votes'            => 'required|integer|min:0|max:50000',
+            'apc_votes'            => 'required|integer|min:0|max:50000',
+            'third_votes'          => 'nullable|integer|min:0|max:50000',
+            'other_votes'          => 'nullable|integer|min:0|max:50000',
+            'total_accredited'     => 'nullable|integer|min:0|max:100000',
+            'notes'                => 'nullable|string|max:600',
+            'sheet_image'          => 'required|file|max:15360',
+            'client_submission_id' => 'nullable|string|regex:/^[a-zA-Z0-9_-]{8,64}$/',
         ]);
+
+        // Offline Auto-Sync idempotency guard: prevent duplicate EC8A sheets on flaky 2G/3G retries
+        $clientSubId = trim((string) ($validated['client_submission_id'] ?? ''));
+        $idemCacheKey = $clientSubId !== '' ? 'agent_ec8a_idem_' . $agent->id . '_' . $clientSubId : null;
+        if ($idemCacheKey !== null) {
+            $existingId = Cache::get($idemCacheKey);
+            if ($existingId && ($existing = ElectionResult::find($existingId))) {
+                return response()->json([
+                    'success'   => true,
+                    'duplicate' => true,
+                    'message'   => 'Already delivered to the War Room (duplicate retry prevented).',
+                    'result'    => [
+                        'id'               => $existing->id,
+                        'election_race'    => $existing->election_race,
+                        'lga'              => $existing->lga,
+                        'ward'             => $existing->ward,
+                        'polling_unit'     => $existing->polling_unit,
+                        'sheet_image_path' => $existing->sheet_image_path,
+                        'pdp_votes'        => $existing->pdp_votes,
+                        'apc_votes'        => $existing->apc_votes,
+                        'third_votes'      => $existing->lp_votes,
+                        'is_verified'      => (bool) $existing->is_verified,
+                    ],
+                ], 200);
+            }
+        }
 
         $race = $this->sanitizeRace($validated['election_race']);
         if (!$agent->canAccessRace($race)) {
@@ -285,6 +326,10 @@ class FieldAgentPortalController extends Controller
             'verified_at'      => null,
             'ip_hash'          => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
         ]);
+
+        if ($idemCacheKey !== null) {
+            Cache::put($idemCacheKey, $result->id, now()->addHours(24));
+        }
 
         ElectionWarRoomController::bumpEc8aCache();
 
@@ -433,18 +478,34 @@ class FieldAgentPortalController extends Controller
         }
 
         $validated = $request->validate([
-            'election_race' => 'required|string|in:OHANIVO_REPS,EBONYI_GOV',
-            'report_type'   => 'required|string|in:MEDIA,REPORT,SOS',
-            'category'      => 'nullable|string|max:40',
-            'severity'      => 'nullable|string|in:NORMAL,HIGH,CRITICAL',
-            'lga'           => 'required|string|max:80',
-            'ward'          => 'nullable|string|max:120',
-            'polling_unit'  => 'nullable|string|max:160',
-            'title'         => 'required|string|min:3|max:160',
-            'notes'         => 'nullable|string|max:2000',
-            'media_path'    => 'nullable|string|max:255',
-            'media_file'    => 'nullable|file|max:61440',
+            'election_race'        => 'required|string|in:OHANIVO_REPS,EBONYI_GOV',
+            'report_type'          => 'required|string|in:MEDIA,REPORT,SOS',
+            'category'             => 'nullable|string|max:40',
+            'severity'             => 'nullable|string|in:NORMAL,HIGH,CRITICAL',
+            'lga'                  => 'required|string|max:80',
+            'ward'                 => 'nullable|string|max:120',
+            'polling_unit'         => 'nullable|string|max:160',
+            'title'                => 'required|string|min:3|max:160',
+            'notes'                => 'nullable|string|max:2000',
+            'media_path'           => 'nullable|string|max:255',
+            'media_file'           => 'nullable|file|max:61440',
+            'client_submission_id' => 'nullable|string|regex:/^[a-zA-Z0-9_-]{8,64}$/',
         ]);
+
+        // Offline Auto-Sync idempotency guard for Field / SOS Reports
+        $clientSubId = trim((string) ($validated['client_submission_id'] ?? ''));
+        $idemCacheKey = $clientSubId !== '' ? 'agent_rep_idem_' . $agent->id . '_' . $clientSubId : null;
+        if ($idemCacheKey !== null) {
+            $existingId = Cache::get($idemCacheKey);
+            if ($existingId && ($existing = AgentFieldReport::find($existingId))) {
+                return response()->json([
+                    'success'   => true,
+                    'duplicate' => true,
+                    'message'   => 'Report already delivered to the War Room (duplicate retry prevented).',
+                    'report'    => $existing,
+                ], 200);
+            }
+        }
 
         $race = $this->sanitizeRace($validated['election_race']);
         if (!$agent->canAccessRace($race)) {
@@ -572,6 +633,10 @@ class FieldAgentPortalController extends Controller
 
             return $rec;
         });
+
+        if ($idemCacheKey !== null) {
+            Cache::put($idemCacheKey, $report->id, now()->addHours(24));
+        }
 
         $raceLabel = $race === ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS
             ? 'Ohanivo War Room (Engr. Felix Igboke)'

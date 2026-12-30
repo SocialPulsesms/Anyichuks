@@ -298,3 +298,105 @@ test('dual-race uploads enforce strict race permissions, magic-byte validation, 
         @unlink(public_path(ltrim($ohSheetPath, '/')));
     }
 });
+
+test('ultra-lite 2G agent portal has zero external CDNs, caches offline PWA assets, and enforces offline sync idempotency', function () {
+    // Static offline assets exist on disk
+    expect(file_exists(public_path('css/agent-lite.css')))->toBeTrue();
+    expect(file_exists(public_path('agent-sw.js')))->toBeTrue();
+    expect(file_exists(public_path('agent-manifest.json')))->toBeTrue();
+
+    // /agent-login loads ZERO external Tailwind/Google Font CDNs
+    $this->get('/agent-login')
+        ->assertStatus(200)
+        ->assertSee('/css/agent-lite.css', false)
+        ->assertSee('/agent-manifest.json', false)
+        ->assertSee('/agent-sw.js', false)
+        ->assertDontSee('cdn.tailwindcss.com', false)
+        ->assertDontSee('fonts.googleapis.com', false);
+
+    // Guest blocked from CSRF refresh endpoint
+    $this->getJson('/api/agent/csrf-token')->assertStatus(401);
+
+    $agent = FieldAgent::create([
+        'agent_code' => 'AGT-OHA-9901',
+        'name' => 'Village Offline Agent',
+        'phone' => '08039990001',
+        'phone_normalized' => '2348039990001',
+        'pin_hash' => \Illuminate\Support\Facades\Hash::make('123456'),
+        'allowed_races' => 'BOTH',
+        'is_active' => true,
+    ]);
+
+    // /agent-portal loads ZERO external CDNs and exposes Offline Outbox + SMS Fallback
+    $this->withSession(['field_agent_id' => $agent->id])
+        ->get('/agent-portal')
+        ->assertStatus(200)
+        ->assertSee('/css/agent-lite.css', false)
+        ->assertSee('anyichuks_agent_outbox_v1', false)
+        ->assertSee('openOfflineSmsEc8a', false)
+        ->assertDontSee('cdn.tailwindcss.com', false)
+        ->assertDontSee('fonts.googleapis.com', false);
+
+    // Active agent refreshes CSRF cleanly before syncing queued offline uploads
+    $this->withSession(['field_agent_id' => $agent->id])
+        ->getJson('/api/agent/csrf-token')
+        ->assertStatus(200)
+        ->assertJsonPath('active', true)
+        ->assertJsonStructure(['csrf_token', 'agent_code']);
+
+    // Offline retry idempotency for Form EC8A (same client_submission_id never duplicates!)
+    $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2dIAAAAASUVORK5CYII=');
+    $ec1 = $this->withSession(['field_agent_id' => $agent->id])->post('/api/agent/ec8a', [
+        'election_race' => 'OHANIVO_REPS',
+        'lga' => 'Ohaozara',
+        'ward' => 'Obiozara',
+        'polling_unit' => 'PU 001 Village School',
+        'pdp_votes' => 410,
+        'apc_votes' => 90,
+        'third_votes' => 30,
+        'client_submission_id' => 'ec8a_offline_retry_01',
+        'sheet_image' => UploadedFile::fake()->createWithContent('ec8a1.png', $pngBytes),
+    ], ['Accept' => 'application/json'])->assertStatus(201);
+    $ecId = $ec1->json('result.id');
+    $sheetPath = $ec1->json('result.sheet_image_path');
+
+    $ec2 = $this->withSession(['field_agent_id' => $agent->id])->post('/api/agent/ec8a', [
+        'election_race' => 'OHANIVO_REPS',
+        'lga' => 'Ohaozara',
+        'ward' => 'Obiozara',
+        'polling_unit' => 'PU 001 Village School',
+        'pdp_votes' => 410,
+        'apc_votes' => 90,
+        'third_votes' => 30,
+        'client_submission_id' => 'ec8a_offline_retry_01',
+        'sheet_image' => UploadedFile::fake()->createWithContent('ec8a1.png', $pngBytes),
+    ], ['Accept' => 'application/json'])->assertStatus(200)->assertJsonPath('duplicate', true)->assertJsonPath('result.id', $ecId);
+    expect(ElectionResult::where('field_agent_id', $agent->id)->count())->toBe(1);
+
+    // Offline retry idempotency for Field/SOS Reports
+    $rp1 = $this->withSession(['field_agent_id' => $agent->id])->postJson('/api/agent/reports', [
+        'election_race' => 'EBONYI_GOV',
+        'report_type' => 'SOS',
+        'severity' => 'CRITICAL',
+        'lga' => 'Ikwo',
+        'title' => 'Offline Village SOS Test',
+        'notes' => 'Saved offline and synced on 2G',
+        'client_submission_id' => 'rep_offline_retry_01',
+    ])->assertStatus(201);
+    $rpId = $rp1->json('report.id');
+
+    $this->withSession(['field_agent_id' => $agent->id])->postJson('/api/agent/reports', [
+        'election_race' => 'EBONYI_GOV',
+        'report_type' => 'SOS',
+        'severity' => 'CRITICAL',
+        'lga' => 'Ikwo',
+        'title' => 'Offline Village SOS Test',
+        'notes' => 'Saved offline and synced on 2G',
+        'client_submission_id' => 'rep_offline_retry_01',
+    ])->assertStatus(200)->assertJsonPath('duplicate', true)->assertJsonPath('report.id', $rpId);
+    expect(AgentFieldReport::where('field_agent_id', $agent->id)->count())->toBe(1);
+
+    if ($sheetPath) {
+        @unlink(public_path(ltrim($sheetPath, '/')));
+    }
+});
