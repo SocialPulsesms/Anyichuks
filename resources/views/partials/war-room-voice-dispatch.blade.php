@@ -1,4 +1,4 @@
-<script src="/js/agent-voice-dispatch.js?v=2"></script>
+<script src="/js/agent-voice-dispatch.js?v=3"></script>
 
 <!-- Incoming Agent Call Ringing Alert (Top-Right Floating Toast) -->
 <div id="wr-incoming-call-banner"
@@ -42,6 +42,29 @@
         </div>
         <span id="wr-call-net-pill" class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-[10px] font-black text-cyan-200 shrink-0">14kbps Voice</span>
     </div>
+
+    <!-- Live Interactive Audio Level Meters (You vs Agent on Ground) -->
+    <div id="wr-call-meters" class="grid grid-cols-2 gap-2 text-[10px]">
+        <div class="rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 space-y-1">
+            <div class="flex items-center justify-between text-zinc-300 font-bold">
+                <span>🎤 Your Mic</span>
+                <span id="wr-sent-cnt" class="font-mono-num text-[#22E57A]">↑ 0</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div id="wr-mic-bar" class="h-full bg-[#22E57A] transition-all duration-75" style="width:0%"></div>
+            </div>
+        </div>
+        <div class="rounded-xl bg-black/45 border border-white/10 px-2.5 py-1.5 space-y-1">
+            <div class="flex items-center justify-between text-zinc-300 font-bold">
+                <span>🔊 Agent Voice</span>
+                <span id="wr-recv-cnt" class="font-mono-num text-cyan-300">↓ 0</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div id="wr-remote-bar" class="h-full bg-cyan-400 transition-all duration-75" style="width:0%"></div>
+            </div>
+        </div>
+    </div>
+    <div id="wr-call-mic-warn" class="hidden rounded-xl bg-amber-500/20 border border-amber-400/50 px-2.5 py-1.5 text-[11px] font-bold text-amber-200"></div>
 
     <div id="wr-call-clip-wrap" class="hidden rounded-xl bg-amber-500/15 border border-amber-400/40 px-2.5 py-2 space-y-1">
         <div id="wr-call-clip-label" class="text-[10px] font-black text-amber-200">📻 Incoming 2G Voice Clip from Agent</div>
@@ -191,7 +214,7 @@
                 sub.textContent = `📍 Live GPS: ${Number(call.lat).toFixed(5)}, ${Number(call.lng).toFixed(5)} • ${call.agent_lga || 'Ebonyi'}${call.battery_pct != null ? ' • 🔋 ' + call.battery_pct + '%' : ''}`;
             }
         },
-        onCallChanged: ({ call, webRtcState, isMuted, durationText, isRecordingClip }) => {
+        onCallChanged: ({ call, webRtcState, relayEngineName, isMuted, durationText, isRecordingClip, micLevel, remoteLevel, framesSent, framesReceived, micErrorMsg }) => {
             const bar = document.getElementById('wr-active-call-bar');
             if (!bar) return;
             if (!call || ['ENDED', 'MISSED', 'DECLINED'].includes(call.status)) {
@@ -202,16 +225,30 @@
             document.getElementById('wr-call-title').textContent = `🎙️ ${call.agent_name || 'Field Agent'} (${call.agent_code || ''})`;
             document.getElementById('wr-call-timer').textContent = call.status === 'RINGING' ? 'RINGING...' : durationText;
 
+            const micBar = document.getElementById('wr-mic-bar');
+            const remBar = document.getElementById('wr-remote-bar');
+            const sentEl = document.getElementById('wr-sent-cnt');
+            const recvEl = document.getElementById('wr-recv-cnt');
+            const warnEl = document.getElementById('wr-call-mic-warn');
+            if (micBar) micBar.style.width = Math.min(100, micLevel || 0) + '%';
+            if (remBar) remBar.style.width = Math.min(100, remoteLevel || 0) + '%';
+            if (sentEl) sentEl.textContent = `↑ ${framesSent || 0}`;
+            if (recvEl) recvEl.textContent = `↓ ${framesReceived || 0}`;
+            if (warnEl) {
+                if (micErrorMsg) { warnEl.textContent = '⚠️ ' + micErrorMsg; warnEl.classList.remove('hidden'); }
+                else { warnEl.classList.add('hidden'); }
+            }
+
             const netPill = document.getElementById('wr-call-net-pill');
             if (netPill) {
-                if (webRtcState === 'CONNECTED') {
-                    netPill.textContent = '🟢 Live Audio (14kbps)';
+                if (call.status === 'ACTIVE' && (webRtcState === 'LIVE_PYTHON' || framesReceived > 0 || framesSent > 0)) {
+                    netPill.textContent = relayEngineName === 'python' ? '🟢 Python Live Voice (8kHz)' : '🟢 Live Voice Relay';
                     netPill.className = 'px-2 py-0.5 rounded-full bg-[#22E57A]/20 border border-[#22E57A]/50 text-[10px] font-black text-[#22E57A] shrink-0';
-                } else if (webRtcState === 'WALKIE_FALLBACK') {
-                    netPill.textContent = '📻 2G Walkie Mode';
+                } else if (webRtcState === 'MIC_BLOCKED') {
+                    netPill.textContent = '🔊 Listen Only (Mic Off)';
                     netPill.className = 'px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/50 text-[10px] font-black text-amber-200 shrink-0';
                 } else {
-                    netPill.textContent = call.status === 'RINGING' ? '📡 Calling...' : '🔄 Connecting Audio...';
+                    netPill.textContent = call.status === 'RINGING' ? '📡 Ringing Agent...' : '🔄 Opening Voice...';
                     netPill.className = 'px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-[10px] font-black text-cyan-200 shrink-0';
                 }
             }

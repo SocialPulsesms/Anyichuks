@@ -381,6 +381,8 @@ Route::post('/api/call/{id}/answer', [\App\Http\Controllers\AgentDispatchCallCon
 Route::post('/api/call/{id}/ice', [\App\Http\Controllers\AgentDispatchCallController::class, 'postIceAndLocation'])->middleware('throttle:240,1');
 Route::get('/api/call/{id}/state', [\App\Http\Controllers\AgentDispatchCallController::class, 'callState'])->middleware('throttle:240,1');
 Route::post('/api/call/{id}/end', [\App\Http\Controllers\AgentDispatchCallController::class, 'endCall'])->middleware('throttle:60,1');
+Route::post('/api/call/{id}/audio/push', [\App\Http\Controllers\AgentDispatchCallController::class, 'pushAudioFrame']);
+Route::get('/api/call/{id}/audio/pull', [\App\Http\Controllers\AgentDispatchCallController::class, 'pullAudioFrames']);
 Route::get('/api/admin/calls/active', [\App\Http\Controllers\AgentDispatchCallController::class, 'adminActiveCalls']);
 Route::get('/api/call/voice-clip/{messageId}', [\App\Http\Controllers\AgentDispatchCallController::class, 'streamVoiceClip']);
 Route::post('/api/admin/agents', [FieldAgentPortalController::class, 'adminCreateAgent'])->middleware('throttle:60,1,admin_create_agent');

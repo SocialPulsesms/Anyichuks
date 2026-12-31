@@ -700,6 +700,15 @@ class AgentDispatchCallController extends Controller
             $locked->save();
         });
 
+        // Free Python RAM relay room immediately on call end
+        if (!app()->runningUnitTests()) {
+            try {
+                \Illuminate\Support\Facades\Http::timeout(1)
+                    ->withHeaders(['X-Relay-Secret' => $this->relaySecret()])
+                    ->post($this->relayBaseUrl() . "/clear?call={$id}");
+            } catch (\Throwable) {}
+        }
+
         return response()->json(['success' => true, 'status' => $targetStatus]);
     }
 
@@ -751,6 +760,163 @@ class AgentDispatchCallController extends Controller
         return response()->file($fullPath, [
             'Content-Type'  => $msg->audio_mime ?: 'audio/webm',
             'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
+    // =========================================================================
+    // 3. PYTHON REAL-TIME LIVE VOICE RELAY BRIDGE (8 kHz G.711 MU-LAW OVER HTTPS)
+    //    Firewall-proof full-duplex live voice over standard port 443!
+    // =========================================================================
+
+    private function relaySecret(): string
+    {
+        $configured = trim((string) config('services.voice_relay.secret', ''));
+        if ($configured !== '') {
+            return $configured;
+        }
+        return hash('sha256', (string) config('app.key') . '|anyichuks_voice_relay_v1');
+    }
+
+    private function relayBaseUrl(): string
+    {
+        return rtrim((string) config('services.voice_relay.url', 'http://127.0.0.1:8765'), '/');
+    }
+
+    /**
+     * Push a ~250ms 8 kHz G.711 mu-law live audio frame (~2 KB) into the Python RAM relay.
+     * Falls back seamlessly to local cache ring buffer if the Python daemon isn't running locally.
+     */
+    public function pushAudioFrame(Request $request, int $id)
+    {
+        $call = AgentVoiceCall::find($id);
+        if (!$call || in_array($call->status, ['ENDED', 'MISSED', 'DECLINED'], true)) {
+            return response()->json(['error' => 'Call is not active.'], 409);
+        }
+
+        $participant = $this->resolveParticipant($request, (int) $call->field_agent_id);
+        if (!$participant) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+
+        $validated = $request->validate([
+            'data'  => 'required|string|max:48000',
+            'sr'    => 'nullable|integer|min:8000|max:24000',
+            'codec' => 'nullable|string|in:mulaw,pcm8',
+        ]);
+
+        $role = $participant['role'];
+        $sr = (int) ($validated['sr'] ?? 8000);
+        $codec = (string) ($validated['codec'] ?? 'mulaw');
+
+        // Release PHP session lock immediately before forwarding to Python relay so concurrent push & pull never block!
+        if ($request->hasSession()) {
+            $request->session()->save();
+        }
+
+        // Primary: local Python 3 real-time voice relay daemon (sub-millisecond RAM relay)
+        if (!app()->runningUnitTests()) {
+            try {
+                $resp = \Illuminate\Support\Facades\Http::timeout(2)
+                    ->withHeaders(['X-Relay-Secret' => $this->relaySecret()])
+                    ->post($this->relayBaseUrl() . "/push?call={$id}&role={$role}", [
+                        'data'  => $validated['data'],
+                        'sr'    => $sr,
+                        'codec' => $codec,
+                    ]);
+                if ($resp->successful()) {
+                    return response()->json([
+                        'success' => true,
+                        'engine'  => 'python',
+                        'seq'     => $resp->json('seq', 0),
+                    ]);
+                }
+            } catch (\Throwable) {
+                // Fall through cleanly to local fallback buffer
+            }
+        }
+
+        // Fallback ring buffer (used in unit tests or if Python relay is restarting)
+        $key = "voice_fallback_call_{$id}_{$role}";
+        $seqKey = "voice_fallback_seq_{$id}";
+        $seq = (int) \Illuminate\Support\Facades\Cache::increment($seqKey);
+        $list = \Illuminate\Support\Facades\Cache::get($key, []);
+        $list[] = [
+            'seq'   => $seq,
+            'codec' => $codec,
+            'sr'    => $sr,
+            'data'  => $validated['data'],
+            'ts'    => round(microtime(true), 3),
+        ];
+        if (count($list) > 25) {
+            $list = array_slice($list, -25);
+        }
+        \Illuminate\Support\Facades\Cache::put($key, $list, 180);
+
+        return response()->json([
+            'success' => true,
+            'engine'  => 'fallback',
+            'seq'     => $seq,
+        ]);
+    }
+
+    /**
+     * Long-poll live incoming voice frames from the Python RAM relay for the opposite participant.
+     */
+    public function pullAudioFrames(Request $request, int $id)
+    {
+        $call = AgentVoiceCall::find($id);
+        if (!$call) {
+            return response()->json(['error' => 'Call not found.'], 404);
+        }
+
+        $participant = $this->resolveParticipant($request, (int) $call->field_agent_id);
+        if (!$participant) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+
+        if (in_array($call->status, ['ENDED', 'MISSED', 'DECLINED'], true)) {
+            return response()->json(['success' => true, 'ended' => true, 'frames' => [], 'last_seq' => 0]);
+        }
+
+        $role = $participant['role'];
+        $after = max(0, (int) $request->query('after', 0));
+        $wait = min(2.0, max(0.1, (float) $request->query('wait', 1.6)));
+
+        // Release PHP session lock before long-polling Python so pushAudioFrame & callState run in parallel!
+        if ($request->hasSession()) {
+            $request->session()->save();
+        }
+
+        if (!app()->runningUnitTests()) {
+            try {
+                $resp = \Illuminate\Support\Facades\Http::timeout(4)
+                    ->withHeaders(['X-Relay-Secret' => $this->relaySecret()])
+                    ->get($this->relayBaseUrl() . "/pull?call={$id}&role={$role}&after={$after}&wait={$wait}");
+                if ($resp->successful()) {
+                    return response()->json([
+                        'success'  => true,
+                        'engine'   => 'python',
+                        'ended'    => false,
+                        'frames'   => $resp->json('frames', []),
+                        'last_seq' => (int) $resp->json('last_seq', $after),
+                    ]);
+                }
+            } catch (\Throwable) {
+                // Fall through cleanly to local fallback buffer
+            }
+        }
+
+        $peerRole = $role === 'ADMIN' ? 'AGENT' : 'ADMIN';
+        $list = \Illuminate\Support\Facades\Cache::get("voice_fallback_call_{$id}_{$peerRole}", []);
+        $frames = array_values(array_filter($list, fn ($f) => (int) ($f['seq'] ?? 0) > $after));
+        $lastSeq = !empty($frames) ? (int) end($frames)['seq'] : $after;
+
+        return response()->json([
+            'success'  => true,
+            'engine'   => 'fallback',
+            'ended'    => false,
+            'frames'   => $frames,
+            'last_seq' => $lastSeq,
         ]);
     }
 }

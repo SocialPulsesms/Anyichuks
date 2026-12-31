@@ -1,62 +1,72 @@
 /**
- * Anyichuks Ultra-Low-Bandwidth In-App Voice Call + 2G Walkie-Talkie + SOS Dispatch Engine
- * - Tier 1: Direct WebRTC Opus voice tuned to 14 kbps mono + FEC + DTX (works on weak 2G/3G networks)
- * - Tier 2: Automatic 12 kbps 2G Walkie-Talkie voice clip fallback if carrier NAT blocks P2P UDP
- * - Live GPS Lock-On: Continuously streams caller GPS every 6s during active calls so Command Centre
- *   listens live AND watches/navigates to the agent's real-time pin simultaneously.
- * - Secondary alternative only: Never replaces phone call (tel:), 2G SMS, or WhatsApp buttons.
+ * Anyichuks Python Real-Time Low-Bandwidth Voice Call + Live GPS + 2G Walkie-Talkie Engine (v3)
+ * - Uses our VPS Python 3 real-time audio relay over standard HTTPS port 443 (zero WebRTC NAT/TURN blocks!).
+ * - Encodes live mic audio to 8 kHz G.711 mu-law (~8 KB/s — GSM telephony standard, works on 2G/3G/4G/WiFi
+ *   and across iPhone Safari, Android Chrome, and Desktop Chrome with zero codec mismatches).
+ * - Unlocks AudioContext synchronously inside user click gestures so speaker playback is always loud & clear.
+ * - Streams live caller GPS every 4s during the call so Command Centre hears AND tracks the agent simultaneously.
+ * - Heavy non-stop vibration + insistent ringtone loop until agent taps Answer or Decline.
+ * - Preserves 2G Walkie-Talkie clips & all existing Call/SMS/WA buttons as secondary alternatives.
  */
 (function () {
     'use strict';
 
-    const ICE_SERVERS = [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' },
-    ];
+    const TARGET_SR = 8000;
+    const CHUNK_SAMPLES = 2000; // 250ms @ 8 kHz = 2,000 bytes (2 KB per chunk)
 
     function esc(s) {
         return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    /**
-     * Tune Opus SDP to ultra-low-bandwidth village network profile (14 kbps mono + FEC + DTX).
-     */
-    function tuneLowBandwidthSdp(sdp) {
-        if (!sdp) return sdp;
-        const lines = sdp.split('\r\n');
-        let opusPt = null;
-        for (const ln of lines) {
-            const m = ln.match(/^a=rtpmap:(\d+)\s+opus\/48000/i);
-            if (m) { opusPt = m[1]; break; }
-        }
-        if (!opusPt) return sdp;
+    // ---- G.711 mu-law encode/decode (exact telephony standard, 2x smaller than 16-bit PCM!) ----
+    const MULAW_BIAS = 0x84;
+    const MULAW_CLIP = 32635;
 
-        const out = [];
-        let patchedFmtp = false;
-        const fmtpPrefix = `a=fmtp:${opusPt} `;
-        for (let i = 0; i < lines.length; i++) {
-            let ln = lines[i];
-            if (ln.startsWith(fmtpPrefix)) {
-                if (!/maxaveragebitrate=/i.test(ln)) ln += ';maxaveragebitrate=14000';
-                if (!/useinbandfec=/i.test(ln)) ln += ';useinbandfec=1';
-                if (!/usedtx=/i.test(ln)) ln += ';usedtx=1';
-                if (!/stereo=/i.test(ln)) ln += ';stereo=0';
-                patchedFmtp = true;
-            }
-            out.push(ln);
+    function linearToMulaw(sampleFloat) {
+        let s = Math.max(-1, Math.min(1, sampleFloat)) * 32767;
+        let sign = 0;
+        if (s < 0) {
+            sign = 0x80;
+            s = -s;
         }
-        if (!patchedFmtp) {
-            const idx = out.findIndex((l) => l.startsWith(`a=rtpmap:${opusPt} `));
-            if (idx >= 0) {
-                out.splice(idx + 1, 0, `a=fmtp:${opusPt} minptime=20;useinbandfec=1;usedtx=1;stereo=0;maxaveragebitrate=14000`);
-            }
-        }
-        return out.join('\r\n');
+        if (s > MULAW_CLIP) s = MULAW_CLIP;
+        s = (s | 0) + MULAW_BIAS;
+
+        let exponent = 7;
+        for (let expMask = 0x4000; (s & expMask) === 0 && exponent > 0; exponent--, expMask >>= 1) {}
+        const mantissa = (s >> (exponent + 3)) & 0x0F;
+        return (~(sign | (exponent << 4) | mantissa)) & 0xFF;
     }
 
+    const MULAW_DECODE_TABLE = new Float32Array(256);
+    for (let i = 0; i < 256; i++) {
+        const u = (~i) & 0xFF;
+        const sign = (u & 0x80) ? -1 : 1;
+        const exponent = (u >> 4) & 0x07;
+        const mantissa = u & 0x0F;
+        const sample = (((mantissa << 3) + MULAW_BIAS) << exponent) - MULAW_BIAS;
+        MULAW_DECODE_TABLE[i] = (sign * sample) / 32768.0;
+    }
+
+    function uint8ToBase64(bytes) {
+        let bin = '';
+        const step = 0x8000;
+        for (let i = 0; i < bytes.length; i += step) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+        }
+        return btoa(bin);
+    }
+
+    function base64ToUint8(b64) {
+        const bin = atob(b64);
+        const out = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+        return out;
+    }
+
+    // ---- Shared AudioContext + Synchronous Mobile Speaker Unlock ----
     let sharedAudioCtx = null;
-    function getUnlockedAudioCtx() {
+    function unlockAudioContext() {
         try {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (!Ctx) return null;
@@ -66,26 +76,33 @@
             if (sharedAudioCtx.state === 'suspended') {
                 sharedAudioCtx.resume().catch(() => {});
             }
+            // Play 1-frame silent buffer inside click gesture to satisfy iOS Safari & Android Chrome autoplay lock
+            const buf = sharedAudioCtx.createBuffer(1, 1, sharedAudioCtx.sampleRate || 22050);
+            const src = sharedAudioCtx.createBufferSource();
+            src.buffer = buf;
+            src.connect(sharedAudioCtx.destination);
+            src.start(0);
             return sharedAudioCtx;
         } catch {
             return null;
         }
     }
+
     ['touchstart', 'pointerdown', 'click', 'keydown'].forEach((ev) => {
-        window.addEventListener(ev, () => { getUnlockedAudioCtx(); }, { once: true, passive: true });
+        window.addEventListener(ev, () => { unlockAudioContext(); }, { once: true, passive: true });
     });
 
     function playTone(type) {
         try {
-            const ctx = getUnlockedAudioCtx();
+            const ctx = unlockAudioContext();
             if (ctx) {
                 const now = ctx.currentTime;
-                const notes = type === 'ring' || type === 'heavy_ring'
-                    ? [[740, 0, 0.22], [988, 0.25, 0.24], [740, 0.55, 0.22], [988, 0.80, 0.26]]
+                const notes = (type === 'ring' || type === 'heavy_ring')
+                    ? [[740, 0, 0.22], [988, 0.24, 0.24], [740, 0.52, 0.22], [988, 0.76, 0.28]]
                     : type === 'sos'
                         ? [[880, 0, 0.14], [1175, 0.17, 0.18], [880, 0.38, 0.14]]
-                        : [[523, 0, 0.1], [659, 0.12, 0.12]];
-                const vol = type === 'heavy_ring' ? 0.32 : 0.20;
+                        : [[523, 0, 0.09], [659, 0.11, 0.12]];
+                const vol = type === 'heavy_ring' ? 0.36 : 0.22;
                 notes.forEach(([freq, delay, dur]) => {
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
@@ -101,17 +118,18 @@
                 });
             }
         } catch {}
+
         if (navigator.vibrate) {
             try {
                 if (type === 'heavy_ring') {
-                    // Strong unmistakable phone-call vibration for noisy field/polling unit environments
-                    navigator.vibrate([850, 180, 850, 180, 1000]);
+                    // Heavy continuous phone-call vibration until agent picks up
+                    navigator.vibrate([950, 150, 950, 150, 1000]);
                 } else if (type === 'ring') {
-                    navigator.vibrate([500, 160, 500]);
+                    navigator.vibrate([500, 150, 500]);
                 } else if (type === 'sos') {
-                    navigator.vibrate([500, 140, 500, 140, 650]);
+                    navigator.vibrate([550, 140, 550, 140, 650]);
                 } else {
-                    navigator.vibrate([180, 80, 180]);
+                    navigator.vibrate([160, 80, 160]);
                 }
             } catch {}
         }
@@ -124,8 +142,9 @@
         playTone(toneType);
         activeRingLoopTimer = setInterval(() => {
             playTone(toneType);
-        }, 2500);
+        }, 2200);
     }
+
     function stopIncomingRingLoop() {
         if (activeRingLoopTimer) {
             clearInterval(activeRingLoopTimer);
@@ -142,46 +161,45 @@
         return `${m}:${s}`;
     }
 
-    /**
-     * Create an ultra-low-bandwidth WebRTC + 2G Walkie-Talkie controller.
-     * opts: { role: 'ADMIN' | 'AGENT', getCsrf: () => string, onCallGps?: (call) => void, onCallChanged?: (call) => void }
-     */
     window.createAgentVoiceEngine = function (opts) {
         const role = opts.role === 'ADMIN' ? 'ADMIN' : 'AGENT';
         const getCsrf = opts.getCsrf || (() => document.querySelector('meta[name="csrf-token"]')?.content || '');
 
         let activeCall = null;
-        let pc = null;
         let localStream = null;
-        let remoteAudioEl = null;
+        let captureSource = null;
+        let captureProcessor = null;
+        let silentSink = null;
+        let playbackGain = null;
         let callPollTimer = null;
         let gpsPushTimer = null;
         let durationTimer = null;
         let callSeconds = 0;
         let isMuted = false;
-        let appliedRemoteIceCount = 0;
-        let appliedRemoteSdp = false;
-        let pendingLocalIce = [];
-        let iceFlushTimer = null;
-        let connectWatchdogTimer = null;
-        let webRtcState = 'IDLE';
+        let isAudioStreaming = false;
+        let audioPullAbort = null;
+        let lastAudioSeq = 0;
+        let nextPlayTime = 0;
+        let micLevel = 0;
+        let remoteLevel = 0;
+        let framesSent = 0;
+        let framesReceived = 0;
+        let linkState = 'IDLE'; // IDLE | RINGING | CONNECTING | LIVE_PYTHON | MIC_BLOCKED | WALKIE_FALLBACK
+        let relayEngineName = 'python';
+        let micErrorMsg = '';
 
-        // 2G Walkie-Talkie recorder state
+        // Downsampler buffer
+        let pcmAccum = new Float32Array(CHUNK_SAMPLES * 2);
+        let pcmAccumLen = 0;
+        let pushInFlight = false;
+        let pendingPushQueue = [];
+        let lastSentNonSilentAt = 0;
+
+        // 2G Walkie-Talkie clip fallback
         let mediaRecorder = null;
         let recordChunks = [];
         let recordStartedAt = 0;
         let isRecordingClip = false;
-
-        function ensureAudioEl() {
-            if (!remoteAudioEl) {
-                remoteAudioEl = document.createElement('audio');
-                remoteAudioEl.autoplay = true;
-                remoteAudioEl.playsInline = true;
-                remoteAudioEl.style.display = 'none';
-                document.body.appendChild(remoteAudioEl);
-            }
-            return remoteAudioEl;
-        }
 
         function apiHeaders(isJson = true) {
             const h = { Accept: 'application/json', 'X-Dispatch-Role': role };
@@ -191,11 +209,30 @@
             return h;
         }
 
+        function notifyUi() {
+            if (typeof opts.onCallChanged === 'function') {
+                opts.onCallChanged({
+                    call: activeCall,
+                    webRtcState: linkState,
+                    relayEngineName,
+                    isMuted,
+                    durationText: fmtTimer(callSeconds),
+                    isRecordingClip,
+                    micLevel,
+                    remoteLevel,
+                    framesSent,
+                    framesReceived,
+                    micErrorMsg,
+                });
+            }
+        }
+
         async function getMicStream() {
             if (localStream && localStream.getAudioTracks().some((t) => t.readyState === 'live')) {
                 return localStream;
             }
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                micErrorMsg = 'Browser does not support microphone capture (use HTTPS Chrome/Safari).';
                 return null;
             }
             try {
@@ -205,102 +242,247 @@
                         noiseSuppression: true,
                         autoGainControl: true,
                         channelCount: 1,
-                        sampleRate: 16000,
                     },
                     video: false,
                 });
+                micErrorMsg = '';
                 return localStream;
-            } catch {
+            } catch (err) {
+                micErrorMsg = 'Microphone permission blocked — allow Mic in browser to speak (you can still hear!).';
                 return null;
             }
         }
 
         function grabQuickGps() {
             return new Promise((resolve) => {
-                if (typeof opts.getCurrentGps === 'function') {
-                    const cached = opts.getCurrentGps();
-                    if (!navigator.geolocation) { resolve(cached || null); return; }
-                    navigator.geolocation.getCurrentPosition(
-                        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy || 0) }),
-                        () => resolve(cached || null),
-                        { enableHighAccuracy: true, timeout: 4500, maximumAge: 10000 }
-                    );
-                    return;
-                }
-                if (!navigator.geolocation) { resolve(null); return; }
+                const cached = typeof opts.getCurrentGps === 'function' ? opts.getCurrentGps() : null;
+                if (!navigator.geolocation) { resolve(cached || null); return; }
                 navigator.geolocation.getCurrentPosition(
                     (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy || 0) }),
-                    () => resolve(null),
-                    { enableHighAccuracy: true, timeout: 4500, maximumAge: 10000 }
+                    () => resolve(cached || null),
+                    { enableHighAccuracy: true, timeout: 4000, maximumAge: 6000 }
                 );
             });
         }
 
-        function notifyUi() {
-            if (typeof opts.onCallChanged === 'function') {
-                opts.onCallChanged({
-                    call: activeCall,
-                    webRtcState,
-                    isMuted,
-                    durationText: fmtTimer(callSeconds),
-                    isRecordingClip,
-                });
-            }
-        }
-
-        async function flushLocalIce() {
-            if (!activeCall || pendingLocalIce.length === 0) return;
-            const batch = pendingLocalIce.splice(0, 25);
+        // ---- Live Speaker Decoder & Gapless Scheduler ----
+        function playIncomingMulawFrame(b64Data, sr) {
+            const ctx = unlockAudioContext();
+            if (!ctx) return;
             try {
-                const res = await fetch(`/api/call/${activeCall.id}/ice`, {
-                    method: 'POST',
-                    headers: apiHeaders(true),
-                    body: JSON.stringify({ candidates: batch }),
-                });
-                if (!res.ok) {
-                    pendingLocalIce = batch.concat(pendingLocalIce).slice(0, 40);
+                const bytes = base64ToUint8(b64Data);
+                if (!bytes.length) return;
+                const sampleRate = (sr >= 8000 && sr <= 24000) ? sr : TARGET_SR;
+                const audioBuf = ctx.createBuffer(1, bytes.length, sampleRate);
+                const ch = audioBuf.getChannelData(0);
+                let sumSq = 0;
+                for (let i = 0; i < bytes.length; i++) {
+                    const s = MULAW_DECODE_TABLE[bytes[i]];
+                    ch[i] = s;
+                    sumSq += s * s;
                 }
-            } catch {
-                // Re-queue on transient 2G packet drop so ICE candidates are never lost
-                pendingLocalIce = batch.concat(pendingLocalIce).slice(0, 40);
+                const rms = Math.sqrt(sumSq / bytes.length);
+                remoteLevel = Math.min(100, Math.round(rms * 380));
+
+                if (!playbackGain) {
+                    playbackGain = ctx.createGain();
+                    playbackGain.gain.value = 1.45; // Crisp loud voice boost for noisy field environments
+                    playbackGain.connect(ctx.destination);
+                }
+
+                const src = ctx.createBufferSource();
+                src.buffer = audioBuf;
+                src.connect(playbackGain);
+
+                const now = ctx.currentTime;
+                if (nextPlayTime < now || nextPlayTime > now + 0.9) {
+                    nextPlayTime = now + 0.04;
+                }
+                src.start(nextPlayTime);
+                nextPlayTime += audioBuf.duration;
+                framesReceived += 1;
+                linkState = 'LIVE_PYTHON';
+                notifyUi();
+            } catch {}
+        }
+
+        // ---- Continuous Full-Duplex Python Audio Pull Loop ----
+        async function runAudioPullLoop(callId) {
+            while (isAudioStreaming && activeCall && Number(activeCall.id) === Number(callId)) {
+                try {
+                    audioPullAbort = new AbortController();
+                    const res = await fetch(`/api/call/${callId}/audio/pull?after=${lastAudioSeq}&wait=1.5`, {
+                        headers: apiHeaders(false),
+                        cache: 'no-store',
+                        signal: audioPullAbort.signal,
+                    });
+                    if (!res.ok) {
+                        await new Promise((r) => setTimeout(r, 500));
+                        continue;
+                    }
+                    const d = await res.json();
+                    if (d.ended) break;
+                    if (d.engine) relayEngineName = d.engine;
+                    if (d.last_seq && d.last_seq > lastAudioSeq) {
+                        lastAudioSeq = d.last_seq;
+                    }
+                    const frames = d.frames || [];
+                    if (frames.length > 0) {
+                        frames.forEach((f) => {
+                            if (f && f.data) playIncomingMulawFrame(f.data, f.sr || TARGET_SR);
+                        });
+                    } else {
+                        if (remoteLevel > 0) {
+                            remoteLevel = Math.max(0, remoteLevel - 35);
+                            notifyUi();
+                        }
+                    }
+                } catch (err) {
+                    if (err && err.name === 'AbortError') break;
+                    await new Promise((r) => setTimeout(r, 400));
+                }
             }
         }
 
-        function setupPeerConnection(stream) {
-            if (typeof RTCPeerConnection === 'undefined') {
-                webRtcState = 'WALKIE_FALLBACK';
-                return null;
+        // ---- Continuous Full-Duplex Mic Push Queue ----
+        async function drainPushQueue(callId) {
+            if (pushInFlight) return;
+            pushInFlight = true;
+            try {
+                while (pendingPushQueue.length > 0 && isAudioStreaming && activeCall && Number(activeCall.id) === Number(callId)) {
+                    // Keep latency low: if queue backed up on slow 2G, drop oldest stale chunks
+                    if (pendingPushQueue.length > 3) {
+                        pendingPushQueue = pendingPushQueue.slice(-2);
+                    }
+                    const b64 = pendingPushQueue.shift();
+                    try {
+                        const res = await fetch(`/api/call/${callId}/audio/push`, {
+                            method: 'POST',
+                            headers: apiHeaders(true),
+                            body: JSON.stringify({ data: b64, sr: TARGET_SR, codec: 'mulaw' }),
+                        });
+                        if (res.ok) {
+                            const d = await res.json().catch(() => ({}));
+                            if (d.engine) relayEngineName = d.engine;
+                            framesSent += 1;
+                            if (linkState !== 'LIVE_PYTHON') linkState = 'LIVE_PYTHON';
+                            notifyUi();
+                        } else if (res.status === 409) {
+                            break;
+                        }
+                    } catch {}
+                }
+            } finally {
+                pushInFlight = false;
             }
-            const peer = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-            if (stream) {
-                stream.getTracks().forEach((track) => peer.addTrack(track, stream));
-            }
-            peer.onicecandidate = (e) => {
-                if (e.candidate && activeCall) {
-                    pendingLocalIce.push(e.candidate.toJSON());
-                    clearTimeout(iceFlushTimer);
-                    iceFlushTimer = setTimeout(flushLocalIce, 350);
-                }
-            };
-            peer.ontrack = (e) => {
-                const audio = ensureAudioEl();
-                if (e.streams && e.streams[0]) {
-                    audio.srcObject = e.streams[0];
-                    audio.play().catch(() => {});
-                }
-            };
-            peer.oniceconnectionstatechange = () => {
-                const st = peer.iceConnectionState;
-                if (st === 'connected' || st === 'completed') {
-                    webRtcState = 'CONNECTED';
-                } else if (st === 'failed' || st === 'disconnected') {
-                    webRtcState = 'WALKIE_FALLBACK';
-                } else if (st === 'checking') {
-                    webRtcState = 'CONNECTING';
-                }
+        }
+
+        function startLiveAudioStream(callId, stream) {
+            if (isAudioStreaming) return;
+            isAudioStreaming = true;
+            lastAudioSeq = 0;
+            nextPlayTime = 0;
+            framesSent = 0;
+            framesReceived = 0;
+            pendingPushQueue = [];
+            pcmAccumLen = 0;
+            linkState = 'LIVE_PYTHON';
+
+            // 1. Always start incoming audio pull loop immediately (even if mic was denied, you still hear!)
+            runAudioPullLoop(callId);
+
+            // 2. Start mic downsampling -> 8 kHz G.711 mu-law push stream
+            const ctx = unlockAudioContext();
+            if (!ctx || !stream) {
+                if (!stream) linkState = 'MIC_BLOCKED';
                 notifyUi();
-            };
-            return peer;
+                return;
+            }
+
+            try {
+                const inSr = ctx.sampleRate || 48000;
+                const ratio = inSr / TARGET_SR;
+                captureSource = ctx.createMediaStreamSource(stream);
+                captureProcessor = ctx.createScriptProcessor(4096, 1, 1);
+                silentSink = ctx.createGain();
+                silentSink.gain.value = 0; // Prevents local echo feedback
+
+                captureProcessor.onaudioprocess = (ev) => {
+                    if (!isAudioStreaming || !activeCall || activeCall.status !== 'ACTIVE') return;
+                    if (isMuted) {
+                        if (micLevel !== 0) { micLevel = 0; notifyUi(); }
+                        return;
+                    }
+                    const input = ev.inputBuffer.getChannelData(0);
+                    const outLen = Math.floor(input.length / ratio);
+                    let sumSq = 0;
+                    for (let i = 0; i < outLen; i++) {
+                        const start = Math.floor(i * ratio);
+                        const end = Math.min(input.length, Math.floor((i + 1) * ratio));
+                        let acc = 0;
+                        const cnt = Math.max(1, end - start);
+                        for (let j = start; j < end; j++) acc += input[j];
+                        const s = acc / cnt;
+                        sumSq += s * s;
+                        if (pcmAccumLen < pcmAccum.length) {
+                            pcmAccum[pcmAccumLen++] = s;
+                        }
+                    }
+                    const rms = Math.sqrt(sumSq / Math.max(1, outLen));
+                    micLevel = Math.min(100, Math.round(rms * 420));
+
+                    if (pcmAccumLen >= CHUNK_SAMPLES) {
+                        const nowMs = Date.now();
+                        const hasVoice = rms > 0.004 || (nowMs - lastSentNonSilentAt) < 1200;
+                        if (hasVoice) {
+                            if (rms > 0.004) lastSentNonSilentAt = nowMs;
+                            const mulaw = new Uint8Array(CHUNK_SAMPLES);
+                            for (let k = 0; k < CHUNK_SAMPLES; k++) {
+                                mulaw[k] = linearToMulaw(pcmAccum[k]);
+                            }
+                            pendingPushQueue.push(uint8ToBase64(mulaw));
+                            drainPushQueue(callId);
+                        }
+                        // Shift leftover samples
+                        const rem = pcmAccumLen - CHUNK_SAMPLES;
+                        if (rem > 0) {
+                            pcmAccum.copyWithin(0, CHUNK_SAMPLES, pcmAccumLen);
+                        }
+                        pcmAccumLen = Math.max(0, rem);
+                    }
+                    notifyUi();
+                };
+
+                captureSource.connect(captureProcessor);
+                captureProcessor.connect(silentSink);
+                silentSink.connect(ctx.destination);
+            } catch {
+                linkState = 'WALKIE_FALLBACK';
+            }
+            notifyUi();
+        }
+
+        function stopLiveAudioStream() {
+            isAudioStreaming = false;
+            if (audioPullAbort) {
+                try { audioPullAbort.abort(); } catch {}
+                audioPullAbort = null;
+            }
+            if (captureProcessor) {
+                try { captureProcessor.disconnect(); captureProcessor.onaudioprocess = null; } catch {}
+                captureProcessor = null;
+            }
+            if (captureSource) {
+                try { captureSource.disconnect(); } catch {}
+                captureSource = null;
+            }
+            if (silentSink) {
+                try { silentSink.disconnect(); } catch {}
+                silentSink = null;
+            }
+            pendingPushQueue = [];
+            micLevel = 0;
+            remoteLevel = 0;
         }
 
         function startLiveCallLoops() {
@@ -316,7 +498,7 @@
                 }
             }, 1000);
 
-            // Agent side: push live high-frequency GPS every 6 seconds while on call!
+            // Agent side: stream live GPS every 4 seconds throughout the entire call!
             if (role === 'AGENT') {
                 const pushGps = async () => {
                     if (!activeCall || ['ENDED', 'MISSED', 'DECLINED'].includes(activeCall.status)) return;
@@ -335,7 +517,7 @@
                     } catch {}
                 };
                 pushGps();
-                gpsPushTimer = setInterval(pushGps, 6000);
+                gpsPushTimer = setInterval(pushGps, 4000);
             }
         }
 
@@ -353,107 +535,57 @@
                 activeCall = d.call;
                 if (['ENDED', 'MISSED', 'DECLINED'].includes(activeCall.status)) {
                     const endedStatus = activeCall.status;
-                    cleanupCall(false);
+                    cleanupCall(true);
                     if (typeof opts.onCallEnded === 'function') opts.onCallEnded(endedStatus);
                     return;
                 }
 
-                // Apply remote answer SDP if we are caller
-                const amCaller = activeCall.initiated_by === role;
-                if (pc && amCaller && activeCall.answer_sdp && !appliedRemoteSdp) {
-                    appliedRemoteSdp = true;
-                    try {
-                        await pc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: activeCall.answer_sdp }));
-                    } catch {
-                        webRtcState = 'WALKIE_FALLBACK';
-                    }
+                // Start Python full-duplex audio stream the exact moment callee answers!
+                if (activeCall.status === 'ACTIVE' && !isAudioStreaming) {
+                    const stream = await getMicStream();
+                    startLiveAudioStream(activeCall.id, stream);
+                    playTone('ok');
                 }
 
-                // Apply newly arrived remote ICE candidates
-                const remoteIce = amCaller ? (activeCall.callee_ice || []) : (activeCall.caller_ice || []);
-                if (pc && appliedRemoteSdp && remoteIce.length > appliedRemoteIceCount) {
-                    for (let i = appliedRemoteIceCount; i < remoteIce.length; i++) {
-                        try {
-                            await pc.addIceCandidate(new RTCIceCandidate(remoteIce[i]));
-                        } catch {}
-                    }
-                    appliedRemoteIceCount = remoteIce.length;
-                }
-
-                // Start 12s WebRTC watchdog once ACTIVE — if carrier NAT blocks P2P UDP, surface 2G Walkie-Talkie mode cleanly
-                if (activeCall.status === 'ACTIVE' && !connectWatchdogTimer && webRtcState !== 'CONNECTED') {
-                    connectWatchdogTimer = setTimeout(() => {
-                        if (activeCall && activeCall.status === 'ACTIVE' && webRtcState !== 'CONNECTED') {
-                            webRtcState = 'WALKIE_FALLBACK';
-                            notifyUi();
-                        }
-                    }, 12000);
-                }
-
-                // Flush any re-queued ICE candidates after 2G recovery
-                if (pendingLocalIce.length > 0) {
-                    flushLocalIce();
-                }
-
-                // Notify Command Centre map of caller's live GPS + any live 2G Walkie-Talkie voice clip
                 if (role === 'ADMIN' && typeof opts.onCallGps === 'function') {
                     opts.onCallGps(activeCall, d.latest_agent_clip || null);
                 }
-
                 notifyUi();
             } catch {}
         }
 
         function cleanupCall(stopTracks = true) {
             stopIncomingRingLoop();
+            stopLiveAudioStream();
             clearInterval(callPollTimer); callPollTimer = null;
             clearInterval(gpsPushTimer); gpsPushTimer = null;
             clearInterval(durationTimer); durationTimer = null;
-            clearTimeout(iceFlushTimer); iceFlushTimer = null;
-            clearTimeout(connectWatchdogTimer); connectWatchdogTimer = null;
-            if (pc) { try { pc.close(); } catch {} pc = null; }
             if (stopTracks && localStream) {
                 localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
                 localStream = null;
             }
-            if (remoteAudioEl) {
-                try { remoteAudioEl.srcObject = null; } catch {}
-            }
             activeCall = null;
             callSeconds = 0;
             isMuted = false;
-            appliedRemoteIceCount = 0;
-            appliedRemoteSdp = false;
-            pendingLocalIce = [];
-            webRtcState = 'IDLE';
+            framesSent = 0;
+            framesReceived = 0;
+            linkState = 'IDLE';
+            micErrorMsg = '';
             notifyUi();
         }
 
         async function startCall(targetAgentId = null) {
             if (activeCall) return activeCall;
-            webRtcState = 'CONNECTING';
-            appliedRemoteIceCount = 0;
-            appliedRemoteSdp = false;
+            // Synchronously unlock speaker audio right inside the button click gesture!
+            unlockAudioContext();
+            linkState = 'RINGING';
             callSeconds = 0;
 
-            const stream = await getMicStream();
-            let offerSdp = null;
-            pc = setupPeerConnection(stream);
-            if (pc) {
-                try {
-                    const offer = await pc.createOffer({ offerToReceiveAudio: true });
-                    offer.sdp = tuneLowBandwidthSdp(offer.sdp);
-                    await pc.setLocalDescription(offer);
-                    offerSdp = offer.sdp;
-                } catch {
-                    webRtcState = 'WALKIE_FALLBACK';
-                }
-            } else {
-                webRtcState = 'WALKIE_FALLBACK';
-            }
+            // Request mic immediately while inside user click gesture
+            await getMicStream();
 
             const url = role === 'ADMIN' ? `/api/admin/agents/${targetAgentId}/call/start` : '/api/agent/call/start';
-            const body = { offer_sdp: offerSdp };
+            const body = { offer_sdp: 'PYTHON_PCM_MULAW_8K' };
             if (role === 'AGENT') {
                 const pos = await grabQuickGps();
                 if (pos) { body.latitude = pos.lat; body.longitude = pos.lng; body.accuracy = pos.acc; }
@@ -471,47 +603,23 @@
             }
 
             activeCall = d.call;
-            flushLocalIce();
             startLiveCallLoops();
             notifyUi();
-            if (role === 'ADMIN' && typeof opts.onCallGps === 'function') opts.onCallGps(activeCall);
+            if (role === 'ADMIN' && typeof opts.onCallGps === 'function') opts.onCallGps(activeCall, null);
             return activeCall;
         }
 
         async function answerIncomingCall(callObj) {
             if (!callObj) return;
+            // Synchronously unlock speaker audio right inside the Answer button click!
+            unlockAudioContext();
             cleanupCall(true);
             activeCall = callObj;
-            webRtcState = 'CONNECTING';
-            appliedRemoteIceCount = 0;
-            appliedRemoteSdp = false;
+            linkState = 'CONNECTING';
             callSeconds = 0;
 
             const stream = await getMicStream();
-            let answerSdp = null;
-            pc = setupPeerConnection(stream);
-
-            if (pc && callObj.offer_sdp) {
-                try {
-                    await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: callObj.offer_sdp }));
-                    appliedRemoteSdp = true;
-                    const callerIce = callObj.caller_ice || [];
-                    for (const cand of callerIce) {
-                        try { await pc.addIceCandidate(new RTCIceCandidate(cand)); } catch {}
-                    }
-                    appliedRemoteIceCount = callerIce.length;
-                    const answer = await pc.createAnswer();
-                    answer.sdp = tuneLowBandwidthSdp(answer.sdp);
-                    await pc.setLocalDescription(answer);
-                    answerSdp = answer.sdp;
-                } catch {
-                    webRtcState = 'WALKIE_FALLBACK';
-                }
-            } else {
-                webRtcState = 'WALKIE_FALLBACK';
-            }
-
-            const body = { answer_sdp: answerSdp };
+            const body = { answer_sdp: 'PYTHON_PCM_MULAW_8K' };
             if (role === 'AGENT') {
                 const pos = await grabQuickGps();
                 if (pos) { body.latitude = pos.lat; body.longitude = pos.lng; }
@@ -529,10 +637,11 @@
             }
 
             activeCall = d.call;
-            flushLocalIce();
+            startLiveAudioStream(activeCall.id, stream);
             startLiveCallLoops();
+            playTone('ok');
             notifyUi();
-            if (role === 'ADMIN' && typeof opts.onCallGps === 'function') opts.onCallGps(activeCall);
+            if (role === 'ADMIN' && typeof opts.onCallGps === 'function') opts.onCallGps(activeCall, null);
             return activeCall;
         }
 
@@ -560,16 +669,12 @@
             return isMuted;
         }
 
-        /**
-         * 2G Walkie-Talkie ultra-compressed voice clip (12 kbps Opus, ~10 KB per 7s clip).
-         * Starts recording on first call, stops & uploads on second call.
-         */
         async function toggleWalkieClip(targetAgentId, onUploaded) {
             if (isRecordingClip && mediaRecorder) {
                 try { mediaRecorder.stop(); } catch {}
                 return 'STOPPING';
             }
-
+            unlockAudioContext();
             const stream = await getMicStream();
             if (!stream || typeof MediaRecorder === 'undefined') {
                 throw new Error('Microphone recording is not supported on this browser. Use text reply or Phone Call.');
@@ -617,7 +722,6 @@
             };
 
             mediaRecorder.start();
-            // Auto-stop at 15s to keep 2G payloads tiny (< 25 KB!)
             setTimeout(() => {
                 if (isRecordingClip && mediaRecorder && mediaRecorder.state === 'recording') {
                     try { mediaRecorder.stop(); } catch {}
@@ -635,6 +739,7 @@
             playTone,
             startIncomingRingLoop,
             stopIncomingRingLoop,
+            unlockAudioContext,
             getActiveCall: () => activeCall,
             isRecording: () => isRecordingClip,
             esc,

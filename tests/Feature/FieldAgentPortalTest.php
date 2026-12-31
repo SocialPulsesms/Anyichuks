@@ -1070,6 +1070,29 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
     expect((float) $agentA->last_lng)->toBe(7.8311);
     expect(\App\Models\AgentLocationPing::where('field_agent_id', $agentA->id)->where('source', 'IN_APP_CALL')->count())->toBeGreaterThanOrEqual(2);
 
+    // 7b. Live Full-Duplex Python Audio Frame Relay (push from Agent A -> pull by Command Centre; Agent B blocked with 403!)
+    $sampleMulaw = base64_encode(str_repeat("\xFF", 200));
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $agentB->id])
+        ->postJson("/api/call/{$callId}/audio/push", ['data' => $sampleMulaw, 'sr' => 8000, 'codec' => 'mulaw'])
+        ->assertStatus(403);
+    $this->withSession(['field_agent_id' => $agentB->id])
+        ->getJson("/api/call/{$callId}/audio/pull?after=0")
+        ->assertStatus(403);
+
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $agentA->id])
+        ->withHeader('X-Dispatch-Role', 'AGENT')
+        ->postJson("/api/call/{$callId}/audio/push", ['data' => $sampleMulaw, 'sr' => 8000, 'codec' => 'mulaw'])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true);
+
+    $this->withSession($adminSession)
+        ->withHeader('X-Dispatch-Role', 'ADMIN')
+        ->getJson("/api/call/{$callId}/audio/pull?after=0")
+        ->assertStatus(200)
+        ->assertJsonPath('frames.0.data', $sampleMulaw);
+
     // 8. End call cleanly
     $this->withSession($adminSession)
         ->withHeader('X-Dispatch-Role', 'ADMIN')
@@ -1079,13 +1102,16 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
 
     // 9. All 3 views render new secondary voice/SOS dispatch controls WITHOUT removing any existing features
     expect(file_exists(public_path('js/agent-voice-dispatch.js')))->toBeTrue();
+    expect(file_exists(base_path('services/voice_relay.py')))->toBeTrue();
     foreach (['/admin/agent-gps-map', '/admin/offline-agents'] as $path) {
         $this->withSession($adminSession)
             ->get($path)
             ->assertStatus(200)
-            ->assertSee('/js/agent-voice-dispatch.js?v=2', false)
+            ->assertSee('/js/agent-voice-dispatch.js?v=3', false)
             ->assertSee('id="wr-incoming-call-banner"', false)
             ->assertSee('id="wr-active-call-bar"', false)
+            ->assertSee('id="wr-mic-bar"', false)
+            ->assertSee('id="wr-remote-bar"', false)
             ->assertSee('id="wr-call-clip-wrap"', false)
             ->assertSee('id="wr-sos-reply-modal"', false)
             ->assertSee('window.wrStartInAppCall', false)
@@ -1095,8 +1121,10 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
     $this->withSession(['field_agent_id' => $agentA->id])
         ->get('/agent-portal')
         ->assertStatus(200)
-        ->assertSee('/js/agent-voice-dispatch.js?v=2', false)
+        ->assertSee('/js/agent-voice-dispatch.js?v=3', false)
         ->assertSee("startIncomingRingLoop('heavy')", false)
+        ->assertSee('id="agent-mic-bar"', false)
+        ->assertSee('id="agent-remote-bar"', false)
         ->assertSee('agentStartCommandCall', false)
         ->assertSee('agentToggleWalkieClip', false)
         ->assertSee('id="agent-sos-reply-box"', false)

@@ -126,11 +126,22 @@
                     <div id="agent-active-call-box" class="hidden" style="padding:12px;border-radius:16px;background:rgba(4,28,20,0.96);border:2px solid #22D3EE;box-shadow:0 12px 35px rgba(0,0,0,0.55);">
                         <div class="ag-between" style="gap:8px;">
                             <div>
-                                <div style="font-size:11px;font-weight:900;color:#22D3EE;">🔴 LIVE CALL &amp; GPS TRACKING ACTIVE</div>
-                                <div id="agent-call-status-sub" style="font-size:11px;color:#E4E4E7;margin-top:2px;">Connecting low-data voice line...</div>
+                                <div style="font-size:11px;font-weight:900;color:#22D3EE;">🔴 LIVE VOICE CALL &amp; GPS ACTIVE</div>
+                                <div id="agent-call-status-sub" style="font-size:11px;color:#E4E4E7;margin-top:2px;">Connecting Python low-data voice line...</div>
                             </div>
                             <span id="agent-call-timer" class="ag-pill ag-pill-green ag-mono" style="font-size:11px;">00:00</span>
                         </div>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;font-size:10px;">
+                            <div style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:6px 8px;">
+                                <div class="ag-between" style="color:#D4D4D8;font-weight:700;"><span>🎤 Your Mic</span><span id="agent-sent-cnt" class="ag-mono" style="color:#22E57A;">↑ 0</span></div>
+                                <div style="height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;margin-top:4px;"><div id="agent-mic-bar" style="height:100%;width:0%;background:#22E57A;transition:width 75ms;"></div></div>
+                            </div>
+                            <div style="background:rgba(0,0,0,0.45);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:6px 8px;">
+                                <div class="ag-between" style="color:#D4D4D8;font-weight:700;"><span>🔊 Command</span><span id="agent-recv-cnt" class="ag-mono" style="color:#22D3EE;">↓ 0</span></div>
+                                <div style="height:5px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;margin-top:4px;"><div id="agent-remote-bar" style="height:100%;width:0%;background:#22D3EE;transition:width 75ms;"></div></div>
+                            </div>
+                        </div>
+                        <div id="agent-call-mic-warn" class="hidden" style="margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(245,158,11,0.2);border:1px solid rgba(251,191,36,0.5);color:#FDE68A;font-size:11px;font-weight:700;"></div>
                         <div class="ag-wrap-row" style="gap:6px;margin-top:10px;">
                             <button type="button" id="agent-call-mute-btn" onclick="window.agentToggleCallMute()" class="ag-btn ag-btn-ghost" style="padding:8px 12px;font-size:11px;">🔇 Mute</button>
                             <button type="button" id="agent-call-walkie-btn" onclick="window.agentToggleWalkieClip()" class="ag-btn" style="background:rgba(245,158,11,0.22);border:1px solid rgba(251,191,36,0.5);color:#FDE68A;padding:8px 12px;font-size:11px;">📻 2G Voice Clip</button>
@@ -1615,7 +1626,7 @@
             }
         })();
     </script>
-    <script src="/js/agent-voice-dispatch.js?v=2"></script>
+    <script src="/js/agent-voice-dispatch.js?v=3"></script>
     <script>
         (function () {
             let latestUnreadMsgId = null;
@@ -1628,7 +1639,7 @@
                 role: 'AGENT',
                 getCsrf: () => (typeof window.getAgentPortalCsrf === 'function' ? window.getAgentPortalCsrf() : ''),
                 getCurrentGps: () => (typeof window.getAgentPortalGpsSnapshot === 'function' ? window.getAgentPortalGpsSnapshot() : null),
-                onCallChanged: ({ call, webRtcState, isMuted, durationText, isRecordingClip }) => {
+                onCallChanged: ({ call, webRtcState, isMuted, durationText, isRecordingClip, micLevel, remoteLevel, framesSent, framesReceived, micErrorMsg }) => {
                     const box = document.getElementById('agent-active-call-box');
                     const walkieMainBtn = document.getElementById('agent-walkie-btn');
                     const walkieBarBtn = document.getElementById('agent-call-walkie-btn');
@@ -1646,16 +1657,29 @@
                     box.classList.remove('hidden');
                     const timerEl = document.getElementById('agent-call-timer');
                     if (timerEl) timerEl.textContent = call.status === 'RINGING' ? 'RINGING...' : durationText;
+                    const micBar = document.getElementById('agent-mic-bar');
+                    const remBar = document.getElementById('agent-remote-bar');
+                    const sentEl = document.getElementById('agent-sent-cnt');
+                    const recvEl = document.getElementById('agent-recv-cnt');
+                    const warnEl = document.getElementById('agent-call-mic-warn');
+                    if (micBar) micBar.style.width = Math.min(100, micLevel || 0) + '%';
+                    if (remBar) remBar.style.width = Math.min(100, remoteLevel || 0) + '%';
+                    if (sentEl) sentEl.textContent = `↑ ${framesSent || 0}`;
+                    if (recvEl) recvEl.textContent = `↓ ${framesReceived || 0}`;
+                    if (warnEl) {
+                        if (micErrorMsg) { warnEl.textContent = '⚠️ ' + micErrorMsg; warnEl.classList.remove('hidden'); }
+                        else { warnEl.classList.add('hidden'); }
+                    }
                     const subEl = document.getElementById('agent-call-status-sub');
                     if (subEl) {
                         if (call.status === 'RINGING') {
                             subEl.textContent = 'Ringing Command Centre & sharing your live GPS...';
-                        } else if (webRtcState === 'CONNECTED') {
-                            subEl.textContent = '🟢 Live Low-Data Audio Connected • Streaming Live GPS every 6s';
-                        } else if (webRtcState === 'WALKIE_FALLBACK') {
-                            subEl.textContent = '📻 2G Walkie-Talkie Mode Active • Tap 2G Voice Clip to talk + Live GPS active';
+                        } else if (webRtcState === 'LIVE_PYTHON' || framesReceived > 0 || framesSent > 0) {
+                            subEl.textContent = '🟢 Live Interactive Voice Connected (8kHz) • Streaming GPS every 4s';
+                        } else if (webRtcState === 'MIC_BLOCKED') {
+                            subEl.textContent = '🔊 Listening Live (Allow Mic to speak) • Streaming GPS every 4s';
                         } else {
-                            subEl.textContent = '🔄 Connecting live audio + Streaming Live GPS every 6s...';
+                            subEl.textContent = '🔄 Opening live voice channel + Streaming GPS every 4s...';
                         }
                     }
                     const muteBtn = document.getElementById('agent-call-mute-btn');
@@ -1829,7 +1853,7 @@
                 setTimeout(async () => {
                     await window.pollAgentDispatch();
                     scheduleNextDispatchPoll();
-                }, fastMode ? 4000 : 6000);
+                }, fastMode ? 2000 : 2800);
             }
             window.pollAgentDispatch().finally(scheduleNextDispatchPoll);
         })();

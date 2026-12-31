@@ -99,4 +99,9 @@ return [
         'tiktok_token' => env('TIKTOK_ACCESS_TOKEN'),
     ],
 
+    'voice_relay' => [
+        'url'    => env('VOICE_RELAY_URL', 'http://127.0.0.1:8765'),
+        'secret' => env('VOICE_RELAY_SECRET', ''),
+    ],
+
 ];
