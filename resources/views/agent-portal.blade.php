@@ -1211,9 +1211,14 @@
                 lastHeartbeatAt = now;
                 await sampleBattery();
                 let pos = null;
-                if (force && isOnShift) {
+                if (lastLat == null || lastLng == null || (force && isOnShift)) {
                     pos = await grabSingleGps();
-                    if (pos) { lastLat = pos.lat; lastLng = pos.lng; lastAcc = pos.acc; }
+                    if (pos) {
+                        lastLat = pos.lat;
+                        lastLng = pos.lng;
+                        lastAcc = pos.acc;
+                        if (typeof updateShiftUi === 'function') updateShiftUi();
+                    }
                 }
                 try {
                     const res = await fetch('/api/agent/heartbeat', {

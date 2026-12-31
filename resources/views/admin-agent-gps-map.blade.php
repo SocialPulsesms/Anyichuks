@@ -838,8 +838,9 @@
                     const isFollowingThis = Number(followAgentId) === Number(a.id);
                     const cleanDigits = String(a.phone || '').replace(/\D+/g, '');
                     const intl = cleanDigits.startsWith('0') && cleanDigits.length === 11 ? '234' + cleanDigits.slice(1) : cleanDigits;
+                    const gpsPromptWa = encodeURIComponent(`Hello ${a.name}, your Anyichuks phone is online (${a.battery_pct ?? '--'}%) but GPS location is not turned on yet. Please open https://anyigaemeya.org/agent-portal and tap "Clock In & Start GPS" (and Allow Location) so your live pin shows on the map.`);
 
-                    return `<div class="p-3 rounded-2xl border ${a.sos_active ? 'border-rose-500 bg-rose-950/40' : (a.is_moving ? 'border-cyan-400/60 bg-cyan-950/25' : 'border-white/10 bg-white/[0.03]')} space-y-1.5">
+                    return `<div class="p-3 rounded-2xl border ${a.sos_active ? 'border-rose-500 bg-rose-950/40' : (a.is_moving ? 'border-cyan-400/60 bg-cyan-950/25' : (!hasCoords ? 'border-amber-400/40 bg-amber-950/15' : 'border-white/10 bg-white/[0.03]'))} space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-extrabold text-white truncate">${esc(a.name)}</span>
                             <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${pillCls}">${badgeLabel}</span>
@@ -849,6 +850,7 @@
                             <span class="font-mono-num shrink-0 ${a.battery_pct !== null && a.battery_pct <= 20 ? 'text-amber-300 font-black' : 'text-emerald-300'}">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}%</span>
                         </div>
                         ${a.is_moving ? `<div class="text-[10px] text-cyan-200 font-bold">📡 Moving ${esc(a.heading_cardinal || '')} (${a.movement_mode === 'MOVING_VEHICLE' ? 'Vehicle/Bike' : 'On Foot'}) • ${a.moved_meters || 0}m shift</div>` : ''}
+                        ${!hasCoords ? `<div class="p-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">⚠️ Phone online, waiting for GPS permission (agent has not tapped "Clock In &amp; Start GPS" yet).</div>` : ''}
                         ${a.assigned_polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">🗳️ ${esc(a.assigned_polling_unit)}</div>` : ''}
                         <div class="text-[10px] text-zinc-400">Live ping: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
@@ -857,6 +859,8 @@
                             ${hasCoords ? `<button type="button" onclick="window.toggleFollowAgent(${a.id})" class="px-2.5 py-1 rounded-lg ${isFollowingThis ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200'} text-[10px] font-black cursor-pointer">${isFollowingThis ? '🎯 Following' : '🎯 Follow'}</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof</button>` : ''}
+                            ${!hasCoords ? `<button type="button" onclick="window.openPhoneRecoveryHub('${a.device_platform === 'IOS' ? 'APPLE_FIND_MY' : 'GOOGLE_FIND_PHONE'}', ${a.id})" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[10px] font-black cursor-pointer">📍 Find / Pin Phone</button>` : ''}
+                            ${!hasCoords && intl.length >= 10 ? `<a href="https://wa.me/${intl}?text=${gpsPromptWa}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold">📲 Request GPS</a>` : ''}
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${intl.length >= 10 ? `<a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px] font-bold">💬 WA</a>` : ''}
                             ${a.sos_active ? `<button type="button" onclick="window.clearAgentSosAlert(${a.id})" class="ml-auto px-2 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer">✓ Clear SOS</button>` : ''}
