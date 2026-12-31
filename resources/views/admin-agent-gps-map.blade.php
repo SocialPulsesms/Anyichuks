@@ -105,9 +105,9 @@
                    class="px-3.5 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-extrabold transition shadow-lg">
                     📲 Android APK
                 </a>
-                <button type="button" onclick="window.refreshLiveAgentMap(true)"
-                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-extrabold cursor-pointer">
-                    🎯 Fit Live Pins
+                <button type="button" id="btn-fit-live" onclick="window.manualRefreshLiveMap(this)"
+                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 border border-white/15 text-white text-xs font-extrabold cursor-pointer transition-all">
+                    ↻ Sync &amp; Fit Live Pins
                 </button>
                 <button type="button" onclick="window.clearTrailOverlay()"
                     class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold cursor-pointer">
@@ -443,15 +443,17 @@
 
             window.refreshLiveAgentMap = async function (fitToPins = false) {
                 try {
-                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(currentRace)}`, {
+                    if (map && fitToPins) { try { map.invalidateSize(); } catch {} }
+                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(currentRace)}&_t=${Date.now()}`, {
                         headers: { Accept: 'application/json' },
+                        cache: 'no-store',
                     });
                     if (res.status === 403 || res.status === 401) {
                         window.location.href = '/war-room-login?next=' + encodeURIComponent('/admin/agent-gps-map');
-                        return;
+                        return false;
                     }
                     const d = await res.json();
-                    if (!d.success) return;
+                    if (!d.success) return false;
 
                     allAgents = d.agents || [];
                     const liveDevices = allAgents.filter(isLiveDevice);
@@ -472,7 +474,20 @@
 
                     const tsEl = document.getElementById('gps-last-updated');
                     if (tsEl) tsEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                } catch {}
+                    return true;
+                } catch {
+                    return false;
+                }
+            };
+
+            window.manualRefreshLiveMap = async function (btn) {
+                const el = btn || document.getElementById('btn-fit-live');
+                if (el) { el.disabled = true; el.textContent = '⟳ Syncing...'; }
+                const ok = await window.refreshLiveAgentMap(true);
+                if (el) {
+                    el.textContent = ok ? '✓ Synced Live' : '⚠ Retry';
+                    setTimeout(() => { el.textContent = '↻ Sync & Fit Live Pins'; el.disabled = false; }, 1500);
+                }
             };
 
             initMap();

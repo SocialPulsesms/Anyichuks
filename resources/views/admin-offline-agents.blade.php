@@ -108,9 +108,9 @@
                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition">
                     🍎 Apple Find My (iPhone Off)
                 </a>
-                <button type="button" onclick="window.refreshOfflineMap(true)"
-                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-extrabold cursor-pointer">
-                    🎯 Fit Last Pins
+                <button type="button" id="btn-fit-offline" onclick="window.manualRefreshOfflineMap(this)"
+                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 border border-white/15 text-white text-xs font-extrabold cursor-pointer transition-all">
+                    ↻ Sync &amp; Fit Last Pins
                 </button>
             </div>
         </header>
@@ -463,15 +463,17 @@
 
             window.refreshOfflineMap = async function (fitToPins = false) {
                 try {
-                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(currentRace)}`, {
+                    if (map && fitToPins) { try { map.invalidateSize(); } catch {} }
+                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(currentRace)}&_t=${Date.now()}`, {
                         headers: { Accept: 'application/json' },
+                        cache: 'no-store',
                     });
                     if (res.status === 403 || res.status === 401) {
                         window.location.href = '/war-room-login?next=' + encodeURIComponent('/admin/offline-agents');
-                        return;
+                        return false;
                     }
                     const d = await res.json();
-                    if (!d.success) return;
+                    if (!d.success) return false;
 
                     allAgents = d.agents || [];
                     const offline = allAgents.filter(isOfflineOrDark);
@@ -494,7 +496,20 @@
 
                     const tsEl = document.getElementById('off-last-updated');
                     if (tsEl) tsEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                } catch {}
+                    return true;
+                } catch {
+                    return false;
+                }
+            };
+
+            window.manualRefreshOfflineMap = async function (btn) {
+                const el = btn || document.getElementById('btn-fit-offline');
+                if (el) { el.disabled = true; el.textContent = '⟳ Syncing...'; }
+                const ok = await window.refreshOfflineMap(true);
+                if (el) {
+                    el.textContent = ok ? '✓ Synced' : '⚠ Retry';
+                    setTimeout(() => { el.textContent = '↻ Sync & Fit Last Pins'; el.disabled = false; }, 1500);
+                }
             };
 
             initMap();

@@ -107,8 +107,8 @@
                     <input type="checkbox" id="auto-refresh-toggle" checked class="accent-[#22E57A] cursor-pointer">
                     <span>Live 5s</span>
                 </label>
-                <button type="button" onclick="window.refreshWarRoom(true)"
-                    class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-xs font-bold text-white cursor-pointer">
+                <button type="button" id="btn-wr-sync" onclick="window.manualSyncWarRoom(this)"
+                    class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] active:scale-95 border border-white/10 text-xs font-bold text-white cursor-pointer transition-all">
                     ↻ Sync
                 </button>
                 <button type="button" onclick="window.exportWarRoomCsv()"
@@ -638,10 +638,18 @@
                         🔋 Low Bat: <span id="map-cnt-lowbat" class="text-amber-300">0</span> •
                         🚨 SOS: <span id="map-cnt-sos" class="text-rose-400">0</span>
                     </span>
-                    <button type="button" onclick="window.loadLiveAgentMap(true)"
-                        class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-xs font-bold text-white cursor-pointer">
+                    <button type="button" id="btn-map-refresh" onclick="window.manualRefreshAgentMap(this)"
+                        class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] active:scale-95 border border-white/15 text-xs font-bold text-white cursor-pointer transition-all">
                         ↻ Refresh Map
                     </button>
+                    <a href="/admin/agent-gps-map"
+                        class="px-3 py-1.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/40 text-[#22E57A] text-xs font-extrabold">
+                        🟢 Full Live Map
+                    </a>
+                    <a href="/admin/offline-agents"
+                        class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 text-xs font-extrabold">
+                        📵 Offline / Dead
+                    </a>
                     <a href="/download/agent-apk"
                         class="px-3 py-1.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold">
                         📲 Android APK
@@ -1282,10 +1290,13 @@
 
             window.refreshWarRoom = async function (forceDrillRefresh = false) {
                 try {
-                    const res = await fetch('/api/admin/war-room/state?race=' + encodeURIComponent(RACE), { headers: { Accept: 'application/json' } });
-                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                    const res = await fetch('/api/admin/war-room/state?race=' + encodeURIComponent(RACE) + '&_t=' + Date.now(), {
+                        headers: { Accept: 'application/json' },
+                        cache: 'no-store',
+                    });
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return false; }
                     const data = await res.json();
-                    if (data.status !== 'ok') return;
+                    if (data.status !== 'ok') return false;
                     lastState = data;
                     renderDecisionBanner(data);
                     renderPendingQueue(data.pending_queue || []);
@@ -1297,7 +1308,33 @@
                     } else if (forceDrillRefresh && drillLevel === 'PU' && drillLga && drillWard) {
                         window.openPuDrill(drillLga, drillWard);
                     }
-                } catch {}
+                    return true;
+                } catch {
+                    return false;
+                }
+            };
+
+            window.manualSyncWarRoom = async function (btn) {
+                const el = btn || document.getElementById('btn-wr-sync');
+                if (el) {
+                    el.disabled = true;
+                    el.textContent = '⟳ Syncing...';
+                }
+                const ok = await window.refreshWarRoom(true);
+                await Promise.allSettled([
+                    window.loadFieldReports ? window.loadFieldReports() : Promise.resolve(),
+                    window.loadLiveAgentMap ? window.loadLiveAgentMap(false) : Promise.resolve(),
+                ]);
+                if (el) {
+                    el.textContent = ok ? '✓ Synced' : '⚠ Retry Sync';
+                    el.classList.toggle('text-[#22E57A]', ok);
+                    el.classList.toggle('border-[#22E57A]/50', ok);
+                    setTimeout(() => {
+                        el.textContent = '↻ Sync';
+                        el.classList.remove('text-[#22E57A]', 'border-[#22E57A]/50');
+                        el.disabled = false;
+                    }, 1500);
+                }
             };
 
             window.aiScanQueuedSheet = async function (id, path) {
@@ -2301,14 +2338,18 @@
 
             window.loadLiveAgentMap = async function (fitToPins = false) {
                 const map = ensureAgentMap();
+                if (map && fitToPins) {
+                    try { map.invalidateSize(); } catch {}
+                }
                 const rosterEl = document.getElementById('live-map-roster');
                 try {
-                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(RACE)}`, {
+                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(RACE)}&_t=${Date.now()}`, {
                         headers: { Accept: 'application/json' },
+                        cache: 'no-store',
                     });
-                    if (res.status === 403) return;
+                    if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return null; }
                     const d = await res.json();
-                    if (!d.success) return;
+                    if (!d.success) return null;
 
                     const s = d.summary || {};
                     const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = fmt(v || 0); };
@@ -2347,14 +2388,18 @@
                         `);
                     });
 
-                    if (fitToPins && map && boundsPts.length > 0) {
-                        map.fitBounds(L.latLngBounds(boundsPts).pad(0.25), { maxZoom: 14 });
+                    if (fitToPins && map) {
+                        if (boundsPts.length > 0) {
+                            map.fitBounds(L.latLngBounds(boundsPts).pad(0.25), { maxZoom: 14 });
+                        } else {
+                            map.setView(IS_OHANIVO ? [6.048, 7.775] : [6.2649, 8.1137], IS_OHANIVO ? 11 : 10);
+                        }
                     }
 
-                    if (!rosterEl) return;
+                    if (!rosterEl) return s;
                     if (!agents.length) {
                         rosterEl.innerHTML = '<div class="text-center py-8 text-xs text-zinc-400">No accredited agents yet. Click <strong class="text-white">Manage Agents</strong> to add field agents.</div>';
-                        return;
+                        return s;
                     }
 
                     rosterEl.innerHTML = agents.map((a) => {
@@ -2390,7 +2435,29 @@
                             </div>
                         </div>`;
                     }).join('');
-                } catch {}
+                    return s;
+                } catch {
+                    return null;
+                }
+            };
+
+            window.manualRefreshAgentMap = async function (btn) {
+                const el = btn || document.getElementById('btn-map-refresh');
+                if (el) {
+                    el.disabled = true;
+                    el.textContent = '⟳ Refreshing...';
+                }
+                const summary = await window.loadLiveAgentMap(true);
+                if (el) {
+                    el.textContent = summary ? `✓ Updated (${summary.online || 0} live)` : '⚠ Retry Map';
+                    el.classList.toggle('text-[#22E57A]', Boolean(summary));
+                    el.classList.toggle('border-[#22E57A]/50', Boolean(summary));
+                    setTimeout(() => {
+                        el.textContent = '↻ Refresh Map';
+                        el.classList.remove('text-[#22E57A]', 'border-[#22E57A]/50');
+                        el.disabled = false;
+                    }, 1800);
+                }
             };
 
             window.refreshWarRoom(false);
