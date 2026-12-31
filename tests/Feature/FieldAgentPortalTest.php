@@ -641,11 +641,22 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         ->assertSee('/download/iphone-app', false)
         ->assertSee('openIosInstallModal', false);
 
-    // 10. Dedicated /admin/agent-gps-map (Live) & /admin/offline-agents (Offline/Dead Phones) enforce auth, zero CARTO API-key tiles, and sidebar renders across ALL Admin panels
+    // 10. Dedicated /admin/agent-gps-map (Live) & /admin/offline-agents (Offline/Dead Phones) enforce auth, zero CARTO API-key tiles, in-dashboard road navigation arrows, and sidebar renders across ALL Admin panels
+    expect(file_exists(public_path('js/agent-navigator.js')))->toBeTrue();
     $this->get('/admin/agent-gps-map')->assertRedirect('/war-room-login?next=' . urlencode('/admin/agent-gps-map'));
     $this->get('/admin/offline-agents')->assertRedirect('/war-room-login?next=' . urlencode('/admin/offline-agents'));
 
     $adminSession = ['war_room_logged_in' => true, 'admin_logged_in' => true];
+    foreach (['/admin/agent-gps-map', '/admin/offline-agents'] as $navPath) {
+        $this->withSession($adminSession)
+            ->get($navPath)
+            ->assertStatus(200)
+            ->assertSee('/js/agent-navigator.js', false)
+            ->assertSee('id="nav-guidance-panel"', false)
+            ->assertSee('window.navigateToAgent', false)
+            ->assertDontSee('href="https://maps.google.com', false);
+    }
+
     foreach ([
         '/admin/war-room',
         '/admin/ohanivo-war-room',

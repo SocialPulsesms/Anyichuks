@@ -10,6 +10,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="{{ asset('js/agent-navigator.js') }}?v=1"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -173,6 +174,7 @@
         <!-- Main Live Map + Active Devices Roster -->
         <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div class="xl:col-span-8 glass-panel rounded-3xl p-3 space-y-2.5">
+                <div id="nav-guidance-panel" class="hidden rounded-2xl p-3.5 bg-gradient-to-r from-[#071D2A] via-[#07261A] to-[#081520] border border-sky-400/50 shadow-xl"></div>
                 <div id="trail-banner" class="hidden px-3.5 py-2 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/35 flex items-center justify-between gap-2 text-xs">
                     <span id="trail-banner-text" class="font-bold text-[#22E57A]">Showing breadcrumb trail...</span>
                     <button type="button" onclick="window.clearTrailOverlay()" class="px-2 py-0.5 rounded-lg bg-black/40 text-white text-[11px] font-bold cursor-pointer">✕ Close Trail</button>
@@ -261,6 +263,28 @@
             let markersLayer = null;
             let trailLayer = null;
             let hasFittedOnce = false;
+            let navigatorEngine = null;
+
+            window.navigateToAgent = function (agentId) {
+                initMap();
+                const a = allAgents.find((x) => Number(x.id) === Number(agentId));
+                if (!a || a.lat == null || a.lng == null) return;
+                if (!navigatorEngine && window.createAgentNavigator) {
+                    navigatorEngine = window.createAgentNavigator({
+                        getMap: () => map,
+                        panelId: 'nav-guidance-panel',
+                        accentHex: '#38BDF8',
+                    });
+                }
+                navigatorEngine?.navigateTo({
+                    id: a.id,
+                    name: a.name,
+                    code: a.agent_code,
+                    lat: a.lat,
+                    lng: a.lng,
+                    isOnline: isLiveDevice(a),
+                });
+            };
             let inspectorLat = null;
             let inspectorLng = null;
             let inspectorLayer = 'h';
@@ -291,6 +315,8 @@
                             Assigned Post: <strong class="text-white">${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}${a.assigned_polling_unit ? ' • ' + esc(a.assigned_polling_unit) : ''}</strong>
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" onclick="window.closePinInspector(); window.navigateToAgent(${a.id});"
+                                class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[11px] font-black cursor-pointer">🧭 Navigate Arrow</button>
                             <button type="button" onclick="window.closePinInspector(); window.setMapMode('satellite'); window.focusAgentAndTrail(${a.id}, ${lat}, ${lng});"
                                 class="px-3 py-1.5 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-[11px] font-black cursor-pointer">🗺️ Show Trail on Main Map</button>
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold">📞 Call Agent</a>` : ''}
@@ -559,6 +585,7 @@
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${agent.id}, ${agent.lat}, ${agent.lng})" class="px-3 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">🎯 Zoom Pin &amp; Trail</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] text-xs font-black cursor-pointer">🧭 Navigate Arrow</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-extrabold cursor-pointer">🛰️ Satellite Roof View</button>` : ''}
                             ${!online ? `<a href="https://www.google.com/android/find" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">🤖 Find Hub (Android Off)</a>` : ''}
                             ${!online ? `<a href="https://www.icloud.com/find" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">🍎 Find My (iPhone Off)</a>` : ''}
@@ -630,8 +657,9 @@
                             <div style="font-size:11px;color:#D4D4D8;margin-top:4px;">📍 ${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}${a.assigned_polling_unit ? '<br>' + esc(a.assigned_polling_unit) : ''}</div>
                             <div style="font-size:11px;color:#E4E4E7;margin-top:4px;">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}% • Seen ${esc(a.last_seen_ago)}</div>
                             <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
-                                <button type="button" onclick="window.openPinInspector(${a.id})" style="padding:5px 9px;border-radius:8px;background:#22E57A;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">🛰️ Satellite Roof View</button>
-                                <button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" style="padding:5px 9px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;font-weight:800;font-size:11px;border:none;cursor:pointer;">🗺️ Draw Trail</button>
+                                <button type="button" onclick="window.navigateToAgent(${a.id})" style="padding:5px 9px;border-radius:8px;background:#38BDF8;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">🧭 Navigate Arrow</button>
+                                <button type="button" onclick="window.openPinInspector(${a.id})" style="padding:5px 9px;border-radius:8px;background:#22E57A;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">🛰️ Roof View</button>
+                                <button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" style="padding:5px 9px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;font-weight:800;font-size:11px;border:none;cursor:pointer;">🗺️ Trail</button>
                             </div>
                             ${a.sos_active ? `<div style="margin-top:6px;padding:6px;border-radius:8px;background:rgba(244,63,94,0.25);border:1px solid rgba(244,63,94,0.6);color:#FECDD3;font-weight:800;font-size:11px;">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')}</div>` : ''}
                         </div>
@@ -684,6 +712,7 @@
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail &amp; Pin</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${a.id})" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[10px] font-black cursor-pointer">🧭 Navigate</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof View</button>` : ''}
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${intl.length >= 10 ? `<a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px] font-bold">💬 WA</a>` : ''}
@@ -723,6 +752,7 @@
                         hasFittedOnce = true;
                     }
                     window.renderFilteredAgents(shouldFit);
+                    navigatorEngine?.updateTargetIfActive(allAgents);
 
                     const tsEl = document.getElementById('gps-last-updated');
                     if (tsEl) tsEl.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
