@@ -1731,6 +1731,85 @@ class FieldAgentPortalController extends Controller
         ]);
     }
 
+    /**
+     * Serve an Apple iOS Web Clip Configuration Profile (.mobileconfig).
+     * When tapped on an iPhone in Safari, iOS downloads the profile and installs a
+     * full-screen standalone "Anyichuks Agent" app icon directly onto the iPhone Home Screen.
+     */
+    public function downloadIphoneProfile()
+    {
+        $iconPath = public_path('images/apple-touch-icon.png');
+        if (!is_file($iconPath)) {
+            $iconPath = public_path('images/favicon.jpg');
+        }
+        $iconXml = '';
+        if (is_file($iconPath)) {
+            $b64 = chunk_split(base64_encode((string) file_get_contents($iconPath)), 76, "\n");
+            $iconXml = "\t\t\t<key>Icon</key>\n\t\t\t<data>\n" . trim($b64) . "\n\t\t\t</data>\n";
+        }
+
+        $targetUrl = htmlspecialchars(url('/agent-login'), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+
+        $xml = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>FullScreen</key>
+			<true/>
+{$iconXml}			<key>IsRemovable</key>
+			<true/>
+			<key>Label</key>
+			<string>Anyichuks Agent</string>
+			<key>PayloadDescription</key>
+			<string>Adds the official Anyi Ga Emeya 2027 Field Agent App icon directly to your iPhone Home Screen.</string>
+			<key>PayloadDisplayName</key>
+			<string>Anyichuks Agent App</string>
+			<key>PayloadIdentifier</key>
+			<string>org.anyigaemeya.agent.webclip</string>
+			<key>PayloadType</key>
+			<string>com.apple.webClip.managed</string>
+			<key>PayloadUUID</key>
+			<string>A2027001-EB01-4F27-9A11-000000000002</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>Precomposed</key>
+			<true/>
+			<key>URL</key>
+			<string>{$targetUrl}</string>
+		</dict>
+	</array>
+	<key>PayloadDescription</key>
+	<string>Official Anyi Ga Emeya 2027 Field Agent App for Ebonyi State &amp; Ohanivo. Installs the full-screen app icon directly onto your iPhone Home Screen.</string>
+	<key>PayloadDisplayName</key>
+	<string>Anyichuks 2027 Field Agent App</string>
+	<key>PayloadIdentifier</key>
+	<string>org.anyigaemeya.agent.profile</string>
+	<key>PayloadOrganization</key>
+	<string>Anyi Ga Emeya 2027 Campaign</string>
+	<key>PayloadRemovalDisallowed</key>
+	<false/>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadUUID</key>
+	<string>A2027001-EB01-4F27-9A11-000000000001</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+</dict>
+</plist>
+XML;
+
+        return response($xml, 200, [
+            'Content-Type'           => 'application/x-apple-aspen-config',
+            'Content-Disposition'    => 'attachment; filename="AnyichuksAgent-iPhone.mobileconfig"',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control'          => 'no-store, no-cache, must-revalidate',
+        ]);
+    }
+
     private function cleanupDir(string $dir): void
     {
         if (!is_dir($dir)) {

@@ -4,9 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="theme-color" content="#050B08">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Anyichuks Agent">
     <meta name="robots" content="noindex, nofollow">
     <title>Field Agent Portal — Igboke (Ohanivo) &amp; Anyichuks (Ebonyi 2027)</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
     <link rel="manifest" href="/agent-manifest.json">
     <link rel="stylesheet" href="{{ asset('css/agent-lite.css') }}?v=1">
 </head>

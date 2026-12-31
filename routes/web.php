@@ -332,6 +332,7 @@ Route::post('/agent-login', [FieldAgentPortalController::class, 'login'])->middl
 Route::post('/agent-logout', [FieldAgentPortalController::class, 'logout']);
 Route::get('/agent-portal', [FieldAgentPortalController::class, 'portal']);
 Route::get('/download/agent-apk', [FieldAgentPortalController::class, 'downloadAndroidApk']);
+Route::get('/download/iphone-app', [FieldAgentPortalController::class, 'downloadIphoneProfile']);
 Route::post('/api/agent/mobile-login', [FieldAgentPortalController::class, 'mobileLogin'])->middleware('throttle:15,1,agent_mobile_login');
 Route::get('/api/agent/csrf-token', [FieldAgentPortalController::class, 'csrfToken']);
 Route::post('/api/agent/shift', [FieldAgentPortalController::class, 'updateShift'])->middleware('throttle:60,1,agent_shift');

@@ -624,9 +624,9 @@
                         <span>🍎</span><span>iPhone App</span>
                     </a>
                 @else
-                    <button type="button" onclick="window.closeMobileNav(); window.openIosInstallModal();" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition-all cursor-pointer">
+                    <a href="/download/iphone-app" onclick="window.closeMobileNav(); setTimeout(window.openIosInstallModal, 350);" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition-all">
                         <span>🍎</span><span>iPhone App</span>
-                    </button>
+                    </a>
                 @endif
             </div>
 
@@ -925,16 +925,16 @@
                                     </span>
                                 </a>
                             @else
-                                <button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.openIosInstallModal();"
+                                <a href="/download/iphone-app" onclick="event.stopPropagation(); setTimeout(window.openIosInstallModal, 350);"
                                     class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-zinc-100 active:scale-[0.98] text-black font-extrabold text-xs transition shadow-lg cursor-pointer">
                                     <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                         <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
                                     </svg>
                                     <span class="leading-tight text-left">
-                                        <span class="block text-[9px] uppercase tracking-wider opacity-70 font-black">Install iOS</span>
+                                        <span class="block text-[9px] uppercase tracking-wider opacity-70 font-black">Download iOS</span>
                                         <span class="block text-xs font-black">iPhone App</span>
                                     </span>
-                                </button>
+                                </a>
                             @endif
                         </div>
                         <div class="mt-2 flex items-center justify-between text-[10px] text-zinc-300/90">
@@ -3337,9 +3337,9 @@
         <div class="w-full max-w-md rounded-3xl bg-[#06160F] border border-[#22E57A]/40 p-5 sm:p-6 shadow-2xl space-y-4 text-left">
             <div class="flex items-start justify-between gap-3">
                 <div>
-                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black uppercase tracking-widest text-amber-300">iPhone / iOS Install</span>
-                    <h3 class="text-lg font-black text-white mt-1">Install Anyichuks App on iPhone</h3>
-                    <p class="text-xs text-zinc-300 mt-0.5">Works offline in villages, submits Form EC8A &amp; tracks safety GPS — zero App Store delay.</p>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-[#22E57A]/20 border border-[#22E57A]/40 text-[10px] font-black uppercase tracking-widest text-[#22E57A]">✓ iPhone App Profile Downloading</span>
+                    <h3 class="text-lg font-black text-white mt-1">Add Anyichuks App to iPhone Home Screen</h3>
+                    <p class="text-xs text-zinc-300 mt-0.5">Your iPhone Home Screen App Profile (<code class="text-amber-300">AnyichuksAgent-iPhone.mobileconfig</code>) is downloading now.</p>
                 </div>
                 <button type="button" onclick="window.closeIosInstallModal()"
                     class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer shrink-0">✕</button>
@@ -3348,26 +3348,30 @@
             <ol class="space-y-2.5 text-xs text-zinc-200">
                 <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <span class="w-5 h-5 rounded-full bg-[#22E57A] text-[#04120B] font-black text-[11px] flex items-center justify-center shrink-0">1</span>
-                    <span>Tap <strong>Open iPhone App</strong> below in <strong>Safari</strong> and sign in with your Phone &amp; 6-Digit Agent PIN.</span>
+                    <span>Tap <strong>Allow</strong> when Safari asks to download the app profile, then tap <strong>Close</strong>.</span>
                 </li>
                 <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <span class="w-5 h-5 rounded-full bg-[#22E57A] text-[#04120B] font-black text-[11px] flex items-center justify-center shrink-0">2</span>
-                    <span>Tap Safari's <strong>Share button (⬆)</strong> at the bottom of your screen, then scroll down and tap <strong>"Add to Home Screen"</strong>.</span>
+                    <span>Open iPhone <strong>Settings → Profile Downloaded</strong> (at the top) → tap <strong>Install</strong> → enter passcode → tap <strong>Install</strong>.</span>
                 </li>
                 <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <span class="w-5 h-5 rounded-full bg-[#22E57A] text-[#04120B] font-black text-[11px] flex items-center justify-center shrink-0">3</span>
-                    <span>Open <strong>Anyichuks Agent</strong> from your Home Screen and tap <strong>Clock In &amp; Start GPS</strong> (also turn on <em>Find My iPhone → Find My network</em> for dead-battery recovery).</span>
+                    <span>The full-screen <strong>Anyichuks Agent</strong> app icon is now on your Home Screen! Open it, sign in with Phone &amp; 6-Digit PIN, and tap <strong>Clock In GPS</strong>.</span>
                 </li>
             </ol>
 
+            <div class="text-[11px] text-zinc-400 px-1">
+                Prefer Safari shortcut instead? Tap <strong>Open Web App</strong> → Safari <strong>Share (⬆)</strong> → <strong>Add to Home Screen</strong>.
+            </div>
+
             <div class="flex flex-col sm:flex-row gap-2 pt-1">
-                <a href="/agent-login"
+                <a href="/download/iphone-app"
                     class="flex-1 text-center px-4 py-3 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] font-black text-xs transition shadow-lg">
-                    🍎 Open iPhone App Now →
+                    ⬇ Download iPhone App Again
                 </a>
-                <a href="/download/agent-apk"
-                    class="text-center px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-200 font-bold text-xs transition">
-                    On Android? Download APK
+                <a href="/agent-login"
+                    class="text-center px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs transition">
+                    Open Web App →
                 </a>
             </div>
         </div>
