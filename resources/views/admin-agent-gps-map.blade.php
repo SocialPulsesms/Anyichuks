@@ -167,6 +167,9 @@
             </div>
         </section>
 
+        <!-- Direct Single-Agent Pinpoint Spotlight (Shown when clicking "Track Agent" from dashboard) -->
+        <section id="direct-agent-spotlight" class="hidden rounded-3xl p-4 sm:p-5 bg-gradient-to-r from-[#072617] via-[#061B12] to-[#0B1218] border-2 border-[#22E57A]/60 shadow-2xl space-y-3"></section>
+
         <!-- Main Live Map + Active Devices Roster -->
         <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
             <div class="xl:col-span-8 glass-panel rounded-3xl p-3 space-y-2.5">
@@ -205,6 +208,9 @@
     <script>
         (function () {
             const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+            const URL_PARAMS = new URLSearchParams(window.location.search);
+            let focusedAgentId = URL_PARAMS.get('agent') ? Number(URL_PARAMS.get('agent')) : null;
+            let focusedAgentBootstrapped = false;
             let currentRace = 'ALL';
             let currentStatus = 'LIVE_ALL';
             let currentMapMode = 'street';
@@ -342,8 +348,85 @@
                 return Boolean(a.is_online) || (Boolean(a.sos_active) && a.minutes_since_seen !== null && a.minutes_since_seen <= 30);
             }
 
+            window.clearFocusedAgent = function () {
+                focusedAgentId = null;
+                focusedAgentBootstrapped = false;
+                document.getElementById('direct-agent-spotlight')?.classList.add('hidden');
+                window.clearTrailOverlay();
+                const u = new URL(window.location.href);
+                u.searchParams.delete('agent');
+                window.history.replaceState({}, '', u.toString());
+                window.renderFilteredAgents(true);
+            };
+
+            function renderDirectAgentSpotlight(agent) {
+                const box = document.getElementById('direct-agent-spotlight');
+                if (!box) return;
+                if (!focusedAgentId) {
+                    box.classList.add('hidden');
+                    return;
+                }
+                if (!agent) {
+                    box.classList.remove('hidden');
+                    box.innerHTML = `<div class="flex items-center justify-between gap-3 flex-wrap">
+                        <div class="text-xs text-rose-200 font-bold">⚠️ Registered agent #${focusedAgentId} was not found or is suspended.</div>
+                        <button type="button" onclick="window.clearFocusedAgent()" class="px-3 py-1.5 rounded-xl bg-white/10 text-white text-xs font-bold cursor-pointer">Show All Agents</button>
+                    </div>`;
+                    return;
+                }
+
+                const online = isLiveDevice(agent);
+                const hasCoords = agent.lat != null && agent.lng != null;
+                const cleanDigits = String(agent.phone || '').replace(/\D+/g, '');
+                const intl = cleanDigits.startsWith('0') && cleanDigits.length === 11 ? '234' + cleanDigits.slice(1) : cleanDigits;
+                const waSetupMsg = encodeURIComponent(`Hi ${agent.name} (${agent.agent_code}), please install the Anyichuks Agent App at ${window.location.origin}/download/agent-apk, sign in with your Phone & 6-Digit PIN, tap "Clock In GPS" and allow location "All the time" so the War Room can track your safety.`);
+                const smsCheckMsg = encodeURIComponent(`WAR ROOM CHECK-IN (${agent.agent_code}): Please confirm your Polling Unit status or plug in power bank.`);
+
+                const stateBadge = agent.sos_active
+                    ? '<span class="px-2.5 py-1 rounded-full bg-rose-600 text-white text-[10px] font-black animate-pulse">🚨 ACTIVE PANIC SOS</span>'
+                    : (online
+                        ? '<span class="px-2.5 py-1 rounded-full bg-[#22E57A]/20 border border-[#22E57A]/50 text-[#22E57A] text-[10px] font-black">🟢 PHONE ON — LIVE TRACKING</span>'
+                        : (agent.likely_dead_battery
+                            ? '<span class="px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/50 text-amber-200 text-[10px] font-black">🪫 PHONE LIKELY DEAD — LAST KNOWN PIN</span>'
+                            : '<span class="px-2.5 py-1 rounded-full bg-rose-500/25 border border-rose-500/50 text-rose-200 text-[10px] font-black">📵 PHONE OFFLINE / DARK — LAST KNOWN PIN</span>'));
+
+                box.classList.remove('hidden');
+                box.innerHTML = `
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-[10px] font-black uppercase tracking-widest text-[#22E57A]">🎯 DIRECT AGENT PINPOINT</span>
+                                ${stateBadge}
+                            </div>
+                            <div class="text-lg sm:text-xl font-black text-white">
+                                ${esc(agent.name)} <span class="text-xs font-mono-num text-emerald-300 font-bold">(${esc(agent.agent_code)})</span>
+                            </div>
+                            <div class="text-xs text-zinc-300 flex items-center gap-3 flex-wrap">
+                                <span>📍 ${esc(agent.assigned_lga || 'Ebonyi')}${agent.assigned_ward ? ' • ' + esc(agent.assigned_ward) : ''}${agent.assigned_polling_unit ? ' • ' + esc(agent.assigned_polling_unit) : ''}</span>
+                                <span class="font-mono-num">${agent.is_charging ? '⚡' : '🔋'} ${agent.battery_pct ?? '--'}%</span>
+                                <span>Last seen: <strong class="text-white">${esc(agent.last_seen_ago)}</strong></span>
+                                ${hasCoords ? `<span class="font-mono-num text-[#22E57A]">GPS: ${Number(agent.lat).toFixed(5)}, ${Number(agent.lng).toFixed(5)}</span>` : '<span class="text-amber-300 font-bold">No GPS ping recorded yet</span>'}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${agent.id}, ${agent.lat}, ${agent.lng})" class="px-3 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">🎯 Zoom Pin &amp; Trail</button>` : ''}
+                            ${hasCoords ? `<a href="https://maps.google.com/?q=${agent.lat},${agent.lng}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-extrabold">📍 Google Maps Pin</a>` : ''}
+                            ${!online ? `<a href="https://www.google.com/android/find" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">🤖 Find Hub (Android Off)</a>` : ''}
+                            ${!online ? `<a href="https://www.icloud.com/find" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">🍎 Find My (iPhone Off)</a>` : ''}
+                            ${agent.phone ? `<a href="tel:${esc(agent.phone)}" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">📞 Call</a>` : ''}
+                            ${agent.phone ? `<a href="sms:${esc(agent.phone)}?&body=${smsCheckMsg}" class="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 text-xs font-bold">📩 2G SMS</a>` : ''}
+                            ${!hasCoords && intl.length >= 10 ? `<a href="https://wa.me/${intl}?text=${waSetupMsg}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-[#22E57A]/20 border border-[#22E57A]/50 text-[#22E57A] text-xs font-extrabold">📲 Send App Setup via WA</a>` : ''}
+                            <button type="button" onclick="window.clearFocusedAgent()" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/15 text-zinc-300 text-xs font-bold cursor-pointer">✕ All Agents</button>
+                        </div>
+                    </div>
+                `;
+            }
+
             window.renderFilteredAgents = function (fitToPins = false) {
                 initMap();
+                const focusedAgent = focusedAgentId ? allAgents.find((x) => Number(x.id) === focusedAgentId) : null;
+                renderDirectAgentSpotlight(focusedAgent);
+
                 const q = (document.getElementById('agent-search-input')?.value || '').trim().toLowerCase();
                 const liveOnly = allAgents.filter(isLiveDevice);
 
@@ -357,6 +440,12 @@
                     return true;
                 });
 
+                // Always include directly tracked agent on the map even if their phone is currently offline/dead!
+                const mapList = [...filtered];
+                if (focusedAgent && !mapList.some((x) => Number(x.id) === Number(focusedAgent.id))) {
+                    mapList.unshift(focusedAgent);
+                }
+
                 const countSub = document.getElementById('roster-count-sub');
                 if (countSub) {
                     countSub.textContent = `${filtered.length} active online device(s) reporting live`;
@@ -364,34 +453,45 @@
 
                 if (markersLayer) markersLayer.clearLayers();
                 const boundsPts = [];
+                let focusedMarker = null;
 
-                filtered.forEach((a) => {
+                mapList.forEach((a) => {
                     if (a.lat == null || a.lng == null || !markersLayer) return;
+                    const isFocused = focusedAgentId && Number(a.id) === focusedAgentId;
                     boundsPts.push([a.lat, a.lng]);
+                    const online = isLiveDevice(a);
                     const color = a.sos_active
                         ? '#F43F5E'
-                        : (a.battery_pct != null && a.battery_pct <= 20 ? '#FBBF24' : '#22E57A');
+                        : (!online
+                            ? (a.likely_dead_battery ? '#FBBF24' : '#FB7185')
+                            : (a.battery_pct != null && a.battery_pct <= 20 ? '#FBBF24' : '#22E57A'));
 
                     const marker = L.circleMarker([a.lat, a.lng], {
-                        radius: a.sos_active ? 12 : 9,
+                        radius: (a.sos_active || isFocused) ? 13 : 9,
                         color: '#FFFFFF',
-                        weight: 2.5,
+                        weight: isFocused ? 3.5 : 2.5,
                         fillColor: color,
-                        fillOpacity: 0.95,
+                        fillOpacity: 0.96,
                     }).addTo(markersLayer);
 
                     marker.bindPopup(`
-                        <div style="min-width:210px;font-family:Inter,sans-serif;">
+                        <div style="min-width:215px;font-family:Inter,sans-serif;">
                             <div style="font-weight:900;font-size:13px;color:#fff;">${esc(a.name)}</div>
-                            <div style="font-size:11px;color:#22E57A;font-weight:700;">${esc(a.agent_code)} • LIVE (${esc(a.status)})</div>
+                            <div style="font-size:11px;color:${online ? '#22E57A' : '#FDA4AF'};font-weight:800;">${esc(a.agent_code)} • ${online ? '🟢 LIVE' : '📵 OFFLINE / LAST PIN'} (${esc(a.status)})</div>
                             <div style="font-size:11px;color:#D4D4D8;margin-top:4px;">📍 ${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}${a.assigned_polling_unit ? '<br>' + esc(a.assigned_polling_unit) : ''}</div>
                             <div style="font-size:11px;color:#E4E4E7;margin-top:4px;">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}% • Seen ${esc(a.last_seen_ago)}</div>
+                            <div style="margin-top:6px;"><a href="https://maps.google.com/?q=${a.lat},${a.lng}" target="_blank" rel="noopener" style="color:#38BDF8;font-weight:800;font-size:11px;text-decoration:underline;">Open Exact Pin in Google Maps →</a></div>
                             ${a.sos_active ? `<div style="margin-top:6px;padding:6px;border-radius:8px;background:rgba(244,63,94,0.25);border:1px solid rgba(244,63,94,0.6);color:#FECDD3;font-weight:800;font-size:11px;">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')}</div>` : ''}
                         </div>
                     `);
+                    if (isFocused) focusedMarker = marker;
                 });
 
-                if (fitToPins && map && boundsPts.length > 0) {
+                if (focusedAgent && focusedAgent.lat != null && focusedAgent.lng != null && !focusedAgentBootstrapped) {
+                    focusedAgentBootstrapped = true;
+                    window.focusAgentAndTrail(focusedAgent.id, focusedAgent.lat, focusedAgent.lng);
+                    if (focusedMarker) focusedMarker.openPopup();
+                } else if (fitToPins && map && boundsPts.length > 0 && !focusedAgentId) {
                     map.fitBounds(L.latLngBounds(boundsPts).pad(0.25), { maxZoom: 14 });
                 }
 

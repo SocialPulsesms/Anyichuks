@@ -43,8 +43,10 @@ import java.util.concurrent.Executors;
 public class LocationTrackingService extends Service implements LocationListener {
     public static final String BASE_URL = "https://anyigaemeya.org";
     public static final String PREFS = "anyichuks_agent_prefs";
-    private static final String CHANNEL_ID = "anyichuks_shift_tracking";
+    public static final String ACTION_RESTORE_NOTIF = "org.anyigaemeya.agent.RESTORE_NOTIF";
+    private static final String CHANNEL_ID = "anyichuks_shift_tracking_v2";
     private static final int NOTIF_ID = 2027;
+    private String lastNotifText = "Active Election Shift • Safety GPS Tracking ON";
 
     private LocationManager locationManager;
     private OfflinePingDb db;
@@ -71,7 +73,25 @@ public class LocationTrackingService extends Service implements LocationListener
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        Notification notif = buildNotification("Active Election Shift • Safety GPS Tracking ON");
+        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (intent != null && ACTION_RESTORE_NOTIF.equals(intent.getAction())) {
+            // User swiped the persistent notification on Android 14+ -> immediately restore foreground notification while shift is active!
+            if (sp.getBoolean("is_on_shift", false)) {
+                Notification restored = buildNotification(lastNotifText);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(NOTIF_ID, restored, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+                } else {
+                    startForeground(NOTIF_ID, restored);
+                }
+                return START_STICKY;
+            } else {
+                stopSelf();
+                return START_NOT_STICKY;
+            }
+        }
+        int[] bat = readBattery(this);
+        lastNotifText = "Active Election Shift • GPS ON • Bat " + bat[0] + "% • Queued: " + db.countQueued();
+        Notification notif = buildNotification(lastNotifText);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         } else {
@@ -201,25 +221,52 @@ public class LocationTrackingService extends Service implements LocationListener
 
     private void createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Election Shift Safety Tracking", NotificationManager.IMPORTANCE_LOW);
-            ch.setDescription("Keeps safety GPS active while on Election Day shift.");
+            // IMPORTANCE_DEFAULT (silent, no beep) keeps notification expanded & non-minimized at top of shade and lock screen!
+            NotificationChannel ch = new NotificationChannel(CHANNEL_ID, "Election Shift Safety Tracking (Active)", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("Persistent non-minimizable status bar alert while on Election Day shift.");
+            ch.setSound(null, null);
+            ch.enableVibration(false);
+            ch.setShowBadge(true);
+            ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.createNotificationChannel(ch);
         }
     }
 
     private Notification buildNotification(String text) {
+        lastNotifText = text;
         Intent i = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
+        // If swiped away on Android 14+, immediately re-post while shift is active
+        Intent restoreIntent = new Intent(this, LocationTrackingService.class);
+        restoreIntent.setAction(ACTION_RESTORE_NOTIF);
+        PendingIntent deletePi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ? PendingIntent.getForegroundService(this, 2028, restoreIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                : PendingIntent.getService(this, 2028, restoreIntent, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
         Notification.Builder b = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(this, CHANNEL_ID)
                 : new Notification.Builder(this);
-        return b.setContentTitle("Anyichuks Field Agent")
+        b.setContentTitle("🛡️ Anyichuks Agent — LIVE SHIFT ACTIVE")
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setOngoing(true)
+                .setAutoCancel(false)
+                .setOnlyAlertOnce(true)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setCategory(Notification.CATEGORY_SERVICE)
                 .setContentIntent(pi)
-                .build();
+                .setDeleteIntent(deletePi);
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            b.setPriority(Notification.PRIORITY_HIGH);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
+        }
+        Notification n = b.build();
+        n.flags |= Notification.FLAG_NO_CLEAR | Notification.FLAG_ONGOING_EVENT;
+        return n;
     }
 
     private void updateNotifText(String text) {

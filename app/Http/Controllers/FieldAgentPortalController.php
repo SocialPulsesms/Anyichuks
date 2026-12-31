@@ -861,13 +861,15 @@ class FieldAgentPortalController extends Controller
             ? "\nAssigned Post: " . trim($agent->assigned_lga . ($agent->assigned_ward ? ' • ' . $agent->assigned_ward : '') . ($agent->assigned_polling_unit ? ' • ' . $agent->assigned_polling_unit : ''))
             : '';
 
+        $apkUrl = url('/download/agent-apk');
         $whatsappMessage = "{$header}\n"
             . "Name: {$agent->name}\n"
             . "Agent ID: {$agent->agent_code}{$locLine}\n"
-            . "Login Link: {$loginUrl}\n"
+            . "Android App (Recommended): {$apkUrl}\n"
+            . "Web Portal (iPhone/Browser): {$loginUrl}\n"
             . "Phone: {$agent->phone}\n"
             . "6-Digit PIN: {$plainPin}\n"
-            . "Keep this PIN private. Log in to upload Form EC8A sheets, field photos/videos & reports.";
+            . "Install the app, sign in with your Phone & PIN, tap 'Clock In GPS' and select 'Allow all the time' to activate live & offline tracking.";
 
         return response()->json([
             'success'          => true,

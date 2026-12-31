@@ -2166,6 +2166,10 @@
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-white/[0.08]">
+                                <a href="/admin/agent-gps-map?agent=${a.id}"
+                                    class="px-2.5 py-1 rounded-lg bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-[10px] font-black transition">
+                                    📍 Track Agent
+                                </a>
                                 <button type="button" onclick="window.toggleAgentActive(${a.id})"
                                     class="px-2.5 py-1 rounded-lg ${a.is_active ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200' : 'bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A]'} text-[10px] font-extrabold cursor-pointer">
                                     ${a.is_active ? '⏸ Suspend' : '▶ Reactivate'}
@@ -2428,6 +2432,7 @@
                             <div class="text-[10px] text-zinc-400">Seen: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
                             ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                             <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                                <a href="/admin/agent-gps-map?agent=${a.id}" class="px-2 py-1 rounded-lg bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-[10px] font-black">📍 Track</a>
                                 ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail &amp; Pin</button>` : '<span class="text-[10px] text-zinc-500">No GPS yet</span>'}
                                 ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                                 ${intl.length >= 10 ? `<a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px] font-bold">💬 WA</a>` : ''}
