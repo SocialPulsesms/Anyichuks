@@ -357,7 +357,7 @@ Route::post('/api/agent/location-pings', [FieldAgentPortalController::class, 'st
 Route::post('/api/agent/heartbeat', [FieldAgentPortalController::class, 'heartbeat'])->middleware('throttle:120,1,agent_heartbeat');
 Route::post('/api/agent/panic-sos', [FieldAgentPortalController::class, 'triggerPanicSos'])->middleware('throttle:20,1,agent_panic_sos');
 Route::post('/api/agent/ec8a', [FieldAgentPortalController::class, 'storeEc8a'])->middleware('throttle:40,1,agent_ec8a');
-Route::post('/api/agent/media-chunk', [FieldAgentPortalController::class, 'uploadMediaChunk'])->middleware('throttle:240,1,agent_media_chunk');
+Route::post('/api/agent/media-chunk', [FieldAgentPortalController::class, 'uploadMediaChunk'])->middleware('throttle:600,1,agent_media_chunk');
 Route::post('/api/agent/reports', [FieldAgentPortalController::class, 'storeReport'])->middleware('throttle:40,1,agent_reports');
 Route::get('/api/agent/my-submissions', [FieldAgentPortalController::class, 'mySubmissions']);
 

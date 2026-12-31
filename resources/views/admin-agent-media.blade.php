@@ -54,7 +54,7 @@
         </header>
 
         <!-- Summary Counters -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
             <div class="panel-card rounded-2xl p-4">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Total Submissions</div>
                 <div id="stat-total" class="text-3xl font-black text-white mt-1">0</div>
@@ -66,6 +66,10 @@
             <div class="panel-card rounded-2xl p-4">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-[#22E57A]">Field Photos</div>
                 <div id="stat-images" class="text-3xl font-black text-[#22E57A] mt-1">0</div>
+            </div>
+            <div class="panel-card rounded-2xl p-4">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-300">Files &amp; Docs</div>
+                <div id="stat-files" class="text-3xl font-black text-amber-300 mt-1">0</div>
             </div>
             <div class="panel-card rounded-2xl p-4">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-rose-300">SOS / Urgent Alerts</div>
@@ -115,7 +119,8 @@
                         <option value="ALL">All Types</option>
                         <option value="VIDEO">🎥 Videos Only</option>
                         <option value="IMAGE">📸 Photos Only</option>
-                        <option value="MEDIA">🎬 Videos &amp; Photos</option>
+                        <option value="FILE">📁 Files &amp; Documents</option>
+                        <option value="MEDIA">🎬 Videos, Photos &amp; Files</option>
                         <option value="REPORT">📋 Field Reports</option>
                         <option value="SOS">🚨 SOS Alerts</option>
                     </select>
@@ -210,6 +215,8 @@
                     document.getElementById('stat-total').textContent = d.counts?.total ?? 0;
                     document.getElementById('stat-videos').textContent = d.counts?.videos ?? 0;
                     document.getElementById('stat-images').textContent = d.counts?.images ?? 0;
+                    const statFilesEl = document.getElementById('stat-files');
+                    if (statFilesEl) statFilesEl.textContent = d.counts?.files ?? 0;
                     document.getElementById('stat-sos').textContent = d.counts?.sos ?? 0;
 
                     const items = d.reports || [];
@@ -222,15 +229,52 @@
                         return;
                     }
 
+                    function formatFileSize(bytes) {
+                        const n = Number(bytes || 0);
+                        if (!n) return '';
+                        if (n < 1024) return n + ' B';
+                        if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+                        return (n / (1024 * 1024)).toFixed(1) + ' MB';
+                    }
+
+                    function docTypeBadge(url) {
+                        const u = String(url || '').toLowerCase();
+                        if (u.endsWith('.pdf')) return '📄 PDF Document';
+                        if (u.endsWith('.doc') || u.endsWith('.docx')) return '📝 Word Document';
+                        if (u.endsWith('.xls') || u.endsWith('.xlsx') || u.endsWith('.csv')) return '📊 Spreadsheet / CSV';
+                        if (u.endsWith('.txt')) return '📃 Text Report';
+                        return '📎 Attached File';
+                    }
+
                     grid.innerHTML = items.map((r) => {
                         const mediaUrl = safeMediaUrl(r.media_path);
                         const isSos = r.report_type === 'SOS' || r.severity === 'CRITICAL';
                         const raceLabel = r.election_race === 'OHANIVO_REPS' ? '⚡ Ohanivo (Igboke)' : '🏛️ Ebonyi Gov (Anyichuks)';
-                        const mediaHtml = mediaUrl
-                            ? (r.media_type === 'video'
-                                ? `<video controls preload="metadata" playsinline class="w-full h-52 rounded-2xl bg-black object-cover border border-white/10"><source src="${esc(mediaUrl)}"></video>`
-                                : `<img src="${esc(mediaUrl)}" onclick="window.openPhotoLightbox('${esc(mediaUrl)}')" loading="lazy" alt="${esc(r.title || 'Field photo')}" class="w-full h-52 rounded-2xl object-cover border border-white/10 cursor-zoom-in">`)
-                            : '';
+                        let mediaHtml = '';
+                        if (mediaUrl) {
+                            if (r.media_type === 'video') {
+                                mediaHtml = `<video controls preload="metadata" playsinline class="w-full h-52 rounded-2xl bg-black object-cover border border-white/10"><source src="${esc(mediaUrl)}"></video>`;
+                            } else if (r.media_type === 'image') {
+                                mediaHtml = `<img src="${esc(mediaUrl)}" onclick="window.openPhotoLightbox('${esc(mediaUrl)}')" loading="lazy" alt="${esc(r.title || 'Field photo')}" class="w-full h-52 rounded-2xl object-cover border border-white/10 cursor-zoom-in">`;
+                            } else if (r.media_type === 'file') {
+                                const isAudio = /\.(mp3|m4a|ogg|wav|webm)$/i.test(mediaUrl);
+                                const sz = formatFileSize(r.media_size);
+                                mediaHtml = isAudio
+                                    ? `<div class="rounded-2xl p-3.5 bg-amber-500/10 border border-amber-400/35 space-y-2">
+                                        <div class="flex items-center justify-between text-[11px] font-black text-amber-200"><span>🎙️ Audio Evidence File</span><span>${esc(sz)}</span></div>
+                                        <audio controls preload="metadata" src="${esc(mediaUrl)}" class="w-full h-9"></audio>
+                                        <a href="${esc(mediaUrl)}" target="_blank" rel="noopener" download class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#22E57A] hover:underline">⬇️ Download Audio File</a>
+                                       </div>`
+                                    : `<div class="rounded-2xl p-4 bg-amber-500/10 border border-amber-400/35 flex items-center justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <div class="text-xs font-black text-amber-200">${docTypeBadge(mediaUrl)}</div>
+                                            <div class="text-[11px] text-zinc-400 mt-0.5">${sz ? esc(sz) + ' • ' : ''}Uploaded from Field Agent</div>
+                                        </div>
+                                        <a href="${esc(mediaUrl)}" target="_blank" rel="noopener" download
+                                            class="px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#04120B] text-[11px] font-black shrink-0">⬇️ Open / Download</a>
+                                       </div>`;
+                            }
+                        }
 
                         const statusBadge = r.status === 'REVIEWED' || r.status === 'VERIFIED'
                             ? '<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 text-[#22E57A] text-[10px] font-black">✓ Reviewed</span>'

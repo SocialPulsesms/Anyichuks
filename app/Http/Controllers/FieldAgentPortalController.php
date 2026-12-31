@@ -29,10 +29,57 @@ class FieldAgentPortalController extends Controller
         'video/x-m4v'      => 'mp4',
         'video/webm'       => 'webm',
         'video/quicktime'  => 'mov',
+        'video/3gpp'       => '3gp',
+    ];
+
+    private const FILE_MIMES = [
+        'application/pdf'                                                     => 'pdf',
+        'application/msword'                                                  => 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel'                                            => 'xls',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'   => 'xlsx',
+        'text/plain'                                                          => 'txt',
+        'text/csv'                                                            => 'csv',
+        'audio/mpeg'                                                          => 'mp3',
+        'audio/mp4'                                                           => 'm4a',
+        'audio/x-m4a'                                                         => 'm4a',
+        'audio/ogg'                                                           => 'ogg',
+        'application/ogg'                                                     => 'ogg',
+        'audio/wav'                                                           => 'wav',
+        'audio/x-wav'                                                         => 'wav',
+        'audio/webm'                                                          => 'webm',
     ];
 
     private const MAX_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
     private const MAX_VIDEO_BYTES = 60 * 1024 * 1024; // 60 MB
+    private const MAX_FILE_BYTES  = 20 * 1024 * 1024; // 20 MB
+
+    /**
+     * Strictly validate safe document/audio extensions using magic-byte MIME detection.
+     * Generic ZIP archives are rejected unless confirmed to be real DOCX or XLSX packages.
+     */
+    private function detectSafeDocumentExt(string $filePath, string $detectedMime): ?string
+    {
+        $cleanMime = strtolower(trim(explode(';', $detectedMime)[0]));
+        if (isset(self::FILE_MIMES[$cleanMime])) {
+            return self::FILE_MIMES[$cleanMime];
+        }
+        if ($cleanMime === 'application/zip' && class_exists(\ZipArchive::class) && is_file($filePath)) {
+            $zip = new \ZipArchive();
+            if ($zip->open($filePath, \ZipArchive::RDONLY) === true) {
+                $isDocx = $zip->locateName('word/document.xml') !== false;
+                $isXlsx = $zip->locateName('xl/workbook.xml') !== false;
+                $zip->close();
+                if ($isDocx) {
+                    return 'docx';
+                }
+                if ($isXlsx) {
+                    return 'xlsx';
+                }
+            }
+        }
+        return null;
+    }
 
     private const ALLOWED_CATEGORIES = [
         'ACCREDITATION',
@@ -463,7 +510,7 @@ class FieldAgentPortalController extends Controller
             'upload_id'    => 'required|string|regex:/^[a-zA-Z0-9_-]{8,64}$/',
             'chunk_index'  => 'required|integer|min:0|max:200',
             'total_chunks' => 'required|integer|min:1|max:200',
-            'media_kind'   => 'required|string|in:image,video',
+            'media_kind'   => 'required|string|in:image,video,file',
             'chunk'        => 'required|file|max:2560', // max ~2.5MB per chunk
         ]);
 
@@ -478,6 +525,9 @@ class FieldAgentPortalController extends Controller
 
         // Scope temp folder strictly to this agent's ID so agents can never collide or tamper with each other's chunks
         $tmpDir = storage_path('app/agent_chunks/a' . $agent->id . '_' . $uploadId);
+        if ($chunkIndex === 0 && is_dir($tmpDir)) {
+            $this->cleanupDir($tmpDir);
+        }
         if (!is_dir($tmpDir)) {
             mkdir($tmpDir, 0755, true);
         }
@@ -493,7 +543,9 @@ class FieldAgentPortalController extends Controller
         }
 
         // Assemble final file cleanly and enforce strict size + magic-byte MIME verification
-        $maxBytes = $mediaKind === 'video' ? self::MAX_VIDEO_BYTES : self::MAX_IMAGE_BYTES;
+        $maxBytes = $mediaKind === 'video'
+            ? self::MAX_VIDEO_BYTES
+            : ($mediaKind === 'file' ? self::MAX_FILE_BYTES : self::MAX_IMAGE_BYTES);
         $assembledTmp = $tmpDir . '/assembled.bin';
         $out = fopen($assembledTmp, 'wb');
         if (!$out) {
@@ -506,7 +558,10 @@ class FieldAgentPortalController extends Controller
             if (!is_file($partPath)) {
                 fclose($out);
                 $this->cleanupDir($tmpDir);
-                return response()->json(['error' => 'Missing upload chunk #' . $i . '. Please retry.'], 422);
+                return response()->json([
+                    'error'          => 'Missing upload chunk #' . $i . '. Restarting cleanly.',
+                    'reset_required' => true,
+                ], 409);
             }
             $totalSize += filesize($partPath);
             if ($totalSize > $maxBytes) {
@@ -515,7 +570,9 @@ class FieldAgentPortalController extends Controller
                 return response()->json([
                     'error' => $mediaKind === 'video'
                         ? 'Video exceeds the 60 MB maximum limit.'
-                        : 'Photo exceeds the 15 MB maximum limit.',
+                        : ($mediaKind === 'file'
+                            ? 'File exceeds the 20 MB maximum limit.'
+                            : 'Photo exceeds the 15 MB maximum limit.'),
                 ], 422);
             }
             $in = fopen($partPath, 'rb');
@@ -528,23 +585,33 @@ class FieldAgentPortalController extends Controller
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $detectedMime = (string) $finfo->file($assembledTmp);
-        $allowedMap = $mediaKind === 'video' ? self::VIDEO_MIMES : self::IMAGE_MIMES;
-
-        if (!isset($allowedMap[$detectedMime])) {
-            $this->cleanupDir($tmpDir);
-            return response()->json([
-                'error' => $mediaKind === 'video'
-                    ? 'Unsupported video format. Please upload MP4, MOV, or WebM video.'
-                    : 'Unsupported photo format. Please upload JPG, PNG, or WebP photo.',
-            ], 422);
+        if ($mediaKind === 'file') {
+            $ext = $this->detectSafeDocumentExt($assembledTmp, $detectedMime);
+            if ($ext === null) {
+                $this->cleanupDir($tmpDir);
+                return response()->json([
+                    'error' => 'Unsupported file format. Upload PDF, Word (DOC/DOCX), Excel (XLS/XLSX), TXT, CSV, or Audio (MP3/M4A/OGG/WAV).',
+                ], 422);
+            }
+            $prefix = 'doc_a' . $agent->id . '_';
+        } else {
+            $allowedMap = $mediaKind === 'video' ? self::VIDEO_MIMES : self::IMAGE_MIMES;
+            if (!isset($allowedMap[$detectedMime])) {
+                $this->cleanupDir($tmpDir);
+                return response()->json([
+                    'error' => $mediaKind === 'video'
+                        ? 'Unsupported video format. Please upload MP4, MOV, WebM, or 3GP video.'
+                        : 'Unsupported photo format. Please upload JPG, PNG, or WebP photo.',
+                ], 422);
+            }
+            $ext = $allowedMap[$detectedMime];
+            $prefix = ($mediaKind === 'video' ? 'vid' : 'pic') . '_a' . $agent->id . '_';
         }
 
-        $ext = $allowedMap[$detectedMime];
         $destDir = public_path('uploads/agent-media');
         if (!is_dir($destDir)) {
             mkdir($destDir, 0755, true);
         }
-        $prefix = ($mediaKind === 'video' ? 'vid' : 'pic') . '_a' . $agent->id . '_';
         $finalName = $prefix . Str::uuid() . '.' . $ext;
         rename($assembledTmp, $destDir . '/' . $finalName);
         $this->cleanupDir($tmpDir);
@@ -653,8 +720,15 @@ class FieldAgentPortalController extends Controller
                 $ext = self::VIDEO_MIMES[$detectedMime];
                 $mediaType = 'video';
                 $prefix = 'vid_';
+            } elseif (($docExt = $this->detectSafeDocumentExt($tmpPath, $detectedMime)) !== null) {
+                if ($fileSize > self::MAX_FILE_BYTES) {
+                    return response()->json(['error' => 'File exceeds 20 MB limit.'], 422);
+                }
+                $ext = $docExt;
+                $mediaType = 'file';
+                $prefix = 'doc_';
             } else {
-                return response()->json(['error' => 'Unsupported file format. Upload a photo (JPG/PNG/WebP) or video (MP4/MOV/WebM).'], 422);
+                return response()->json(['error' => 'Unsupported file format. Upload a photo (JPG/PNG/WebP), video (MP4/MOV/WebM/3GP), or safe document/audio (PDF/DOC/DOCX/XLS/XLSX/TXT/CSV/MP3/M4A/OGG/WAV).'], 422);
             }
 
             $destDir = public_path('uploads/agent-media');
@@ -668,7 +742,7 @@ class FieldAgentPortalController extends Controller
             $mediaSize = $fileSize;
         } elseif (!empty($validated['media_path'])) {
             $candidate = trim((string) $validated['media_path']);
-            $ownerRegex = '#^/uploads/agent-media/(pic|vid)_a' . (int) $agent->id . '_[a-f0-9-]+\.(jpg|png|webp|mp4|webm|mov)$#i';
+            $ownerRegex = '#^/uploads/agent-media/(pic|vid|doc)_a' . (int) $agent->id . '_[a-f0-9-]+\.(jpg|png|webp|mp4|webm|mov|3gp|pdf|doc|docx|xls|xlsx|txt|csv|mp3|m4a|ogg|wav)$#i';
             if (
                 !preg_match($ownerRegex, $candidate, $m)
                 || !is_file(public_path(ltrim($candidate, '/')))
@@ -676,7 +750,8 @@ class FieldAgentPortalController extends Controller
                 return response()->json(['error' => 'Attached media file could not be verified for your agent account. Please upload again.'], 422);
             }
             $mediaPath = $candidate;
-            $mediaType = strtolower($m[1]) === 'vid' ? 'video' : 'image';
+            $tag = strtolower($m[1]);
+            $mediaType = $tag === 'vid' ? 'video' : ($tag === 'doc' ? 'file' : 'image');
             $full = public_path(ltrim($candidate, '/'));
             $mediaSize = (int) filesize($full);
             $finfo = new \finfo(FILEINFO_MIME_TYPE);
@@ -1122,6 +1197,8 @@ class FieldAgentPortalController extends Controller
             $base->where('media_type', 'video');
         } elseif ($type === 'IMAGE') {
             $base->where('media_type', 'image');
+        } elseif ($type === 'FILE') {
+            $base->where('media_type', 'file');
         }
 
         $reports = (clone $base)->orderByDesc('created_at')->take(80)->get()->map(fn (AgentFieldReport $r) => [
@@ -1156,6 +1233,7 @@ class FieldAgentPortalController extends Controller
                 'total'  => (clone $raceAll)->count(),
                 'videos' => (clone $raceAll)->where('media_type', 'video')->count(),
                 'images' => (clone $raceAll)->where('media_type', 'image')->count(),
+                'files'  => (clone $raceAll)->where('media_type', 'file')->count(),
                 'sos'    => (clone $raceAll)->where('report_type', 'SOS')->count(),
             ],
             'reports' => $reports,
@@ -1200,6 +1278,7 @@ class FieldAgentPortalController extends Controller
                 : 'Ebonyi 2027 • Dr. Ifeanyi Odii';
             $body = trim($rep->title . ($rep->notes ? "\n\n" . $rep->notes : '') . "\n\n[" . $raceTag . ']');
 
+            $isFeedVisual = in_array($rep->media_type, ['image', 'video'], true);
             $post = CommunityPost::create([
                 'author_name'   => ($rep->agent?->name ?: 'Accredited Field Agent') . ' (Official Agent)',
                 'author_role'   => 'Accredited Field Agent',
@@ -1207,10 +1286,10 @@ class FieldAgentPortalController extends Controller
                 'ward'          => $rep->ward,
                 'category'      => $rep->category === 'VICTORY' ? 'RALLY_MOMENT' : 'ELECTION_UPDATE',
                 'body'          => mb_substr($body, 0, 2000),
-                'media_type'    => in_array($rep->media_type, ['image', 'video'], true) ? $rep->media_type : 'none',
-                'media_path'    => $rep->media_path,
-                'media_mime'    => $rep->media_mime,
-                'media_size'    => $rep->media_size,
+                'media_type'    => $isFeedVisual ? $rep->media_type : 'none',
+                'media_path'    => $isFeedVisual ? $rep->media_path : null,
+                'media_mime'    => $isFeedVisual ? $rep->media_mime : null,
+                'media_size'    => $isFeedVisual ? $rep->media_size : 0,
                 'is_verified'   => true,
                 'is_pinned'     => false,
                 'is_hidden'     => false,

@@ -166,7 +166,7 @@
                 <!-- 2. ACTION NAVIGATION TABS -->
                 <nav class="ag-tabs">
                     <button type="button" id="tab-btn-ec8a" onclick="window.selectTab('ec8a')" class="ag-tab-btn">📄 Form EC8A</button>
-                    <button type="button" id="tab-btn-media" onclick="window.selectTab('media')" class="ag-tab-btn">🎥 Videos &amp; Photos</button>
+                    <button type="button" id="tab-btn-media" onclick="window.selectTab('media')" class="ag-tab-btn">🎥 Videos, Photos &amp; Files</button>
                     <button type="button" id="tab-btn-report" onclick="window.selectTab('report')" class="ag-tab-btn">🚨 Field / SOS</button>
                     <button type="button" id="tab-btn-history" onclick="window.selectTab('history')" class="ag-tab-btn">✅ My Uploads <span id="tab-queued-badge" class="hidden ag-mono"></span></button>
                 </nav>
@@ -252,8 +252,8 @@
                 <section id="panel-media" class="hidden ag-card ag-card-emerald ag-stack">
                     <div>
                         <div class="ag-kicker" id="media-race-banner">OHANIVO ELECTION • ENGR. FELIX IGBOKE</div>
-                        <h2 class="ag-title" style="margin-top:3px;">Upload Field Videos &amp; Photos</h2>
-                        <p class="ag-sub">Record polling unit queues, result announcements, or evidence videos (up to 60 MB, chunked for 2G/3G) &amp; photos (auto-compressed). Sent privately to the War Room.</p>
+                        <h2 class="ag-title" style="margin-top:3px;">Upload Videos, Photos &amp; Files (Works 100% Offline!)</h2>
+                        <p class="ag-sub">Videos (up to 60 MB), photos (auto-compressed), and documents/audio (PDF, Word, Excel, CSV, TXT, MP3/M4A up to 20 MB). No network? Everything saves safely on your phone and auto-uploads to Agent Videos &amp; Updates the moment signal returns!</p>
                     </div>
 
                     <form id="media-form" class="ag-stack-sm">
@@ -294,8 +294,8 @@
                         </div>
 
                         <div class="ag-drop ag-stack-xs">
-                            <label class="ag-label" style="margin-bottom:4px;">🎥 Choose Video (MP4/MOV/WebM) or Photo (JPG/PNG/WebP) *</label>
-                            <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" required style="width:100%;font-size:12px;color:#D4D4D8;">
+                            <label class="ag-label" style="margin-bottom:4px;">🎥 Choose Video, Photo or File (MP4/MOV/3GP, JPG/PNG, PDF/Word/Excel/Audio) *</label>
+                            <input type="file" id="media-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/3gpp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.mp3,.m4a,.ogg,.wav" required style="width:100%;font-size:12px;color:#D4D4D8;">
                             <div id="media-progress-wrap" class="hidden ag-stack-xs">
                                 <div class="ag-between" style="font-size:11px;font-weight:800;color:#22E57A;">
                                     <span id="media-progress-label">Uploading chunks...</span>
@@ -307,12 +307,13 @@
                             </div>
                             <img id="media-img-prev" src="" alt="Preview" class="hidden ag-preview-img">
                             <video id="media-vid-prev" controls playsinline class="hidden ag-preview-vid"></video>
+                            <div id="media-doc-prev" class="hidden" style="padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.16);font-size:12px;font-weight:700;color:#E4E4E7;"></div>
                         </div>
 
                         <textarea id="media-notes" rows="2" maxlength="1800" placeholder="Extra details for the Situation Room (optional)" class="ag-textarea"></textarea>
 
                         <button type="submit" id="media-submit" class="ag-btn ag-btn-primary ag-btn-full">
-                            Upload Video / Photo Privately &rarr;
+                            Save &amp; Upload Video / Photo / File &rarr;
                         </button>
                     </form>
                 </section>
@@ -373,8 +374,8 @@
                         </div>
 
                         <div class="ag-drop ag-stack-xs" style="border-color:rgba(255,255,255,0.16);">
-                            <label class="ag-label ag-label-muted" style="margin-bottom:4px;">📎 Optional Photo or Video Evidence</label>
-                            <input type="file" id="rep-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" style="width:100%;font-size:12px;color:#D4D4D8;">
+                            <label class="ag-label ag-label-muted" style="margin-bottom:4px;">📎 Optional Photo, Video, Document or Audio Evidence</label>
+                            <input type="file" id="rep-file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/3gpp,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.mp3,.m4a,.ogg,.wav" style="width:100%;font-size:12px;color:#D4D4D8;">
                         </div>
 
                         <button type="submit" id="rep-submit" class="ag-btn ag-btn-amber ag-btn-full">
@@ -453,10 +454,42 @@
 
             // Register Offline-First Service Worker (caches portal + all 2,946 PUs locally!)
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('/agent-sw.js?v=3', { scope: '/' }).then(() => {
+                navigator.serviceWorker.register('/agent-sw.js?v=4', { scope: '/' }).then(() => {
                     const p = document.getElementById('offline-pack-pill');
                     if (p) p.textContent = '✓ Offline Pack (2,946 PUs)';
                 }).catch(() => {});
+                navigator.serviceWorker.addEventListener('message', (event) => {
+                    if (event.data && event.data.type === 'TRIGGER_OUTBOX_SYNC' && navigator.onLine) {
+                        window.syncOfflineOutbox(false);
+                    }
+                });
+            }
+
+            async function requestBackgroundOutboxSync() {
+                try {
+                    if ('serviceWorker' in navigator && 'SyncManager' in window) {
+                        const reg = await navigator.serviceWorker.ready;
+                        await reg.sync.register('anyichuks-outbox-sync');
+                    }
+                } catch {}
+            }
+
+            function formatBytes(bytes) {
+                const n = Number(bytes || 0);
+                if (n < 1024) return n + ' B';
+                if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+                return (n / (1024 * 1024)).toFixed(1) + ' MB';
+            }
+
+            function detectMediaKind(file) {
+                if (!file) return 'file';
+                const t = String(file.type || '').toLowerCase();
+                if (t.startsWith('image/')) return 'image';
+                if (t.startsWith('video/')) return 'video';
+                const name = String(file.name || '').toLowerCase();
+                if (/\.(jpe?g|png|webp)$/.test(name)) return 'image';
+                if (/\.(mp4|mov|webm|m4v|3gp)$/.test(name)) return 'video';
+                return 'file';
             }
 
             // =================================================================
@@ -576,17 +609,40 @@
                     sec.classList.toggle('hidden', cnt === 0);
                     listEl.innerHTML = items.map((it) => {
                         const raceLbl = it.race === 'OHANIVO_REPS' ? 'IGBOKE • OHANIVO' : 'ANYICHUKS • GOV';
-                        const kindLbl = it.kind === 'EC8A' ? '📄 Form EC8A' : '🚨 Field / SOS Report';
+                        let kindLbl = '🚨 Field / SOS Report';
+                        if (it.kind === 'EC8A') {
+                            kindLbl = '📄 Form EC8A';
+                        } else if (it.kind === 'MEDIA') {
+                            kindLbl = it.mediaKind === 'video' ? '🎥 Video' : (it.mediaKind === 'image' ? '📸 Photo' : '📁 File / Doc');
+                        }
+                        const sizeTxt = it.fileSize ? ` • ${formatBytes(it.fileSize)}` : '';
+                        const totalChunks = Number(it.totalChunks || 0);
+                        const doneChunks = Number(it.nextChunkIndex || 0);
+                        const pct = it.mediaPath
+                            ? 98
+                            : (totalChunks > 0 ? Math.min(97, Math.round((doneChunks / totalChunks) * 100)) : 0);
+                        const progressMeta = (it.kind === 'MEDIA' || (it.kind === 'REPORT' && it.fileBlob)) && totalChunks > 0
+                            ? `<div style="margin-top:4px;">
+                                <div class="ag-between" style="font-size:10px;color:#FCD34D;font-weight:700;">
+                                    <span id="outbox-meta-${esc(it.id)}">${it.mediaPath ? 'File uploaded — sending report details...' : (doneChunks > 0 ? `Resuming chunk ${doneChunks}/${totalChunks} (${pct}%)` : `Queued (${totalChunks} chunk${totalChunks === 1 ? '' : 's'})${sizeTxt}`)}</span>
+                                    <span id="outbox-pct-${esc(it.id)}" class="ag-mono">${pct}%</span>
+                                </div>
+                                <div class="ag-progress-track" style="margin-top:3px;"><div id="outbox-prog-${esc(it.id)}" class="ag-progress-fill" style="width:${pct}%"></div></div>
+                               </div>`
+                            : '';
+                        const errHtml = it.lastError ? `<div style="font-size:10px;color:#FDA4AF;font-weight:700;">⚠ ${esc(it.lastError)}</div>` : '';
                         const summary = it.kind === 'EC8A'
                             ? `${esc(it.payload.lga)} • ${esc(it.payload.ward)} • ${esc(it.payload.polling_unit)} (PDP:${it.payload.pdp_votes}, APC:${it.payload.apc_votes})`
-                            : `${esc(it.payload.title)} (${esc(it.payload.lga)})`;
+                            : `${esc(it.payload.title)} (${esc(it.payload.lga)})${sizeTxt}`;
                         return `<div class="ag-item ag-item-queued ag-stack-xs">
                             <div class="ag-between">
                                 <span class="ag-pill ag-pill-amber">${kindLbl} • ${raceLbl}</span>
                                 <button type="button" onclick="window.removeOutboxItem('${esc(it.id)}')" style="font-size:11px;font-weight:800;color:#FECDD3;">✕ Remove</button>
                             </div>
                             <div style="font-size:12px;font-weight:700;color:#fff;">${summary}</div>
-                            <div class="ag-sub">Saved ${esc(it.savedAtLabel || 'offline')} • Waiting for signal to auto-send</div>
+                            ${progressMeta}
+                            ${errHtml}
+                            <div class="ag-sub">Saved ${esc(it.savedAtLabel || 'offline')} • Auto-syncs when network touches phone</div>
                         </div>`;
                     }).join('');
                 }
@@ -661,28 +717,82 @@
                                     const errD = await res.json().catch(() => ({}));
                                     showAlert('Queued EC8A could not be accepted: ' + extractApiError(errD, 'Please check fields.'), 'err');
                                 }
-                            } else if (item.kind === 'REPORT') {
-                                const fd = new FormData();
-                                Object.entries(item.payload).forEach(([k, v]) => {
-                                    if (v !== null && v !== undefined && v !== '') fd.append(k, String(v));
-                                });
-                                fd.append('client_submission_id', item.id);
-                                if (item.fileBlob) {
-                                    fd.append('media_file', item.fileBlob, item.fileName || 'evidence.jpg');
+                            } else if (item.kind === 'MEDIA' || item.kind === 'REPORT') {
+                                const updateInlineBar = (pct, labelTxt) => {
+                                    const bar = document.getElementById('outbox-prog-' + item.id);
+                                    const pctEl = document.getElementById('outbox-pct-' + item.id);
+                                    const metaEl = document.getElementById('outbox-meta-' + item.id);
+                                    if (bar) bar.style.width = pct + '%';
+                                    if (pctEl) pctEl.textContent = pct + '%';
+                                    if (metaEl && labelTxt) metaEl.textContent = labelTxt;
+                                };
+
+                                if (item.fileBlob && !item.mediaPath) {
+                                    const fileObj = item.fileBlob instanceof File
+                                        ? item.fileBlob
+                                        : new File([item.fileBlob], item.fileName || 'upload.bin', { type: item.fileBlob.type || 'application/octet-stream' });
+                                    const chunkSize = 512 * 1024;
+                                    const totalChunks = Math.max(1, Math.ceil(fileObj.size / chunkSize));
+                                    item.uploadId = item.uploadId || ('u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+                                    item.totalChunks = totalChunks;
+                                    item.mediaKind = item.mediaKind || detectMediaKind(fileObj);
+
+                                    const uploadedPath = await uploadFileInChunks(
+                                        fileObj,
+                                        (pct, doneIdx, tot) => updateInlineBar(pct, `Uploading chunk ${doneIdx}/${tot}...`),
+                                        {
+                                            uploadId: item.uploadId,
+                                            startChunkIndex: Number(item.nextChunkIndex || 0),
+                                            mediaKind: item.mediaKind,
+                                            onChunkSaved: async (nextIdx) => {
+                                                item.nextChunkIndex = nextIdx;
+                                                item.lastError = null;
+                                                await outboxPut(item);
+                                            },
+                                        }
+                                    );
+                                    item.mediaPath = uploadedPath;
+                                    await outboxPut(item);
+                                    updateInlineBar(98, 'File uploaded — saving to Agent Videos & Updates...');
                                 }
+
+                                const bodyObj = {
+                                    ...item.payload,
+                                    ward: item.payload.ward || null,
+                                    polling_unit: item.payload.polling_unit || null,
+                                    media_path: item.mediaPath || null,
+                                    client_submission_id: item.id,
+                                };
                                 const res = await fetch('/api/agent/reports', {
                                     method: 'POST',
-                                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                                    body: fd,
+                                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                                    body: JSON.stringify(bodyObj),
                                 });
                                 if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                                if (res.status === 419) {
+                                    await refreshFreshCsrf();
+                                    break;
+                                }
                                 if (res.ok) {
                                     await outboxDelete(item.id);
                                     delivered++;
+                                } else if (res.status === 422 || res.status === 403) {
+                                    const errD = await res.json().catch(() => ({}));
+                                    item.lastError = extractApiError(errD, 'Rejected by server.');
+                                    await outboxPut(item);
                                 }
                             }
-                        } catch {
-                            // Network dropped mid-sync — keep remaining items safely in IndexedDB
+                        } catch (syncErr) {
+                            if (syncErr && syncErr.isAuth) {
+                                window.location.href = '/agent-login';
+                                return;
+                            }
+                            if (syncErr && syncErr.isPermanent) {
+                                item.lastError = syncErr.message || 'Upload rejected.';
+                                await outboxPut(item);
+                                continue;
+                            }
+                            // Network dropped mid-sync — uploaded chunks are already persisted safely in IndexedDB!
                             break;
                         }
                     }
@@ -790,16 +900,21 @@
                 const file = e.target.files?.[0];
                 const imgP = document.getElementById('media-img-prev');
                 const vidP = document.getElementById('media-vid-prev');
+                const docP = document.getElementById('media-doc-prev');
                 imgP.classList.add('hidden');
                 vidP.classList.add('hidden');
+                if (docP) docP.classList.add('hidden');
                 if (!file) return;
-                const url = URL.createObjectURL(file);
-                if (file.type.startsWith('video/')) {
-                    vidP.src = url;
+                const kind = detectMediaKind(file);
+                if (kind === 'video') {
+                    vidP.src = URL.createObjectURL(file);
                     vidP.classList.remove('hidden');
-                } else {
-                    imgP.src = url;
+                } else if (kind === 'image') {
+                    imgP.src = URL.createObjectURL(file);
                     imgP.classList.remove('hidden');
+                } else if (docP) {
+                    docP.textContent = `📁 Ready to save & upload: ${file.name} (${formatBytes(file.size)})`;
+                    docP.classList.remove('hidden');
                 }
             });
 
@@ -867,16 +982,20 @@
                 window.location.href = `sms:?&body=${encodeURIComponent(body)}`;
             };
 
-            // Chunked 2G/3G-safe uploader (512KB chunks for reliable rural mobile connections)
-            async function uploadFileInChunks(file, onProgress) {
-                const prepared = file.type.startsWith('image/') ? await compressImageLite(file) : file;
-                const mediaKind = prepared.type.startsWith('video/') ? 'video' : 'image';
+            // Resumable Chunked 2G/3G-safe uploader (512KB chunks, persists progress to IndexedDB for village dropouts!)
+            async function uploadFileInChunks(file, onProgress, resumeState) {
+                const prepared = file.type && file.type.startsWith('image/') ? await compressImageLite(file) : file;
+                const mediaKind = (resumeState && resumeState.mediaKind) ? resumeState.mediaKind : detectMediaKind(prepared);
                 const chunkSize = 512 * 1024;
                 const totalChunks = Math.max(1, Math.ceil(prepared.size / chunkSize));
-                const uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+                const uploadId = (resumeState && resumeState.uploadId)
+                    ? resumeState.uploadId
+                    : ('u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
+                let startIdx = Math.min(Math.max(0, Number(resumeState?.startChunkIndex || 0)), totalChunks - 1);
+                let didReset = false;
 
                 let finalData = null;
-                for (let idx = 0; idx < totalChunks; idx++) {
+                for (let idx = startIdx; idx < totalChunks; idx++) {
                     const start = idx * chunkSize;
                     const end = Math.min(prepared.size, start + chunkSize);
                     const blob = prepared.slice(start, end);
@@ -887,18 +1006,71 @@
                     fd.append('media_kind', mediaKind);
                     fd.append('chunk', blob, 'part_' + idx);
 
-                    const res = await fetch('/api/agent/media-chunk', {
-                        method: 'POST',
-                        headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: fd,
-                    });
+                    let res;
+                    try {
+                        const ctrl = new AbortController();
+                        const timer = setTimeout(() => ctrl.abort(), 35000);
+                        res = await fetch('/api/agent/media-chunk', {
+                            method: 'POST',
+                            headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                            body: fd,
+                            signal: ctrl.signal,
+                        });
+                        clearTimeout(timer);
+                    } catch (netErr) {
+                        const err = new Error('Network dropped during upload. Saved safely — will resume automatically.');
+                        err.isNetwork = true;
+                        err.uploadId = uploadId;
+                        err.nextChunkIndex = idx;
+                        err.totalChunks = totalChunks;
+                        throw err;
+                    }
+
+                    if (res.status === 419) {
+                        await refreshFreshCsrf();
+                        idx -= 1;
+                        if (didReset) {
+                            const err = new Error('Session token refresh needed. Will retry automatically.');
+                            err.isNetwork = true;
+                            err.uploadId = uploadId;
+                            err.nextChunkIndex = Math.max(0, idx + 1);
+                            err.totalChunks = totalChunks;
+                            throw err;
+                        }
+                        didReset = true;
+                        continue;
+                    }
+
                     const d = await res.json().catch(() => ({}));
-                    if (res.status === 401) { window.location.href = '/agent-login'; throw new Error('Session expired.'); }
-                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Media upload failed.'));
-                    if (onProgress) onProgress(Math.round(((idx + 1) / totalChunks) * 100));
+                    if (res.status === 401) {
+                        const err = new Error('Session expired.');
+                        err.isAuth = true;
+                        throw err;
+                    }
+                    if (res.status === 409 && d.reset_required && !didReset) {
+                        didReset = true;
+                        idx = -1;
+                        if (resumeState && typeof resumeState.onChunkSaved === 'function') {
+                            await resumeState.onChunkSaved(0);
+                        }
+                        continue;
+                    }
+                    if (!res.ok || !d.success) {
+                        const err = new Error(extractApiError(d, 'Media upload failed.'));
+                        err.isPermanent = (res.status === 422 || res.status === 403);
+                        throw err;
+                    }
+                    if (resumeState && typeof resumeState.onChunkSaved === 'function') {
+                        await resumeState.onChunkSaved(idx + 1);
+                    }
+                    if (onProgress) onProgress(Math.round(((idx + 1) / totalChunks) * 100), idx + 1, totalChunks);
                     if (d.complete) finalData = d;
                 }
-                if (!finalData || !finalData.media_path) throw new Error('Media upload did not complete. Please retry.');
+                if (!finalData || !finalData.media_path) {
+                    const err = new Error('Media upload paused before assembly. Will resume cleanly.');
+                    err.isNetwork = true;
+                    throw err;
+                }
                 return finalData.media_path;
             }
 
@@ -997,68 +1169,151 @@
                 }
             });
 
-            // Submit Field Videos & Photos
+            // Submit Field Videos, Photos & Files (100% OFFLINE-SAFE WITH RESUMABLE CHUNK AUTO-SYNC!)
             document.getElementById('media-form')?.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const btn = document.getElementById('media-submit');
-                const file = document.getElementById('media-file')?.files?.[0];
-                if (!file) return;
+                const rawFile = document.getElementById('media-file')?.files?.[0];
+                if (!rawFile) return;
 
-                if (!navigator.onLine && file.type.startsWith('video/')) {
-                    showAlert('Videos need a brief 3G/4G signal to upload. For zero-network areas, use Form EC8A or Field/SOS Report (both save offline automatically!).', 'warn');
+                const mediaKind = detectMediaKind(rawFile);
+                const maxLimit = mediaKind === 'video' ? 60 * 1024 * 1024 : (mediaKind === 'file' ? 20 * 1024 * 1024 : 15 * 1024 * 1024);
+                if (rawFile.size > maxLimit) {
+                    showAlert(
+                        mediaKind === 'video'
+                            ? 'Video exceeds 60 MB limit. Please record a shorter or lower-resolution clip.'
+                            : (mediaKind === 'file' ? 'File exceeds 20 MB limit.' : 'Photo exceeds 15 MB limit.'),
+                        'err'
+                    );
                     return;
                 }
 
                 const progWrap = document.getElementById('media-progress-wrap');
+                const progLabel = document.getElementById('media-progress-label');
                 const progBar = document.getElementById('media-progress-bar');
                 const progPct = document.getElementById('media-progress-pct');
 
                 btn.disabled = true;
-                btn.textContent = 'Uploading Media...';
-                progWrap.classList.remove('hidden');
-                progBar.style.width = '5%';
-                progPct.textContent = '5%';
+                btn.textContent = 'Preparing File...';
 
                 try {
+                    const prepared = mediaKind === 'image' ? await compressImageLite(rawFile) : rawFile;
                     const wardVal = window.getSelectedWardValue('media-ward', 'media-ward-other');
                     const puVal = window.getSelectedPollingUnitValue('media-pu', 'media-pu-other');
-                    const mediaPath = await uploadFileInChunks(file, (pct) => {
-                        progBar.style.width = pct + '%';
-                        progPct.textContent = pct + '%';
-                    });
+                    const subId = genSubId('med');
+                    const uploadId = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+                    const totalChunks = Math.max(1, Math.ceil(prepared.size / (512 * 1024)));
+                    const payload = {
+                        election_race: activeRace,
+                        report_type: 'MEDIA',
+                        category: document.getElementById('media-category').value,
+                        severity: document.getElementById('media-category').value === 'INCIDENT' ? 'HIGH' : 'NORMAL',
+                        lga: document.getElementById('media-lga').value,
+                        ward: wardVal || '',
+                        polling_unit: puVal || '',
+                        title: document.getElementById('media-title').value.trim(),
+                        notes: document.getElementById('media-notes').value.trim(),
+                    };
 
-                    const res = await fetch('/api/agent/reports', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: JSON.stringify({
-                            election_race: activeRace,
-                            report_type: 'MEDIA',
-                            category: document.getElementById('media-category').value,
-                            severity: document.getElementById('media-category').value === 'INCIDENT' ? 'HIGH' : 'NORMAL',
-                            lga: document.getElementById('media-lga').value,
-                            ward: wardVal || null,
-                            polling_unit: puVal || null,
-                            title: document.getElementById('media-title').value.trim(),
-                            notes: document.getElementById('media-notes').value.trim(),
-                            media_path: mediaPath,
-                            client_submission_id: genSubId('med'),
-                        }),
-                    });
-                    const d = await res.json().catch(() => ({}));
-                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
-                    if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not save media upload.'));
+                    const kindLabel = mediaKind === 'video' ? 'Video' : (mediaKind === 'file' ? 'File' : 'Photo');
+                    let savedNextChunk = 0;
 
-                    showAlert(d.message, 'ok');
-                    document.getElementById('media-form').reset();
-                    document.getElementById('media-img-prev').classList.add('hidden');
-                    document.getElementById('media-vid-prev').classList.add('hidden');
-                    window.selectRace(activeRace);
+                    const saveMediaOffline = async (nextChunk, uploadedPath) => {
+                        await outboxPut({
+                            id: subId,
+                            kind: 'MEDIA',
+                            race: activeRace,
+                            payload,
+                            fileBlob: prepared,
+                            fileName: prepared.name || (mediaKind === 'video' ? 'village_video.mp4' : (mediaKind === 'file' ? 'field_file.pdf' : 'field_photo.jpg')),
+                            fileSize: prepared.size,
+                            mediaKind,
+                            uploadId,
+                            nextChunkIndex: Number(nextChunk || 0),
+                            totalChunks,
+                            mediaPath: uploadedPath || null,
+                            savedAtLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                        });
+                        await refreshOutboxBadges();
+                        await requestBackgroundOutboxSync();
+                        const resumeMsg = Number(nextChunk || 0) > 0 ? ` (${nextChunk}/${totalChunks} chunks already uploaded — will resume right where it stopped!)` : '';
+                        showAlert(`No network right now — your ${kindLabel} (${formatBytes(prepared.size)}) is saved safely on your phone${resumeMsg}! It will auto-upload to Agent Videos & Updates as soon as network touches your phone.`, 'warn');
+                        document.getElementById('media-form').reset();
+                        document.getElementById('media-img-prev').classList.add('hidden');
+                        document.getElementById('media-vid-prev').classList.add('hidden');
+                        document.getElementById('media-doc-prev')?.classList.add('hidden');
+                        window.selectRace(activeRace);
+                    };
+
+                    if (!navigator.onLine) {
+                        await saveMediaOffline(0, null);
+                        return;
+                    }
+
+                    btn.textContent = `Uploading ${kindLabel}...`;
+                    progWrap.classList.remove('hidden');
+                    progBar.style.width = '5%';
+                    progPct.textContent = '5%';
+                    if (progLabel) progLabel.textContent = `Uploading ${kindLabel} (${formatBytes(prepared.size)})...`;
+
+                    let mediaPath = null;
+                    try {
+                        mediaPath = await uploadFileInChunks(
+                            prepared,
+                            (pct, doneIdx, tot) => {
+                                progBar.style.width = pct + '%';
+                                progPct.textContent = pct + '%';
+                                if (progLabel) progLabel.textContent = `Uploading chunk ${doneIdx}/${tot}...`;
+                            },
+                            {
+                                uploadId,
+                                startChunkIndex: 0,
+                                mediaKind,
+                                onChunkSaved: async (n) => { savedNextChunk = n; },
+                            }
+                        );
+
+                        const res = await fetch('/api/agent/reports', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                            body: JSON.stringify({
+                                ...payload,
+                                ward: payload.ward || null,
+                                polling_unit: payload.polling_unit || null,
+                                media_path: mediaPath,
+                                client_submission_id: subId,
+                            }),
+                        });
+                        if (res.status === 419) {
+                            await refreshFreshCsrf();
+                            await saveMediaOffline(totalChunks, mediaPath);
+                            window.syncOfflineOutbox(false);
+                            return;
+                        }
+                        const d = await res.json().catch(() => ({}));
+                        if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                        if (!res.ok || !d.success) throw new Error(extractApiError(d, 'Could not save media upload.'));
+
+                        showAlert(`${d.message} (${formatBytes(prepared.size)})`, 'ok');
+                        document.getElementById('media-form').reset();
+                        document.getElementById('media-img-prev').classList.add('hidden');
+                        document.getElementById('media-vid-prev').classList.add('hidden');
+                        document.getElementById('media-doc-prev')?.classList.add('hidden');
+                        window.selectRace(activeRace);
+                    } catch (netErr) {
+                        if (netErr && netErr.isAuth) { window.location.href = '/agent-login'; return; }
+                        if (netErr && (netErr.isNetwork || netErr instanceof TypeError || !navigator.onLine)) {
+                            await saveMediaOffline(savedNextChunk, mediaPath);
+                            return;
+                        }
+                        throw netErr;
+                    }
                 } catch (err) {
                     showAlert(err.message || 'Media upload failed.', 'err');
                 } finally {
                     progWrap.classList.add('hidden');
                     btn.disabled = false;
-                    btn.textContent = 'Upload Video / Photo Privately →';
+                    btn.textContent = 'Save & Upload Video / Photo / File →';
                 }
             });
 
@@ -1089,31 +1344,42 @@
                         notes: document.getElementById('rep-notes').value.trim(),
                     };
 
-                    const saveReportOffline = async () => {
+                    const saveReportOffline = async (nextChunk, uploadedPath) => {
+                        const attKind = preparedFile ? detectMediaKind(preparedFile) : null;
                         await outboxPut({
                             id: subId,
                             kind: 'REPORT',
                             race: activeRace,
                             payload,
-                            fileBlob: (preparedFile && preparedFile.size <= 5 * 1024 * 1024) ? preparedFile : null,
+                            fileBlob: preparedFile || null,
                             fileName: preparedFile ? preparedFile.name : null,
+                            fileSize: preparedFile ? preparedFile.size : 0,
+                            mediaKind: attKind,
+                            uploadId: preparedFile ? ('u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)) : null,
+                            nextChunkIndex: Number(nextChunk || 0),
+                            totalChunks: preparedFile ? Math.max(1, Math.ceil(preparedFile.size / (512 * 1024))) : 0,
+                            mediaPath: uploadedPath || null,
                             savedAtLabel: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
                         });
                         await refreshOutboxBadges();
-                        showAlert('Offline! Your Field/SOS Report is saved in your Phone Outbox and will auto-deliver to the War Room as soon as signal returns.', 'warn');
+                        await requestBackgroundOutboxSync();
+                        showAlert('Offline! Your Field/SOS Report' + (preparedFile ? ` + attachment (${formatBytes(preparedFile.size)})` : '') + ' is saved in your Phone Outbox and will auto-deliver to the War Room as soon as signal returns.', 'warn');
                         document.getElementById('report-form').reset();
                         window.selectRace(activeRace);
                     };
 
                     if (!navigator.onLine) {
-                        await saveReportOffline();
+                        await saveReportOffline(0, null);
                         return;
                     }
 
                     let mediaPath = null;
+                    let repNextChunk = 0;
                     try {
                         if (preparedFile) {
-                            mediaPath = await uploadFileInChunks(preparedFile);
+                            mediaPath = await uploadFileInChunks(preparedFile, null, {
+                                onChunkSaved: async (n) => { repNextChunk = n; },
+                            });
                         }
                         const res = await fetch('/api/agent/reports', {
                             method: 'POST',
@@ -1134,8 +1400,9 @@
                         document.getElementById('report-form').reset();
                         window.selectRace(activeRace);
                     } catch (netErr) {
-                        if (netErr && (netErr instanceof TypeError || !navigator.onLine)) {
-                            await saveReportOffline();
+                        if (netErr && netErr.isAuth) { window.location.href = '/agent-login'; return; }
+                        if (netErr && (netErr.isNetwork || netErr instanceof TypeError || !navigator.onLine)) {
+                            await saveReportOffline(repNextChunk, mediaPath);
                             return;
                         }
                         throw netErr;
@@ -1193,6 +1460,9 @@
                                 <div class="ag-sub">${esc(r.lga)}${r.ward ? ' • ' + esc(r.ward) : ''}${r.polling_unit ? ' • ' + esc(r.polling_unit) : ''}</div>
                                 ${r.media_type === 'image' && r.media_path ? `<img src="${esc(r.media_path)}" class="ag-preview-img" style="max-height:160px;">` : ''}
                                 ${r.media_type === 'video' && r.media_path ? `<video src="${esc(r.media_path)}" controls playsinline class="ag-preview-vid" style="max-height:180px;"></video>` : ''}
+                                ${r.media_type === 'file' && r.media_path ? (/\.(mp3|m4a|ogg|wav)$/i.test(r.media_path)
+                                    ? `<audio src="${esc(r.media_path)}" controls preload="metadata" style="width:100%;height:36px;margin-top:4px;"></audio>`
+                                    : `<a href="${esc(r.media_path)}" target="_blank" rel="noopener" download class="ag-pill ag-pill-green" style="display:inline-flex;align-items:center;gap:4px;text-decoration:none;padding:6px 10px;">📁 Download Attached File</a>`) : ''}
                                 <div class="ag-sub">${esc(r.report_type)} • ${esc(r.time_ago)}</div>
                             </div>`;
                         }).join('');

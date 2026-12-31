@@ -1047,3 +1047,143 @@ test('two-way SOS dispatch reply and 2G voice clip controls work cleanly while i
         ->assertDontSee('agent-active-call-box', false)
         ->assertDontSee('cdn.tailwindcss.com', false);
 });
+
+test('offline resumable chunked upload supports PDF documents/files, blocks unsafe HTML/PHP payloads, recovers missing chunks with 409, and publishes cleanly', function () {
+    $agent = FieldAgent::create([
+        'agent_code'       => 'AGT-DOC-8811',
+        'name'             => 'Village Field Agent',
+        'phone'            => '08038811999',
+        'phone_normalized' => '2348038811999',
+        'pin_hash'         => \Illuminate\Support\Facades\Hash::make('123456'),
+        'allowed_races'    => 'EBONYI_GOV',
+        'assigned_lga'     => 'Ikwo',
+        'is_active'        => true,
+    ]);
+
+    $agentSession = ['field_agent_id' => $agent->id];
+    $adminSession = ['war_room_logged_in' => true];
+
+    // 1. Missing chunk recovery: sending chunk 1 of 2 without chunk 0 returns HTTP 409 reset_required
+    $fakePdf = "%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n";
+    $this->withSession($agentSession)
+        ->post('/api/agent/media-chunk', [
+            'upload_id'    => 'misschunk01',
+            'chunk_index'  => 1,
+            'total_chunks' => 2,
+            'media_kind'   => 'file',
+            'chunk'        => \Illuminate\Http\UploadedFile::fake()->createWithContent('part1.bin', $fakePdf),
+        ])
+        ->assertStatus(409)
+        ->assertJsonPath('reset_required', true);
+
+    // 2. Security: unsafe HTML/PHP disguised as media_kind='file' is rejected with HTTP 422
+    $this->withSession($agentSession)
+        ->post('/api/agent/media-chunk', [
+            'upload_id'    => 'badhtml0001',
+            'chunk_index'  => 0,
+            'total_chunks' => 1,
+            'media_kind'   => 'file',
+            'chunk'        => \Illuminate\Http\UploadedFile::fake()->createWithContent('evil.pdf', '<html><script>alert(1)</script></html>'),
+        ])
+        ->assertStatus(422);
+
+    // 3. Valid 2-chunk PDF upload -> assembled media_type='file' -> storeReport -> idempotent retry
+    $part0 = substr($fakePdf, 0, 20);
+    $part1 = substr($fakePdf, 20);
+
+    $this->withSession($agentSession)
+        ->post('/api/agent/media-chunk', [
+            'upload_id'    => 'validpdf001',
+            'chunk_index'  => 0,
+            'total_chunks' => 2,
+            'media_kind'   => 'file',
+            'chunk'        => \Illuminate\Http\UploadedFile::fake()->createWithContent('p0.bin', $part0),
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('complete', false);
+
+    $finalChunk = $this->withSession($agentSession)
+        ->post('/api/agent/media-chunk', [
+            'upload_id'    => 'validpdf001',
+            'chunk_index'  => 1,
+            'total_chunks' => 2,
+            'media_kind'   => 'file',
+            'chunk'        => \Illuminate\Http\UploadedFile::fake()->createWithContent('p1.bin', $part1),
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('complete', true)
+        ->assertJsonPath('media_type', 'file');
+
+    $mediaPath = $finalChunk->json('media_path');
+    expect($mediaPath)->toStartWith('/uploads/agent-media/doc_a' . $agent->id . '_');
+    expect($mediaPath)->toEndWith('.pdf');
+
+    $created = $this->withSession($agentSession)
+        ->postJson('/api/agent/reports', [
+            'election_race'        => 'EBONYI_GOV',
+            'report_type'          => 'MEDIA',
+            'category'             => 'COUNTING',
+            'lga'                  => 'Ikwo',
+            'ward'                 => 'Ekpaomaka',
+            'title'                => 'Signed Ward PDF Summary',
+            'notes'                => 'Uploaded from village once network returned.',
+            'media_path'           => $mediaPath,
+            'client_submission_id' => 'med_offline_pdf_001',
+        ])
+        ->assertStatus(201)
+        ->assertJsonPath('report.media_type', 'file');
+
+    $reportId = $created->json('report.id');
+
+    // Duplicate retry with identical client_submission_id returns duplicate:true without creating a second row
+    $this->withSession($agentSession)
+        ->postJson('/api/agent/reports', [
+            'election_race'        => 'EBONYI_GOV',
+            'report_type'          => 'MEDIA',
+            'category'             => 'COUNTING',
+            'lga'                  => 'Ikwo',
+            'title'                => 'Signed Ward PDF Summary',
+            'media_path'           => $mediaPath,
+            'client_submission_id' => 'med_offline_pdf_001',
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('duplicate', true);
+
+    expect(\App\Models\AgentFieldReport::where('field_agent_id', $agent->id)->count())->toBe(1);
+
+    // 4. Appears in /api/admin/field-reports?race=ALL&type=FILE with counts.files === 1
+    $list = $this->withSession($adminSession)
+        ->getJson('/api/admin/field-reports?race=ALL&type=FILE')
+        ->assertStatus(200)
+        ->assertJsonPath('counts.files', 1)
+        ->assertJsonPath('reports.0.id', $reportId);
+    expect($list->json('reports.0.media_type'))->toBe('file');
+
+    // 5. Publishing a document report to public feed strips non-visual file path so <img>/<video> never break
+    $pub = $this->withSession($adminSession)
+        ->postJson("/api/admin/field-reports/{$reportId}/publish")
+        ->assertStatus(200);
+    $post = \App\Models\CommunityPost::find($pub->json('post_id'));
+    expect($post)->not->toBeNull();
+    expect($post->media_type)->toBe('none');
+    expect($post->media_path)->toBeNull();
+
+    // 6. UI assertions on /agent-portal and /admin/agent-media
+    $this->withSession($agentSession)
+        ->get('/agent-portal')
+        ->assertStatus(200)
+        ->assertSee('/agent-sw.js?v=4', false)
+        ->assertSee('anyichuks-outbox-sync', false)
+        ->assertSee('id="media-doc-prev"', false)
+        ->assertSee('Upload Videos, Photos &amp; Files (Works 100% Offline!)', false)
+        ->assertDontSee('Videos need a brief 3G/4G signal to upload', false);
+
+    $this->withSession($adminSession)
+        ->get('/admin/agent-media')
+        ->assertStatus(200)
+        ->assertSee('id="stat-files"', false)
+        ->assertSee('value="FILE"', false);
+
+    // Clean up test uploaded PDF artifact
+    @unlink(public_path(ltrim($mediaPath, '/')));
+});

@@ -108,7 +108,7 @@
                 caches.open('anyichuks-agent-lite-v1').then((c) => c.delete('/agent-portal')).catch(() => {});
             }
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('/agent-sw.js?v=3', { scope: '/' }).then(() => {
+                navigator.serviceWorker.register('/agent-sw.js?v=4', { scope: '/' }).then(() => {
                     const b = document.getElementById('sw-cache-badge');
                     if (b) b.textContent = '✓ Offline Village Pack Ready (All 2,946 PUs Cached)';
                 }).catch(() => {});

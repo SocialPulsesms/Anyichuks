@@ -1,5 +1,5 @@
 /* Anyichuks Offline-First Field Agent Service Worker (Zero-Network Village Ready) */
-const CACHE_NAME = 'anyichuks-agent-lite-v3';
+const CACHE_NAME = 'anyichuks-agent-lite-v4';
 
 const CORE_ASSETS = [
   '/css/agent-lite.css?v=1',
@@ -107,6 +107,18 @@ self.addEventListener('fetch', (event) => {
           '<!doctype html><html><body style="background:#050B08;color:#fff;font-family:sans-serif;padding:24px;"><h2>Offline</h2><p>Connect briefly once to open the Agent Portal, then it works 100% offline in villages.</p></body></html>',
           { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
         );
+      }
+    })());
+  }
+});
+
+// Background Sync: wake open agent portal tabs to auto-resume queued village videos, photos & files when signal returns
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'anyichuks-outbox-sync') {
+    event.waitUntil((async () => {
+      const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of clients) {
+        c.postMessage({ type: 'TRIGGER_OUTBOX_SYNC' });
       }
     })());
   }
