@@ -106,8 +106,8 @@
                 <div class="text-[11px] font-black uppercase tracking-wider text-[#22E57A]">
                     3. Pin Found Phone &amp; Start Road Directions Inside This App
                 </div>
-                <p class="text-[11px] text-zinc-300 mt-0.5">
-                    Copy the coordinates or map link shown in Google Find Phone / Apple Find My and paste below — we will immediately pin the exact roof on your dashboard map and start turn-by-turn road directions.
+                <p id="prh-copy-guide" class="text-[11px] text-zinc-300 mt-0.5 leading-relaxed">
+                    <strong class="text-white">How to copy from Google Find Hub:</strong> Click the round phone icon (<span class="text-sky-300 font-bold">📱</span>) on the map → it opens Google Maps → copy the website link from the top address bar (or right-click the pin and click the numbers like <code class="text-amber-300">6.4628, 7.5412</code>) → paste below.
                 </p>
             </div>
 
@@ -181,11 +181,25 @@
         m = s.match(/@(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
         if (m) return validateLatLng(parseFloat(m[1]), parseFloat(m[2]));
 
-        // 3. Query params q=LAT,LNG or ll=LAT,LNG or sll=LAT,LNG or center=LAT,LNG or destination=LAT,LNG
-        m = s.match(/(?:[?&](?:q|ll|sll|center|destination)=)(-?\d+(?:\.\d+)?)\s*(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i);
+        // 3. Query params query=, q=, ll=, sll=, center=, destination= (supports comma, %2C, space, or +)
+        m = s.match(/(?:[?&](?:query|q|ll|sll|center|destination)=)(-?\d+(?:\.\d+)?)(?:\s*(?:,|%2C|\+|%20)\s*)(-?\d+(?:\.\d+)?)/i);
         if (m) return validateLatLng(parseFloat(m[1]), parseFloat(m[2]));
 
-        // 4. Plain decimal coordinates: "6.32485, 8.11368" or "6.32485 8.11368"
+        // 4. Path coords /place/LAT,LNG or /dir//LAT,LNG
+        m = s.match(/\/(?:place|dir\/[^/]*)\/(-?\d+(?:\.\d+)?)\s*(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i);
+        if (m) return validateLatLng(parseFloat(m[1]), parseFloat(m[2]));
+
+        // 5. DMS coordinates e.g. 6°27'46.1"N 7°32'28.3"E
+        m = s.match(/(\d{1,2})\s*°\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:\.\d+)?)\s*["″]?\s*([NS])[\s,+]+(\d{1,3})\s*°\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:\.\d+)?)\s*["″]?\s*([EW])/i);
+        if (m) {
+            let lat = parseFloat(m[1]) + parseFloat(m[2]) / 60 + parseFloat(m[3]) / 3600;
+            let lng = parseFloat(m[5]) + parseFloat(m[6]) / 60 + parseFloat(m[7]) / 3600;
+            if (m[4].toUpperCase() === 'S') lat = -lat;
+            if (m[8].toUpperCase() === 'W') lng = -lng;
+            return validateLatLng(lat, lng);
+        }
+
+        // 6. Plain decimal coordinates: "6.32485, 8.11368" or "6.32485 8.11368"
         m = s.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]+\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
         if (m) return validateLatLng(parseFloat(m[1]), parseFloat(m[2]));
 
@@ -209,6 +223,12 @@
         document.getElementById('prh-launch-btn').textContent = cfg.launchText;
         document.getElementById('prh-direct-tab-link').href = cfg.url;
         document.getElementById('prh-email-label').textContent = cfg.emailLabel;
+        const guideEl = document.getElementById('prh-copy-guide');
+        if (guideEl) {
+            guideEl.innerHTML = isAndroid
+                ? '<strong class="text-white">How to copy from Google Find Hub:</strong> Click the round phone icon (<span class="text-sky-300 font-bold">📱</span>) on the map → it opens Google Maps → copy the link from the top address bar (or right-click the red pin and click the numbers like <code class="text-amber-300">6.4628, 7.5412</code>) → paste below.'
+                : '<strong class="text-white">How to copy from Apple Find My:</strong> Click the iPhone on the map → click <strong class="text-white">Directions</strong> (opens Apple Maps) → copy the link from the address bar (or right-click the pin to copy coordinates) → paste below.';
+        }
 
         const tabA = document.getElementById('prh-tab-android');
         const tabI = document.getElementById('prh-tab-ios');
