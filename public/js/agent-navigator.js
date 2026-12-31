@@ -1,6 +1,36 @@
-/* In-Dashboard Live Turn-by-Turn Road Navigation & Directional Arrow Engine (OSRM + Leaflet) */
+/* In-Dashboard Live Turn-by-Turn Road Navigation, Moving Signal Radar & Auto-Follow Engine (OSRM + Leaflet) */
 (function () {
     const ABAKALIKI_HQ = { lat: 6.3249, lng: 8.1137, label: 'Abakaliki Command HQ' };
+
+    // Inject animated marching signal & radar wave CSS once
+    (function injectSignalStyles() {
+        if (document.getElementById('agent-nav-signal-styles')) return;
+        const style = document.createElement('style');
+        style.id = 'agent-nav-signal-styles';
+        style.textContent = `
+            @keyframes navSignalMarch {
+                from { stroke-dashoffset: 68; }
+                to   { stroke-dashoffset: 0; }
+            }
+            @keyframes navRadarPulse {
+                0%   { transform: scale(0.65); opacity: 0.92; }
+                75%  { transform: scale(2.25); opacity: 0.12; }
+                100% { transform: scale(2.5);  opacity: 0; }
+            }
+            .nav-signal-flow {
+                stroke-dasharray: 12 22;
+                animation: navSignalMarch 1.15s linear infinite;
+            }
+            .nav-radar-wave {
+                position: absolute;
+                inset: 0;
+                border-radius: 9999px;
+                animation: navRadarPulse 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+                pointer-events: none;
+            }
+        `;
+        document.head.appendChild(style);
+    })();
 
     function escHtml(str) {
         return String(str ?? '')
@@ -19,6 +49,12 @@
         const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
             Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLng);
         return (toDeg(Math.atan2(y, x)) + 360) % 360;
+    }
+
+    function cardinalFromDeg(deg) {
+        if (!Number.isFinite(deg)) return '';
+        const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+        return dirs[Math.round(deg / 45) % 8];
     }
 
     function haversineMeters(lat1, lng1, lat2, lng2) {
@@ -68,16 +104,72 @@
         return `Continue ${mod || 'straight'}${road}`.replace(/\s+/g, ' ').trim();
     }
 
+    // Crisp Web Audio sonar chime for "Agent On The Move / Signal Acquired" (zero audio file dependencies)
+    let sharedAudioCtx = null;
+    window.playMovementSonarChime = function (isUrgent) {
+        try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            if (!sharedAudioCtx) sharedAudioCtx = new Ctx();
+            if (sharedAudioCtx.state === 'suspended') {
+                sharedAudioCtx.resume().catch(() => {});
+            }
+            const now = sharedAudioCtx.currentTime;
+            const freqs = isUrgent ? [880, 1174.66, 1396.91] : [740, 1046.5];
+            freqs.forEach((f, idx) => {
+                const osc = sharedAudioCtx.createOscillator();
+                const gain = sharedAudioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(f, now + idx * 0.11);
+                gain.gain.setValueAtTime(0.0001, now + idx * 0.11);
+                gain.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.11 + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.11 + 0.24);
+                osc.connect(gain);
+                gain.connect(sharedAudioCtx.destination);
+                osc.start(now + idx * 0.11);
+                osc.stop(now + idx * 0.11 + 0.26);
+            });
+        } catch {}
+    };
+
+    // Animated Directional Radar Marker for Moving Agents (usable by both Live & Offline dashboards)
+    window.createMovingAgentIcon = function (opts) {
+        if (typeof L === 'undefined') return null;
+        const heading = Number.isFinite(Number(opts.headingDeg)) ? Math.round(Number(opts.headingDeg)) : 0;
+        const ringColor = opts.isSos ? 'rgba(244,63,94,0.65)' : (opts.isMoving ? 'rgba(56,189,248,0.65)' : 'rgba(34,229,122,0.55)');
+        const fill = opts.isSos ? '#F43F5E' : (opts.isMoving ? '#0EA5E9' : '#22E57A');
+        const size = opts.isFocused ? 34 : 28;
+        const half = Math.round(size / 2);
+
+        return L.divIcon({
+            className: 'nav-moving-agent-icon',
+            html: `<div style="position:relative;width:${size}px;height:${size}px;display:flex;align-items:center;justify-content:center;">
+                <div class="nav-radar-wave" style="background:${ringColor};"></div>
+                <div style="transform:rotate(${heading}deg);width:${size - 6}px;height:${size - 6}px;border-radius:9999px;background:${fill};border:2.5px solid #FFFFFF;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(0,0,0,0.85);">
+                    <svg width="${Math.round(size * 0.45)}" height="${Math.round(size * 0.45)}" viewBox="0 0 24 24" fill="#FFFFFF">
+                        <path d="M12 2L20 20L12 16L4 20L12 2Z"/>
+                    </svg>
+                </div>
+            </div>`,
+            iconSize: [size, size],
+            iconAnchor: [half, half],
+        });
+    };
+
+    window.agentNavMath = { haversineMeters, bearingDeg, cardinalFromDeg };
+
     window.createAgentNavigator = function (opts) {
         const getMap = opts.getMap;
         const panelId = opts.panelId || 'nav-guidance-panel';
         const accentHex = opts.accentHex || '#0EA5E9';
+        const onTargetMoved = typeof opts.onTargetMoved === 'function' ? opts.onTargetMoved : null;
 
         let navLayer = null;
         let activeTarget = null;
         let watchId = null;
         let originCoords = null;
         let voiceEnabled = false;
+        let autoFollowEnabled = true;
         let lastSpokenText = '';
         let lastRouteFetchAt = 0;
         let lastRouteInfo = null;
@@ -117,24 +209,33 @@
             L.polyline(coordsLatLng, {
                 color: '#04120B',
                 weight: 9,
-                opacity: 0.75,
+                opacity: 0.78,
             }).addTo(layer);
 
             // 2. Inner glowing Google-Maps-style route line
             L.polyline(coordsLatLng, {
                 color: isRoadRoute ? accentHex : '#FBBF24',
                 weight: 5,
-                opacity: 0.96,
+                opacity: 0.94,
                 dashArray: isRoadRoute ? null : '10 8',
             }).addTo(layer);
 
-            // 3. Place directional arrow markers (➤) along the route pointing straight toward the phone!
+            // 3. Animated marching signal pulse line flowing along the route straight to the phone!
+            L.polyline(coordsLatLng, {
+                color: '#FFFFFF',
+                weight: 3,
+                opacity: 0.88,
+                className: 'nav-signal-flow',
+                interactive: false,
+            }).addTo(layer);
+
+            // 4. Directional arrow markers (➤) spaced along the route pointing toward the phone
             let distSinceArrow = 0;
             let totalLen = 0;
             for (let i = 1; i < coordsLatLng.length; i++) {
                 totalLen += haversineMeters(coordsLatLng[i - 1][0], coordsLatLng[i - 1][1], coordsLatLng[i][0], coordsLatLng[i][1]);
             }
-            const arrowSpacing = Math.max(250, Math.min(2500, totalLen / 10));
+            const arrowSpacing = Math.max(220, Math.min(2400, totalLen / 10));
 
             for (let i = 1; i < coordsLatLng.length; i++) {
                 const p1 = coordsLatLng[i - 1];
@@ -160,7 +261,7 @@
                 }
             }
 
-            // 4. Origin Blue Dot (Your Live Position / Command HQ)
+            // 5. Origin Blue Dot (Your Live Position / Command HQ)
             const start = coordsLatLng[0];
             const startAngle = coordsLatLng.length > 1
                 ? bearingDeg(start[0], start[1], coordsLatLng[1][0], coordsLatLng[1][1])
@@ -168,7 +269,7 @@
             const originIcon = L.divIcon({
                 className: 'nav-origin-icon',
                 html: `<div style="position:relative;width:28px;height:28px;display:flex;align-items:center;justify-content:center;">
-                    <div style="position:absolute;inset:0;border-radius:9999px;background:rgba(56,189,248,0.35);animation:ping 1.5s cubic-bezier(0,0,0.2,1) infinite;"></div>
+                    <div class="nav-radar-wave" style="background:rgba(56,189,248,0.45);"></div>
                     <div style="transform:rotate(${Math.round(startAngle)}deg);width:22px;height:22px;border-radius:9999px;background:#0284C7;border:2.5px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.7);">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="#fff"><path d="M12 2L20 20L12 16L4 20L12 2Z"/></svg>
                     </div>
@@ -180,15 +281,21 @@
                 .bindPopup(`<strong>🔵 ${escHtml(originCoords?.label || 'Your Location')}</strong><br>Navigation Start Point`)
                 .addTo(layer);
 
-            // 5. Destination Target Ring
+            // 6. Destination Animated Radar Lock-On Signal Ring
             const dest = coordsLatLng[coordsLatLng.length - 1];
-            L.circleMarker(dest, {
-                radius: 15,
-                color: '#22E57A',
-                weight: 3,
-                fillColor: '#22E57A',
-                fillOpacity: 0.22,
-            }).addTo(layer);
+            const destPulseColor = activeTarget?.isMoving
+                ? 'rgba(56,189,248,0.7)'
+                : (activeTarget?.isOnline ? 'rgba(34,229,122,0.65)' : 'rgba(244,63,94,0.65)');
+            const destRingIcon = L.divIcon({
+                className: 'nav-dest-radar-icon',
+                html: `<div style="position:relative;width:38px;height:38px;display:flex;align-items:center;justify-content:center;">
+                    <div class="nav-radar-wave" style="background:${destPulseColor};"></div>
+                    <div style="width:18px;height:18px;border-radius:9999px;border:3px solid ${activeTarget?.isMoving ? '#38BDF8' : (activeTarget?.isOnline ? '#22E57A' : '#FB7185')};background:rgba(4,18,11,0.35);"></div>
+                </div>`,
+                iconSize: [38, 38],
+                iconAnchor: [19, 19],
+            });
+            L.marker(dest, { icon: destRingIcon, interactive: false }).addTo(layer);
         }
 
         function renderPanel(routeInfo) {
@@ -202,6 +309,12 @@
                 ? Math.round(bearingDeg(originCoords.lat, originCoords.lng, activeTarget.lat, activeTarget.lng))
                 : 0;
 
+            const movingBadge = activeTarget.isMoving
+                ? `<span class="px-2 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-300/60 text-[10px] font-black uppercase tracking-wider text-cyan-200 animate-pulse">📡 TARGET ON THE MOVE${activeTarget.speedKmh > 0 ? ' • ' + activeTarget.speedKmh + ' km/h' : ''}${activeTarget.headingCardinal ? ' ' + escHtml(activeTarget.headingCardinal) : ''} • AUTO-TRACKING</span>`
+                : (activeTarget.wokeUpFromOffline
+                    ? `<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/25 border border-[#22E57A]/60 text-[10px] font-black uppercase tracking-wider text-[#22E57A] animate-pulse">🟢 DEAD/OFFLINE PHONE JUST RECONNECTED!</span>`
+                    : '');
+
             const stepsHtml = steps.slice(0, 12).map((s, idx) => `
                 <div class="flex items-center justify-between gap-2 py-1.5 px-2.5 rounded-lg ${idx === 0 ? 'bg-sky-500/20 border border-sky-400/40 text-white font-bold' : 'bg-white/[0.03] text-zinc-300'} text-[11px]">
                     <span class="truncate"><span class="mr-1.5">${s.icon}</span>${escHtml(s.text)}</span>
@@ -212,7 +325,7 @@
             panel.innerHTML = `
                 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center shrink-0">
+                        <div class="w-12 h-12 rounded-2xl bg-sky-500/20 border border-sky-400/50 flex items-center justify-center shrink-0 relative">
                             <div style="transform:rotate(${compassAngle}deg);" title="Compass bearing ${compassAngle}°">
                                 <svg width="26" height="26" viewBox="0 0 24 24" fill="#38BDF8" stroke="#04120B" stroke-width="1.2">
                                     <path d="M12 2L19 21L12 17L5 21L12 2Z"/>
@@ -221,7 +334,8 @@
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/50 text-[10px] font-black uppercase tracking-wider text-sky-200">🧭 LIVE ROUTE TO ${escHtml(activeTarget.isOnline ? 'ONLINE PHONE' : 'OFFLINE / LAST PIN')}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/50 text-[10px] font-black uppercase tracking-wider text-sky-200">🧭 LIVE SIGNAL ROUTE TO ${escHtml(activeTarget.isOnline ? 'ONLINE PHONE' : 'OFFLINE / LAST PIN')}</span>
+                                ${movingBadge}
                                 <span class="text-xs font-mono-num font-black text-[#22E57A]">🚗 ${escHtml(routeInfo.distText)} • ${escHtml(routeInfo.etaText)}</span>
                             </div>
                             <div class="text-sm sm:text-base font-black text-white truncate mt-0.5">
@@ -233,6 +347,10 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+                        <button type="button" onclick="window.__agentNavToggleFollow && window.__agentNavToggleFollow()"
+                            class="px-2.5 py-1.5 rounded-xl ${autoFollowEnabled ? 'bg-cyan-400 text-[#04120B]' : 'bg-white/10 text-white'} text-[11px] font-black cursor-pointer">
+                            ${autoFollowEnabled ? '🎯 Auto-Follow ON' : '🎯 Auto-Follow OFF'}
+                        </button>
                         <button type="button" onclick="window.__agentNavToggleVoice && window.__agentNavToggleVoice()"
                             class="px-2.5 py-1.5 rounded-xl ${voiceEnabled ? 'bg-[#22E57A] text-[#04120B]' : 'bg-white/10 text-white'} text-[11px] font-extrabold cursor-pointer">
                             ${voiceEnabled ? '🔊 Voice ON' : '🔇 Voice OFF'}
@@ -265,7 +383,7 @@
         async function computeAndDrawRoute(fitBounds = true) {
             if (!activeTarget || !originCoords) return;
             const now = Date.now();
-            if (!fitBounds && (now - lastRouteFetchAt) < 12000) return;
+            if (!fitBounds && (now - lastRouteFetchAt) < 10000) return;
             lastRouteFetchAt = now;
 
             const seq = ++routeSeq;
@@ -318,7 +436,6 @@
 
             if (seq !== routeSeq || !activeTarget) return;
 
-            // Fallback direct bearing arrow if off-road / OSRM unreachable
             const directDist = haversineMeters(oLat, oLng, dLat, dLng);
             const fallbackCoords = [[oLat, oLng], [dLat, dLng]];
             drawRouteWithArrows(fallbackCoords, false);
@@ -342,7 +459,7 @@
             const panel = document.getElementById(panelId);
             if (panel) {
                 panel.classList.remove('hidden');
-                panel.innerHTML = `<div class="text-xs font-bold text-sky-200 flex items-center gap-2">🧭 Calculating live road route &amp; direction arrows to <strong class="text-white">${escHtml(activeTarget?.name || 'Agent')}</strong>...</div>`;
+                panel.innerHTML = `<div class="text-xs font-bold text-sky-200 flex items-center gap-2">🧭 Calculating live road route &amp; moving signal arrows to <strong class="text-white">${escHtml(activeTarget?.name || 'Agent')}</strong>...</div>`;
                 try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {}
             }
 
@@ -409,6 +526,10 @@
 
         window.__agentNavStop = stop;
         window.__agentNavUseMyGps = () => requestOriginAndRoute(true);
+        window.__agentNavToggleFollow = () => {
+            autoFollowEnabled = !autoFollowEnabled;
+            if (activeTarget && lastRouteInfo) renderPanel(lastRouteInfo);
+        };
         window.__agentNavToggleVoice = () => {
             voiceEnabled = !voiceEnabled;
             lastSpokenText = '';
@@ -432,6 +553,10 @@
                     lat: Number(target.lat),
                     lng: Number(target.lng),
                     isOnline: Boolean(target.isOnline),
+                    isMoving: Boolean(target.isMoving),
+                    speedKmh: Number(target.speedKmh || 0),
+                    headingCardinal: target.headingCardinal || '',
+                    wokeUpFromOffline: false,
                 };
                 lastSpokenText = '';
                 requestOriginAndRoute(true);
@@ -440,13 +565,37 @@
                 if (!activeTarget || !Array.isArray(agentList)) return;
                 const found = agentList.find((a) => Number(a.id) === Number(activeTarget.id));
                 if (!found || found.lat == null || found.lng == null) return;
-                const moved = haversineMeters(activeTarget.lat, activeTarget.lng, Number(found.lat), Number(found.lng));
-                activeTarget.isOnline = Boolean(found.is_online);
-                if (moved >= 25) {
-                    activeTarget.lat = Number(found.lat);
-                    activeTarget.lng = Number(found.lng);
-                    computeAndDrawRoute(false);
+
+                const newLat = Number(found.lat);
+                const newLng = Number(found.lng);
+                const moved = haversineMeters(activeTarget.lat, activeTarget.lng, newLat, newLng);
+                const wasOffline = !activeTarget.isOnline;
+                const nowOnline = Boolean(found.is_online);
+
+                if (wasOffline && nowOnline) {
+                    activeTarget.wokeUpFromOffline = true;
                 }
+                activeTarget.isOnline = nowOnline;
+                activeTarget.isMoving = Boolean(found.is_moving) || moved >= 15;
+                activeTarget.speedKmh = Number(found.speed_kmh || 0);
+                activeTarget.headingCardinal = found.heading_cardinal || (moved >= 15 ? cardinalFromDeg(bearingDeg(activeTarget.lat, activeTarget.lng, newLat, newLng)) : activeTarget.headingCardinal);
+
+                if (moved >= 15) {
+                    activeTarget.lat = newLat;
+                    activeTarget.lng = newLng;
+                    const map = getMap();
+                    if (autoFollowEnabled && map) {
+                        try { map.panTo([newLat, newLng], { animate: true, duration: 0.7 }); } catch {}
+                    }
+                    if (onTargetMoved) onTargetMoved(found, Math.round(moved));
+                    computeAndDrawRoute(false);
+                } else if (wasOffline && nowOnline && lastRouteInfo) {
+                    if (onTargetMoved) onTargetMoved(found, 0);
+                    renderPanel(lastRouteInfo);
+                }
+            },
+            getActiveTargetId() {
+                return activeTarget ? activeTarget.id : null;
             },
             stop,
         };

@@ -597,6 +597,38 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
     expect($backOnlineMap->json('agents.0.is_online'))->toBeTrue();
     expect($backOnlineMap->json('agents.0.status'))->toBe('ONLINE');
 
+    // 7c. Real-time movement signal telemetry: two recent pings 30s apart ~350m NE -> detected as MOVING with speed, heading & recent_path!
+    $this->flushSession();
+    $this->postJson('/api/agent/location-pings', [
+        'pings' => [
+            [
+                'client_ping_id' => 'move_sig_t1',
+                'latitude' => 6.3200,
+                'longitude' => 8.1100,
+                'battery_pct' => 63,
+                'source' => 'ANDROID_APK',
+                'recorded_at' => now()->subSeconds(35)->toIso8601String(),
+            ],
+            [
+                'client_ping_id' => 'move_sig_t2',
+                'latitude' => 6.3225,
+                'longitude' => 8.1125,
+                'battery_pct' => 63,
+                'source' => 'ANDROID_APK',
+                'recorded_at' => now()->toIso8601String(),
+            ],
+        ],
+    ], $bearer)->assertStatus(200)->assertJsonPath('saved', 2);
+
+    $movingMap = $this->withSession(['war_room_logged_in' => true])
+        ->getJson('/api/admin/agents/live-map?race=OHANIVO_REPS')
+        ->assertStatus(200);
+    expect($movingMap->json('summary.moving'))->toBe(1);
+    expect($movingMap->json('agents.0.is_moving'))->toBeTrue();
+    expect($movingMap->json('agents.0.heading_cardinal'))->toBe('NE');
+    expect($movingMap->json('agents.0.movement_mode'))->toBe('MOVING_VEHICLE');
+    expect(count($movingMap->json('agents.0.recent_path')))->toBeGreaterThanOrEqual(2);
+
     // 8. Instant Suspension revokes mobile Bearer token immediately (401 on next ping!)
     $this->withSession(['war_room_logged_in' => true])
         ->postJson("/api/admin/agents/{$created['id']}/toggle-active")
@@ -651,9 +683,10 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         $this->withSession($adminSession)
             ->get($navPath)
             ->assertStatus(200)
-            ->assertSee('/js/agent-navigator.js', false)
+            ->assertSee('/js/agent-navigator.js?v=2', false)
             ->assertSee('id="nav-guidance-panel"', false)
             ->assertSee('window.navigateToAgent', false)
+            ->assertSee('window.toggleFollowAgent', false)
             ->assertDontSee('href="https://maps.google.com', false);
     }
 

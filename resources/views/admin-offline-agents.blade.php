@@ -10,7 +10,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{{ asset('js/agent-navigator.js') }}?v=1"></script>
+    <script src="{{ asset('js/agent-navigator.js') }}?v=2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -109,6 +109,10 @@
                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition">
                     🍎 Apple Find My (iPhone Off)
                 </a>
+                <button type="button" id="btn-off-signal-sound" onclick="window.toggleOfflineSignalSound(this)"
+                    class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition">
+                    🔔 Signal Watch ON
+                </button>
                 <button type="button" id="btn-fit-offline" onclick="window.manualRefreshOfflineMap(this)"
                     class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 border border-white/15 text-white text-xs font-extrabold cursor-pointer transition-all">
                     ↻ Sync &amp; Fit Last Pins
@@ -116,10 +120,16 @@
             </div>
         </header>
 
-        <!-- Live Reconnect Toast Banner (shown immediately when an offline agent comes back online!) -->
-        <div id="reconnected-toast" class="hidden rounded-2xl px-4 py-3 bg-[#22E57A]/15 border border-[#22E57A]/50 flex items-center justify-between gap-3 text-xs text-emerald-100">
-            <span id="reconnected-toast-text" class="font-extrabold"></span>
-            <a href="/admin/agent-gps-map" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] font-black text-[11px]">View Live Map →</a>
+        <!-- Live Reconnect / Movement Signal Watchdog Banner (Flashes immediately when a dead/offline phone wakes up or starts moving!) -->
+        <div id="reconnected-toast" class="hidden rounded-2xl px-4 py-3.5 bg-gradient-to-r from-[#072B1B] via-[#07242C] to-[#061811] border-2 border-cyan-400/65 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-3 text-xs text-emerald-100">
+            <div class="flex items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-xl bg-cyan-400/20 border border-cyan-300/60 flex items-center justify-center text-base shrink-0 animate-pulse">📡</span>
+                <span id="reconnected-toast-text" class="font-extrabold text-white"></span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                <button type="button" id="btn-nav-reconnected" class="hidden px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] font-black text-[11px] cursor-pointer">🧭 Navigate Signal Now</button>
+                <a id="link-reconnected-live" href="/admin/agent-gps-map" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] font-black text-[11px]">🟢 Track Live →</a>
+            </div>
         </div>
 
         <!-- Dead-Phone / Offline Recovery Info Banner -->
@@ -275,6 +285,61 @@
             let trailLayer = null;
             let hasFittedOnce = false;
             let navigatorEngine = null;
+            let followAgentId = null;
+            let signalWatchSoundEnabled = true;
+            let prevOfflineCoords = new Map();
+            let lastOfflineChimeAt = 0;
+
+            window.toggleOfflineSignalSound = function (btn) {
+                signalWatchSoundEnabled = !signalWatchSoundEnabled;
+                if (btn) {
+                    btn.textContent = signalWatchSoundEnabled ? '🔔 Signal Watch ON' : '🔕 Signal Watch OFF';
+                    btn.className = signalWatchSoundEnabled
+                        ? 'px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition'
+                        : 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-300 text-xs font-bold cursor-pointer transition';
+                }
+                if (signalWatchSoundEnabled && window.playMovementSonarChime) {
+                    window.playMovementSonarChime(false);
+                }
+            };
+
+            window.toggleFollowAgent = function (agentId) {
+                if (Number(followAgentId) === Number(agentId)) {
+                    followAgentId = null;
+                } else {
+                    followAgentId = Number(agentId);
+                    const a = allAgents.find((x) => Number(x.id) === Number(agentId));
+                    if (a && a.lat != null && a.lng != null && map) {
+                        map.setView([Number(a.lat), Number(a.lng)], Math.max(map.getZoom(), 15), { animate: true });
+                    }
+                }
+                window.renderOfflineAgents(false);
+            };
+
+            function showOfflineSignalAlert(agent, reasonText) {
+                const toast = document.getElementById('reconnected-toast');
+                const toastTxt = document.getElementById('reconnected-toast-text');
+                const navBtn = document.getElementById('btn-nav-reconnected');
+                const liveLink = document.getElementById('link-reconnected-live');
+                if (toast && toastTxt) {
+                    toastTxt.textContent = reasonText;
+                    toast.classList.remove('hidden');
+                }
+                if (navBtn && agent && agent.lat != null && agent.lng != null) {
+                    navBtn.classList.remove('hidden');
+                    navBtn.onclick = () => window.navigateToAgent(agent.id);
+                }
+                if (liveLink && agent) {
+                    liveLink.href = `/admin/agent-gps-map?agent=${encodeURIComponent(agent.id)}`;
+                }
+                if (signalWatchSoundEnabled && window.playMovementSonarChime) {
+                    const now = Date.now();
+                    if (now - lastOfflineChimeAt > 5000) {
+                        lastOfflineChimeAt = now;
+                        window.playMovementSonarChime(true);
+                    }
+                }
+            }
 
             window.navigateToAgent = function (agentId) {
                 initMap();
@@ -285,6 +350,12 @@
                         getMap: () => map,
                         panelId: 'nav-guidance-panel',
                         accentHex: '#F43F5E',
+                        onTargetMoved: (movedAgent, meters) => {
+                            const msg = meters > 0
+                                ? `📡 SIGNAL ALERT: ${movedAgent.name} (${movedAgent.agent_code}) JUST MOVED ${meters}m! Route & arrows auto-updating live!`
+                                : `🟢 SIGNAL ACQUIRED: ${movedAgent.name} (${movedAgent.agent_code}) JUST CAME BACK ONLINE!`;
+                            showOfflineSignalAlert(movedAgent, msg);
+                        },
                     });
                 }
                 navigatorEngine?.navigateTo({
@@ -293,7 +364,10 @@
                     code: a.agent_code,
                     lat: a.lat,
                     lng: a.lng,
-                    isOnline: false,
+                    isOnline: Boolean(a.is_online),
+                    isMoving: Boolean(a.is_moving),
+                    speedKmh: a.speed_kmh || 0,
+                    headingCardinal: a.heading_cardinal || '',
                 });
             };
             let inspectorLat = null;
@@ -554,13 +628,23 @@
                         ? '#F43F5E'
                         : (a.likely_dead_battery ? '#FBBF24' : '#94A3B8');
 
-                    const marker = L.circleMarker([a.lat, a.lng], {
-                        radius: a.sos_active ? 12 : 9,
-                        color: '#FFFFFF',
-                        weight: 2.5,
-                        fillColor: color,
-                        fillOpacity: 0.92,
-                    }).addTo(markersLayer);
+                    const isFollowing = Number(followAgentId) === Number(a.id);
+                    const marker = (isFollowing && window.createMovingAgentIcon)
+                        ? L.marker([a.lat, a.lng], {
+                            icon: window.createMovingAgentIcon({
+                                headingDeg: a.heading_deg || 0,
+                                isMoving: false,
+                                isFocused: true,
+                                isSos: Boolean(a.sos_active),
+                            }),
+                        }).addTo(markersLayer)
+                        : L.circleMarker([a.lat, a.lng], {
+                            radius: a.sos_active ? 12 : 9,
+                            color: '#FFFFFF',
+                            weight: 2.5,
+                            fillColor: color,
+                            fillOpacity: 0.92,
+                        }).addTo(markersLayer);
 
                     const reasonLabel = a.sos_active
                         ? '🚨 OFFLINE WITH ACTIVE SOS'
@@ -569,13 +653,14 @@
                             : (a.status === 'SILENT' ? '🔴 SILENT >30M ON SHIFT' : '📵 OFFLINE / OFF SHIFT'));
 
                     marker.bindPopup(`
-                        <div style="min-width:220px;font-family:Inter,sans-serif;">
+                        <div style="min-width:225px;font-family:Inter,sans-serif;">
                             <div style="font-weight:900;font-size:13px;color:#fff;">${esc(a.name)}</div>
                             <div style="font-size:11px;color:#FDA4AF;font-weight:800;margin-top:2px;">${esc(reasonLabel)}</div>
                             <div style="font-size:11px;color:#D4D4D8;margin-top:4px;">📍 Last Post: ${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}</div>
                             <div style="font-size:11px;color:#E4E4E7;margin-top:4px;">Last seen: <strong>${esc(a.last_seen_ago)}</strong> • Last Bat: <strong>${a.battery_pct ?? '--'}%</strong></div>
                             <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
                                 <button type="button" onclick="window.navigateToAgent(${a.id})" style="padding:5px 9px;border-radius:8px;background:#38BDF8;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">🧭 Navigate Arrow</button>
+                                <button type="button" onclick="window.toggleFollowAgent(${a.id})" style="padding:5px 9px;border-radius:8px;background:#22D3EE;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">${isFollowing ? '🎯 Watching' : '🎯 Watch Signal'}</button>
                                 <button type="button" onclick="window.openPinInspector(${a.id})" style="padding:5px 9px;border-radius:8px;background:#F43F5E;color:#fff;font-weight:900;font-size:11px;border:none;cursor:pointer;">🛰️ Roof View</button>
                                 <button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" style="padding:5px 9px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;font-weight:800;font-size:11px;border:none;cursor:pointer;">🗺️ Trail</button>
                             </div>
@@ -629,8 +714,9 @@
                         </div>` : ''}
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/30 border border-rose-500/50 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
-                            ${hasCoords ? `<button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-[10px] font-extrabold cursor-pointer">🗺️ Last Pin &amp; Trail</button>` : '<span class="text-[10px] text-zinc-500">No GPS recorded yet</span>'}
                             ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${a.id})" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[10px] font-black cursor-pointer">🧭 Navigate</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.toggleFollowAgent(${a.id})" class="px-2.5 py-1 rounded-lg ${Number(followAgentId) === Number(a.id) ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200'} text-[10px] font-black cursor-pointer">${Number(followAgentId) === Number(a.id) ? '🎯 Watching' : '🎯 Watch'}</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-[10px] font-extrabold cursor-pointer">🗺️ Trail</button>` : '<span class="text-[10px] text-zinc-500">No GPS recorded yet</span>'}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof View</button>` : ''}
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${a.phone ? `<a href="sms:${esc(a.phone)}?&body=${smsBody}" class="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 text-[10px] font-bold">📩 2G SMS</a>` : ''}
@@ -658,16 +744,32 @@
                     const offline = allAgents.filter(isOfflineOrDark);
                     const liveCount = allAgents.length - offline.length;
 
-                    // Detect agents that just moved from Offline -> Back Online!
+                    // Detect offline/dead phones that JUST came back online OR whose GPS coordinate just shifted/moved!
                     const justReconnected = allAgents.filter((a) => a.is_online && prevOfflineIds.has(Number(a.id)));
-                    if (justReconnected.length > 0) {
-                        const toast = document.getElementById('reconnected-toast');
-                        const toastTxt = document.getElementById('reconnected-toast-text');
-                        if (toast && toastTxt) {
-                            const names = justReconnected.map((a) => a.name).join(', ');
-                            toastTxt.textContent = `🟢 ${names} just came BACK ONLINE and moved to Live Active Agents!`;
-                            toast.classList.remove('hidden');
+                    let movedOfflinePhone = null;
+                    allAgents.forEach((a) => {
+                        if (a.lat == null || a.lng == null) return;
+                        const lat = Number(a.lat), lng = Number(a.lng);
+                        const prev = prevOfflineCoords.get(Number(a.id));
+                        if (prev && prevOfflineIds.has(Number(a.id)) && window.agentNavMath) {
+                            const delta = window.agentNavMath.haversineMeters(prev.lat, prev.lng, lat, lng);
+                            if (delta >= 15 && delta <= 25000) {
+                                movedOfflinePhone = { agent: a, meters: Math.round(delta) };
+                            }
                         }
+                        prevOfflineCoords.set(Number(a.id), { lat, lng });
+                    });
+
+                    if (justReconnected.length > 0) {
+                        const first = justReconnected[0];
+                        const names = justReconnected.map((a) => a.name).join(', ');
+                        const movingNote = first.is_moving
+                            ? ` AND IS ON THE MOVE (${first.speed_kmh || 0} km/h ${first.heading_cardinal || ''})!`
+                            : ' and moved to Live Active Agents!';
+                        showOfflineSignalAlert(first, `📡 SIGNAL RE-ACQUIRED: ${names} just came BACK ONLINE${movingNote}`);
+                    } else if (movedOfflinePhone) {
+                        const ma = movedOfflinePhone.agent;
+                        showOfflineSignalAlert(ma, `📡 MOVEMENT SIGNAL: ${ma.name} (${ma.agent_code}) shifted ${movedOfflinePhone.meters}m — phone location updated!`);
                     }
                     prevOfflineIds = new Set(offline.map((a) => Number(a.id)));
 
@@ -685,6 +787,12 @@
                         hasFittedOnce = true;
                     }
                     window.renderOfflineAgents(shouldFit);
+                    if (followAgentId && map) {
+                        const fa = allAgents.find((x) => Number(x.id) === Number(followAgentId));
+                        if (fa && fa.lat != null && fa.lng != null) {
+                            try { map.panTo([Number(fa.lat), Number(fa.lng)], { animate: true, duration: 0.7 }); } catch {}
+                        }
+                    }
                     navigatorEngine?.updateTargetIfActive(allAgents);
 
                     const tsEl = document.getElementById('off-last-updated');

@@ -1640,15 +1640,94 @@ class FieldAgentPortalController extends Controller
         }
 
         $now = now();
-        $summary = ['total' => 0, 'on_shift' => 0, 'online' => 0, 'low_battery' => 0, 'sos' => 0, 'silent' => 0];
+        $summary = ['total' => 0, 'on_shift' => 0, 'online' => 0, 'moving' => 0, 'low_battery' => 0, 'sos' => 0, 'silent' => 0];
 
-        $agents = $q->take(500)->get()->map(function (FieldAgent $a) use ($now, &$summary) {
+        $rawAgents = $q->take(500)->get();
+
+        // Single batched query for recent GPS pings (last 15 mins) to compute live motion, speed & heading without N+1 queries
+        $recentPingsByAgent = collect();
+        if (Schema::hasTable('agent_location_pings') && $rawAgents->isNotEmpty()) {
+            $agentIds = $rawAgents->pluck('id')->all();
+            $recentPingsByAgent = AgentLocationPing::whereIn('field_agent_id', $agentIds)
+                ->where('recorded_at', '>=', $now->copy()->subMinutes(15))
+                ->orderByDesc('recorded_at')
+                ->orderByDesc('id')
+                ->get(['field_agent_id', 'latitude', 'longitude', 'recorded_at'])
+                ->groupBy('field_agent_id');
+        }
+
+        $haversineMeters = static function (float $lat1, float $lng1, float $lat2, float $lng2): float {
+            $r = 6371000.0;
+            $dLat = deg2rad($lat2 - $lat1);
+            $dLng = deg2rad($lng2 - $lng1);
+            $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+            return $r * 2 * atan2(sqrt($a), sqrt(max(0.0, 1.0 - $a)));
+        };
+
+        $bearingDeg = static function (float $lat1, float $lng1, float $lat2, float $lng2): int {
+            $dLng = deg2rad($lng2 - $lng1);
+            $y = sin($dLng) * cos(deg2rad($lat2));
+            $x = cos(deg2rad($lat1)) * sin(deg2rad($lat2)) - sin(deg2rad($lat1)) * cos(deg2rad($lat2)) * cos($dLng);
+            return ((int) round(rad2deg(atan2($y, $x))) + 360) % 360;
+        };
+
+        $cardinal = static function (int $deg): string {
+            $dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+            return $dirs[(int) round($deg / 45) % 8];
+        };
+
+        $agents = $rawAgents->map(function (FieldAgent $a) use ($now, &$summary, $recentPingsByAgent, $haversineMeters, $bearingDeg, $cardinal) {
             $summary['total']++;
             $secsAgo = $a->last_seen_at ? max(0, (int) $a->last_seen_at->diffInSeconds($now)) : null;
             $minsAgo = $secsAgo !== null ? intdiv($secsAgo, 60) : null;
             $isOnline = $secsAgo !== null && $secsAgo <= 300; // 5-min live heartbeat window
             $isSilent = $a->is_on_shift && ($minsAgo === null || $minsAgo >= 30);
             $isLowBat = $a->last_battery !== null && $a->last_battery <= 20;
+
+            // Compute live movement telemetry from recent pings when online
+            $isMoving = false;
+            $movedMeters = 0;
+            $speedKmh = 0.0;
+            $headingDeg = null;
+            $headingCardinal = null;
+            $movementMode = 'STATIONARY';
+            $recentPath = [];
+
+            if ($isOnline && $recentPingsByAgent->has($a->id)) {
+                $pings = $recentPingsByAgent->get($a->id)->take(8)->values();
+                $recentPath = $pings->reverse()->values()->map(fn ($p) => [(float) $p->latitude, (float) $p->longitude])->all();
+
+                if ($pings->count() >= 2) {
+                    $latest = $pings[0];
+                    // Pick an earlier ping within the last 5 minutes that is at least 10s older (or fallback to pings[1])
+                    $prev = $pings[1];
+                    for ($i = 1; $i < $pings->count(); $i++) {
+                        $dtCand = $pings[$i]->recorded_at ? abs($latest->recorded_at->diffInSeconds($pings[$i]->recorded_at)) : 0;
+                        if ($dtCand >= 10 && $dtCand <= 300) {
+                            $prev = $pings[$i];
+                            break;
+                        }
+                    }
+
+                    $dist = $haversineMeters((float) $prev->latitude, (float) $prev->longitude, (float) $latest->latitude, (float) $latest->longitude);
+                    $dtSec = ($latest->recorded_at && $prev->recorded_at)
+                        ? max(1, (int) abs($latest->recorded_at->diffInSeconds($prev->recorded_at)))
+                        : 60;
+                    $latestAgeSec = $latest->recorded_at ? max(0, (int) $latest->recorded_at->diffInSeconds($now)) : 999;
+                    $calcSpeedKmh = round(($dist / $dtSec) * 3.6, 1);
+
+                    // Require >= 20m displacement within the last 4 mins and plausible road speed (<= 180 km/h) to filter GPS jitter
+                    if ($latestAgeSec <= 240 && $dist >= 20.0 && $calcSpeedKmh <= 180.0) {
+                        $isMoving = true;
+                        $movedMeters = (int) round($dist);
+                        $speedKmh = $calcSpeedKmh;
+                        $headingDeg = $bearingDeg((float) $prev->latitude, (float) $prev->longitude, (float) $latest->latitude, (float) $latest->longitude);
+                        $headingCardinal = $cardinal($headingDeg);
+                        $movementMode = $speedKmh >= 15.0 ? 'MOVING_VEHICLE' : 'MOVING_FOOT';
+                        $summary['moving']++;
+                    }
+                }
+            }
 
             if ($a->is_on_shift) {
                 $summary['on_shift']++;
@@ -1692,6 +1771,13 @@ class FieldAgentPortalController extends Controller
                 'recovery_email'        => $a->recovery_email,
                 'is_on_shift'           => (bool) $a->is_on_shift,
                 'is_online'             => $isOnline,
+                'is_moving'             => $isMoving,
+                'moved_meters'          => $movedMeters,
+                'speed_kmh'             => $speedKmh,
+                'heading_deg'           => $headingDeg,
+                'heading_cardinal'      => $headingCardinal,
+                'movement_mode'         => $movementMode,
+                'recent_path'           => $isMoving ? $recentPath : [],
                 'minutes_since_seen'    => $minsAgo,
                 'likely_dead_battery'   => !$isOnline && $a->last_battery !== null && $a->last_battery <= 15 && !$a->is_charging,
                 'status'                => $status,

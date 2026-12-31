@@ -10,7 +10,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{{ asset('js/agent-navigator.js') }}?v=1"></script>
+    <script src="{{ asset('js/agent-navigator.js') }}?v=2"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -106,6 +106,10 @@
                    class="px-3.5 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-extrabold transition shadow-lg">
                     📲 Android APK
                 </a>
+                <button type="button" id="btn-signal-sound" onclick="window.toggleMovementSound(this)"
+                    class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition">
+                    🔔 Signal Alerts ON
+                </button>
                 <button type="button" id="btn-fit-live" onclick="window.manualRefreshLiveMap(this)"
                     class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 border border-white/15 text-white text-xs font-extrabold cursor-pointer transition-all">
                     ↻ Sync &amp; Fit Live Pins
@@ -118,11 +122,16 @@
         </header>
 
         <!-- Live Device KPI Strip -->
-        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div class="glass-panel rounded-2xl p-4">
                 <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">🟢 Live Online Now</div>
                 <div id="kpi-online" class="text-3xl font-black font-mono-num text-[#22E57A] mt-1">0</div>
-                <div class="text-[10px] text-zinc-400 mt-0.5">Pinged in last 12 mins</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">Pinged in last 5 mins</div>
+            </div>
+            <div class="rounded-2xl p-4 bg-cyan-950/45 border border-cyan-400/45">
+                <div class="text-[10px] font-black uppercase tracking-wider text-cyan-300">📡 On The Move Now</div>
+                <div id="kpi-moving" class="text-3xl font-black font-mono-num text-cyan-300 mt-1">0</div>
+                <div class="text-[10px] text-cyan-200/80 mt-0.5">Active motion signal</div>
             </div>
             <div class="glass-panel rounded-2xl p-4">
                 <div class="text-[10px] font-black uppercase tracking-wider text-emerald-200">On Active Shift</div>
@@ -141,6 +150,9 @@
             </div>
         </section>
 
+        <!-- Live Movement Signal Radar Alert Banner (Flashes whenever any agent is on the move!) -->
+        <section id="movement-signal-banner" class="hidden rounded-2xl p-3.5 bg-gradient-to-r from-cyan-950/90 via-[#07262A] to-[#061D17] border-2 border-cyan-400/65 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-3"></section>
+
         <!-- Race, Filter & Map Layer Bar -->
         <section class="glass-panel rounded-2xl p-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
@@ -153,6 +165,7 @@
             <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mr-1">Live View:</span>
                 <button type="button" data-status="LIVE_ALL" onclick="window.setMapStatus('LIVE_ALL')" class="filter-pill is-active">🟢 All Live Devices</button>
+                <button type="button" data-status="MOVING" onclick="window.setMapStatus('MOVING')" class="filter-pill">📡 On The Move</button>
                 <button type="button" data-status="SOS" onclick="window.setMapStatus('SOS')" class="filter-pill">🚨 Live SOS</button>
                 <button type="button" data-status="LOW_BATTERY" onclick="window.setMapStatus('LOW_BATTERY')" class="filter-pill">🔋 Low Battery</button>
             </div>
@@ -183,10 +196,11 @@
                 <div class="flex items-center justify-between flex-wrap gap-2 px-1 text-[11px] text-zinc-400">
                     <div class="flex items-center gap-3 flex-wrap">
                         <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span>Live Panic SOS</span>
-                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#22E57A] mr-1"></span>Online Active Phone</span>
-                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 mr-1"></span>Active Low Battery (≤20%)</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-cyan-400 mr-1 animate-pulse"></span>📡 Moving Agent (Directional Signal)</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#22E57A] mr-1"></span>Online Stationary</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 mr-1"></span>Low Battery (≤20%)</span>
                     </div>
-                    <span>100% Free OpenStreetMap + Satellite • Auto-refresh 5s</span>
+                    <span>Live Radar Signal + Auto-Follow • Refresh 5s</span>
                 </div>
             </div>
 
@@ -264,6 +278,85 @@
             let trailLayer = null;
             let hasFittedOnce = false;
             let navigatorEngine = null;
+            let followAgentId = null;
+            let movementSoundEnabled = true;
+            let prevCoordsByAgent = new Map();
+            let lastChimeByAgent = new Map();
+
+            window.toggleMovementSound = function (btn) {
+                movementSoundEnabled = !movementSoundEnabled;
+                if (btn) {
+                    btn.textContent = movementSoundEnabled ? '🔔 Signal Alerts ON' : '🔕 Signal Alerts OFF';
+                    btn.className = movementSoundEnabled
+                        ? 'px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition'
+                        : 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-300 text-xs font-bold cursor-pointer transition';
+                }
+                if (movementSoundEnabled && window.playMovementSonarChime) {
+                    window.playMovementSonarChime(false);
+                }
+            };
+
+            window.toggleFollowAgent = function (agentId) {
+                if (Number(followAgentId) === Number(agentId)) {
+                    followAgentId = null;
+                } else {
+                    followAgentId = Number(agentId);
+                    const a = allAgents.find((x) => Number(x.id) === Number(agentId));
+                    if (a && a.lat != null && a.lng != null && map) {
+                        map.setView([Number(a.lat), Number(a.lng)], Math.max(map.getZoom(), 15), { animate: true });
+                    }
+                }
+                window.renderFilteredAgents(false);
+            };
+
+            function triggerMovementSignalBanner(movingList, newlyMovedAgent) {
+                const banner = document.getElementById('movement-signal-banner');
+                if (!banner) return;
+                if (!movingList.length) {
+                    banner.classList.add('hidden');
+                    return;
+                }
+                const lead = newlyMovedAgent || movingList[0];
+                const modeTxt = lead.movement_mode === 'MOVING_VEHICLE' ? '🚗 Vehicle/Bike' : '🚶 On Foot';
+                const speedTxt = lead.speed_kmh > 0 ? `${lead.speed_kmh} km/h` : 'Moving';
+                const dirTxt = lead.heading_cardinal ? `heading ${lead.heading_cardinal}` : '';
+                const others = movingList.length > 1 ? ` (+${movingList.length - 1} more moving)` : '';
+
+                banner.classList.remove('hidden');
+                banner.innerHTML = `
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-10 h-10 rounded-2xl bg-cyan-400/20 border border-cyan-300/60 flex items-center justify-center text-lg shrink-0 animate-pulse">📡</span>
+                        <div class="min-w-0">
+                            <div class="text-[10px] font-black uppercase tracking-widest text-cyan-300">LIVE MOVEMENT SIGNAL DETECTED${esc(others)}</div>
+                            <div class="text-sm font-black text-white truncate">
+                                ${esc(lead.name)} <span class="font-mono-num text-xs text-cyan-200">(${esc(lead.agent_code)})</span> IS ON THE MOVE!
+                            </div>
+                            <div class="text-[11px] text-cyan-100/90 truncate">
+                                ${modeTxt} • <strong>${esc(speedTxt)}</strong> ${esc(dirTxt)} • 📍 ${esc(lead.assigned_lga || 'Ebonyi')}${lead.assigned_ward ? ' • ' + esc(lead.assigned_ward) : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button type="button" onclick="window.toggleFollowAgent(${lead.id})"
+                            class="px-3 py-2 rounded-xl ${Number(followAgentId) === Number(lead.id) ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-400 hover:bg-cyan-300 text-[#04120B]'} text-xs font-black cursor-pointer">
+                            ${Number(followAgentId) === Number(lead.id) ? '🎯 Auto-Following' : '🎯 Lock & Follow'}
+                        </button>
+                        <button type="button" onclick="window.navigateToAgent(${lead.id})"
+                            class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] text-xs font-black cursor-pointer">
+                            🧭 Navigate Moving Target
+                        </button>
+                    </div>
+                `;
+
+                if (movementSoundEnabled && newlyMovedAgent && window.playMovementSonarChime) {
+                    const now = Date.now();
+                    const prevT = lastChimeByAgent.get(Number(newlyMovedAgent.id)) || 0;
+                    if (now - prevT > 20000) {
+                        lastChimeByAgent.set(Number(newlyMovedAgent.id), now);
+                        window.playMovementSonarChime(Boolean(newlyMovedAgent.sos_active));
+                    }
+                }
+            }
 
             window.navigateToAgent = function (agentId) {
                 initMap();
@@ -274,6 +367,10 @@
                         getMap: () => map,
                         panelId: 'nav-guidance-panel',
                         accentHex: '#38BDF8',
+                        onTargetMoved: (movedAgent) => {
+                            const movingNow = allAgents.filter((x) => isLiveDevice(x) && x.is_moving);
+                            triggerMovementSignalBanner(movingNow.length ? movingNow : [movedAgent], movedAgent);
+                        },
                     });
                 }
                 navigatorEngine?.navigateTo({
@@ -283,6 +380,9 @@
                     lat: a.lat,
                     lng: a.lng,
                     isOnline: isLiveDevice(a),
+                    isMoving: Boolean(a.is_moving),
+                    speedKmh: a.speed_kmh || 0,
+                    headingCardinal: a.heading_cardinal || '',
                 });
             };
             let inspectorLat = null;
@@ -607,6 +707,7 @@
                 const liveOnly = allAgents.filter(isLiveDevice);
 
                 const filtered = liveOnly.filter((a) => {
+                    if (currentStatus === 'MOVING' && !a.is_moving) return false;
                     if (currentStatus === 'SOS' && !a.sos_active) return false;
                     if (currentStatus === 'LOW_BATTERY' && !(a.battery_pct != null && a.battery_pct <= 20)) return false;
                     if (q) {
@@ -633,31 +734,61 @@
 
                 mapList.forEach((a) => {
                     if (a.lat == null || a.lng == null || !markersLayer) return;
-                    const isFocused = focusedAgentId && Number(a.id) === focusedAgentId;
+                    const isFocused = (focusedAgentId && Number(a.id) === focusedAgentId) || (followAgentId && Number(a.id) === followAgentId);
                     boundsPts.push([a.lat, a.lng]);
                     const online = isLiveDevice(a);
-                    const color = a.sos_active
-                        ? '#F43F5E'
-                        : (!online
-                            ? (a.likely_dead_battery ? '#FBBF24' : '#FB7185')
-                            : (a.battery_pct != null && a.battery_pct <= 20 ? '#FBBF24' : '#22E57A'));
+                    const isMoving = Boolean(a.is_moving) && online;
 
-                    const marker = L.circleMarker([a.lat, a.lng], {
-                        radius: (a.sos_active || isFocused) ? 13 : 9,
-                        color: '#FFFFFF',
-                        weight: isFocused ? 3.5 : 2.5,
-                        fillColor: color,
-                        fillOpacity: 0.96,
-                    }).addTo(markersLayer);
+                    // Draw glowing live motion tail behind moving agents automatically!
+                    if (isMoving && Array.isArray(a.recent_path) && a.recent_path.length > 1) {
+                        L.polyline(a.recent_path, {
+                            color: '#38BDF8',
+                            weight: 4,
+                            opacity: 0.85,
+                            dashArray: '6 8',
+                        }).addTo(markersLayer);
+                    }
+
+                    let marker;
+                    if (isMoving && window.createMovingAgentIcon) {
+                        marker = L.marker([a.lat, a.lng], {
+                            icon: window.createMovingAgentIcon({
+                                headingDeg: a.heading_deg || 0,
+                                isMoving: true,
+                                isFocused,
+                                isSos: Boolean(a.sos_active),
+                            }),
+                        }).addTo(markersLayer);
+                    } else {
+                        const color = a.sos_active
+                            ? '#F43F5E'
+                            : (!online
+                                ? (a.likely_dead_battery ? '#FBBF24' : '#FB7185')
+                                : (a.battery_pct != null && a.battery_pct <= 20 ? '#FBBF24' : '#22E57A'));
+
+                        marker = L.circleMarker([a.lat, a.lng], {
+                            radius: (a.sos_active || isFocused) ? 13 : 9,
+                            color: '#FFFFFF',
+                            weight: isFocused ? 3.5 : 2.5,
+                            fillColor: color,
+                            fillOpacity: 0.96,
+                        }).addTo(markersLayer);
+                    }
+
+                    const moveLine = isMoving
+                        ? `<div style="margin-top:4px;padding:4px 6px;border-radius:7px;background:rgba(56,189,248,0.2);border:1px solid rgba(56,189,248,0.5);color:#7DD3FC;font-weight:800;font-size:10px;">📡 ON THE MOVE • ${a.speed_kmh > 0 ? a.speed_kmh + ' km/h ' : ''}${esc(a.heading_cardinal || '')} (${a.movement_mode === 'MOVING_VEHICLE' ? 'Vehicle/Bike' : 'On Foot'})</div>`
+                        : '';
 
                     marker.bindPopup(`
-                        <div style="min-width:215px;font-family:Inter,sans-serif;">
+                        <div style="min-width:220px;font-family:Inter,sans-serif;">
                             <div style="font-weight:900;font-size:13px;color:#fff;">${esc(a.name)}</div>
-                            <div style="font-size:11px;color:${online ? '#22E57A' : '#FDA4AF'};font-weight:800;">${esc(a.agent_code)} • ${online ? '🟢 LIVE' : '📵 OFFLINE / LAST PIN'} (${esc(a.status)})</div>
+                            <div style="font-size:11px;color:${online ? '#22E57A' : '#FDA4AF'};font-weight:800;">${esc(a.agent_code)} • ${online ? (isMoving ? '📡 LIVE MOVING' : '🟢 LIVE') : '📵 OFFLINE / LAST PIN'}</div>
+                            ${moveLine}
                             <div style="font-size:11px;color:#D4D4D8;margin-top:4px;">📍 ${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}${a.assigned_polling_unit ? '<br>' + esc(a.assigned_polling_unit) : ''}</div>
                             <div style="font-size:11px;color:#E4E4E7;margin-top:4px;">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}% • Seen ${esc(a.last_seen_ago)}</div>
                             <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
                                 <button type="button" onclick="window.navigateToAgent(${a.id})" style="padding:5px 9px;border-radius:8px;background:#38BDF8;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">🧭 Navigate Arrow</button>
+                                <button type="button" onclick="window.toggleFollowAgent(${a.id})" style="padding:5px 9px;border-radius:8px;background:#22D3EE;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">${Number(followAgentId) === Number(a.id) ? '🎯 Following' : '🎯 Follow'}</button>
                                 <button type="button" onclick="window.openPinInspector(${a.id})" style="padding:5px 9px;border-radius:8px;background:#22E57A;color:#04120B;font-weight:900;font-size:11px;border:none;cursor:pointer;">🛰️ Roof View</button>
                                 <button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" style="padding:5px 9px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;font-weight:800;font-size:11px;border:none;cursor:pointer;">🗺️ Trail</button>
                             </div>
@@ -691,29 +822,39 @@
                 rosterEl.innerHTML = filtered.map((a) => {
                     const pillCls = a.sos_active
                         ? 'bg-rose-600 text-white animate-pulse'
-                        : (a.battery_pct != null && a.battery_pct <= 20
-                            ? 'bg-amber-400/20 text-amber-200'
-                            : 'bg-[#22E57A]/20 text-[#22E57A]');
+                        : (a.is_moving
+                            ? 'bg-cyan-400/25 border border-cyan-300/60 text-cyan-200 animate-pulse'
+                            : (a.battery_pct != null && a.battery_pct <= 20
+                                ? 'bg-amber-400/20 text-amber-200'
+                                : 'bg-[#22E57A]/20 text-[#22E57A]'));
+                    const badgeLabel = a.sos_active
+                        ? '🚨 SOS'
+                        : (a.is_moving
+                            ? `📡 MOVING${a.speed_kmh > 0 ? ' ' + a.speed_kmh + 'km/h' : ''}`
+                            : '🟢 LIVE');
                     const hasCoords = a.lat != null && a.lng != null;
+                    const isFollowingThis = Number(followAgentId) === Number(a.id);
                     const cleanDigits = String(a.phone || '').replace(/\D+/g, '');
                     const intl = cleanDigits.startsWith('0') && cleanDigits.length === 11 ? '234' + cleanDigits.slice(1) : cleanDigits;
 
-                    return `<div class="p-3 rounded-2xl border ${a.sos_active ? 'border-rose-500 bg-rose-950/40' : 'border-white/10 bg-white/[0.03]'} space-y-1.5">
+                    return `<div class="p-3 rounded-2xl border ${a.sos_active ? 'border-rose-500 bg-rose-950/40' : (a.is_moving ? 'border-cyan-400/60 bg-cyan-950/25' : 'border-white/10 bg-white/[0.03]')} space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-extrabold text-white truncate">${esc(a.name)}</span>
-                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${pillCls}">${a.sos_active ? '🚨 SOS' : '🟢 LIVE'}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${pillCls}">${badgeLabel}</span>
                         </div>
                         <div class="text-[10px] text-zinc-300 flex items-center justify-between gap-2">
                             <span class="truncate">📍 ${esc(a.assigned_lga || 'Unassigned')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}</span>
                             <span class="font-mono-num shrink-0 ${a.battery_pct !== null && a.battery_pct <= 20 ? 'text-amber-300 font-black' : 'text-emerald-300'}">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}%</span>
                         </div>
+                        ${a.is_moving ? `<div class="text-[10px] text-cyan-200 font-bold">📡 Moving ${esc(a.heading_cardinal || '')} (${a.movement_mode === 'MOVING_VEHICLE' ? 'Vehicle/Bike' : 'On Foot'}) • ${a.moved_meters || 0}m shift</div>` : ''}
                         ${a.assigned_polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">🗳️ ${esc(a.assigned_polling_unit)}</div>` : ''}
                         <div class="text-[10px] text-zinc-400">Live ping: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
-                            ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail &amp; Pin</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${a.id})" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[10px] font-black cursor-pointer">🧭 Navigate</button>` : ''}
-                            ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof View</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.toggleFollowAgent(${a.id})" class="px-2.5 py-1 rounded-lg ${isFollowingThis ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200'} text-[10px] font-black cursor-pointer">${isFollowingThis ? '🎯 Following' : '🎯 Follow'}</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail</button>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof</button>` : ''}
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${intl.length >= 10 ? `<a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px] font-bold">💬 WA</a>` : ''}
                             ${a.sos_active ? `<button type="button" onclick="window.clearAgentSosAlert(${a.id})" class="ml-auto px-2 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer">✓ Clear SOS</button>` : ''}
@@ -740,18 +881,55 @@
                     const liveDevices = allAgents.filter(isLiveDevice);
                     const offlineCount = allAgents.length - liveDevices.length;
 
+                    // Detect live poll-to-poll movement deltas (>= 15m) in addition to backend movement telemetry!
+                    let newlyMovedAgent = null;
+                    liveDevices.forEach((a) => {
+                        if (a.lat == null || a.lng == null) return;
+                        const lat = Number(a.lat), lng = Number(a.lng);
+                        const prev = prevCoordsByAgent.get(Number(a.id));
+                        if (prev && window.agentNavMath) {
+                            const delta = window.agentNavMath.haversineMeters(prev.lat, prev.lng, lat, lng);
+                            if (delta >= 15 && delta <= 25000) {
+                                a.is_moving = true;
+                                a.moved_meters = Math.max(a.moved_meters || 0, Math.round(delta));
+                                a.heading_deg = Math.round(window.agentNavMath.bearingDeg(prev.lat, prev.lng, lat, lng));
+                                a.heading_cardinal = window.agentNavMath.cardinalFromDeg(a.heading_deg);
+                                newlyMovedAgent = newlyMovedAgent || a;
+                            }
+                        }
+                        prevCoordsByAgent.set(Number(a.id), { lat, lng });
+                    });
+
+                    const movingDevices = liveDevices.filter((a) => a.is_moving);
+                    if (!newlyMovedAgent && movingDevices.length > 0 && lastChimeByAgent.size === 0) {
+                        newlyMovedAgent = movingDevices[0];
+                    }
+
                     document.getElementById('kpi-online').textContent = liveDevices.length;
+                    const kpiMov = document.getElementById('kpi-moving');
+                    if (kpiMov) kpiMov.textContent = movingDevices.length;
                     document.getElementById('kpi-on-shift').textContent = liveDevices.filter((a) => a.is_on_shift).length;
                     document.getElementById('kpi-low-bat').textContent = liveDevices.filter((a) => a.battery_pct != null && a.battery_pct <= 20).length;
                     document.getElementById('kpi-sos').textContent = liveDevices.filter((a) => a.sos_active).length;
                     const offBadge = document.getElementById('offline-link-badge');
                     if (offBadge) offBadge.textContent = offlineCount;
 
+                    triggerMovementSignalBanner(movingDevices, newlyMovedAgent);
+
                     const shouldFit = fitToPins || !hasFittedOnce;
                     if (liveDevices.some((a) => a.lat != null && a.lng != null)) {
                         hasFittedOnce = true;
                     }
                     window.renderFilteredAgents(shouldFit);
+
+                    // Auto-Follow camera lock onto followed agent if set
+                    if (followAgentId && map) {
+                        const fa = allAgents.find((x) => Number(x.id) === Number(followAgentId));
+                        if (fa && fa.lat != null && fa.lng != null) {
+                            try { map.panTo([Number(fa.lat), Number(fa.lng)], { animate: true, duration: 0.7 }); } catch {}
+                        }
+                    }
+
                     navigatorEngine?.updateTargetIfActive(allAgents);
 
                     const tsEl = document.getElementById('gps-last-updated');
