@@ -3433,7 +3433,7 @@
 
             if ('serviceWorker' in navigator) {
                 window.addEventListener('load', () => {
-                    navigator.serviceWorker.register('/agent-sw.js').catch(() => {});
+                    navigator.serviceWorker.register('/agent-sw.js?v=3').catch(() => {});
                 });
             }
 

@@ -90,12 +90,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first with Offline Cache fallback ONLY for /agent-portal and /agent-login
+  // Network-first (no-store) with Offline Cache fallback ONLY for /agent-portal and /agent-login
   if (url.pathname === '/agent-portal' || url.pathname === '/agent-login') {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_NAME);
       try {
-        const net = await fetch(req);
+        const net = await fetch(req, { cache: 'no-store' });
         if (net && net.ok && net.type === 'basic') {
           cache.put(url.pathname, net.clone());
         }

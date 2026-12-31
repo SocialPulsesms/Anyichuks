@@ -496,7 +496,7 @@
 
             // Register Offline-First Service Worker (caches portal + all 2,946 PUs locally!)
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('/agent-sw.js', { scope: '/' }).then(() => {
+                navigator.serviceWorker.register('/agent-sw.js?v=3', { scope: '/' }).then(() => {
                     const p = document.getElementById('offline-pack-pill');
                     if (p) p.textContent = '✓ Offline Pack (2,946 PUs)';
                 }).catch(() => {});
