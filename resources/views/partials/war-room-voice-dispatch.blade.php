@@ -1,4 +1,4 @@
-<script src="/js/agent-voice-dispatch.js?v=1"></script>
+<script src="/js/agent-voice-dispatch.js?v=2"></script>
 
 <!-- Incoming Agent Call Ringing Alert (Top-Right Floating Toast) -->
 <div id="wr-incoming-call-banner"
@@ -41,6 +41,11 @@
             </div>
         </div>
         <span id="wr-call-net-pill" class="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/50 text-[10px] font-black text-cyan-200 shrink-0">14kbps Voice</span>
+    </div>
+
+    <div id="wr-call-clip-wrap" class="hidden rounded-xl bg-amber-500/15 border border-amber-400/40 px-2.5 py-2 space-y-1">
+        <div id="wr-call-clip-label" class="text-[10px] font-black text-amber-200">📻 Incoming 2G Voice Clip from Agent</div>
+        <audio id="wr-call-clip-audio" controls class="w-full h-8"></audio>
     </div>
 
     <div class="flex items-center gap-1.5 flex-wrap">
@@ -143,6 +148,7 @@
     let incomingCall = null;
     let lastRungCallId = null;
     let lastAutoLockedCallId = null;
+    let lastPlayedAgentClipId = null;
 
     function esc(s) {
         return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -156,7 +162,20 @@
     const voiceEngine = window.createAgentVoiceEngine ? window.createAgentVoiceEngine({
         role: 'ADMIN',
         getCsrf: () => CSRF,
-        onCallGps: (call) => {
+        onCallGps: (call, latestAgentClip) => {
+            if (latestAgentClip && latestAgentClip.id && latestAgentClip.audio_url && lastPlayedAgentClipId !== latestAgentClip.id) {
+                lastPlayedAgentClipId = latestAgentClip.id;
+                const wrap = document.getElementById('wr-call-clip-wrap');
+                const lbl = document.getElementById('wr-call-clip-label');
+                const aud = document.getElementById('wr-call-clip-audio');
+                if (wrap && aud && /^\/api\/call\/voice-clip\/\d+$/.test(latestAgentClip.audio_url)) {
+                    wrap.classList.remove('hidden');
+                    if (lbl) lbl.textContent = `📻 Agent 2G Voice Clip (${latestAgentClip.time_short || 'just now'})`;
+                    aud.src = latestAgentClip.audio_url;
+                    aud.play().catch(() => {});
+                    voiceEngine?.playTone('ok');
+                }
+            }
             if (!call || call.lat == null || call.lng == null) return;
             // Automatically lock camera onto calling agent when call activates so Command Centre watches them live while talking!
             if (lastAutoLockedCallId !== call.id) {
@@ -243,11 +262,12 @@
 
                 if (lastRungCallId !== ringingFromAgent.id) {
                     lastRungCallId = ringingFromAgent.id;
-                    voiceEngine?.playTone('ring');
+                    voiceEngine?.startIncomingRingLoop('normal');
                 }
             } else {
                 incomingCall = null;
                 if (banner) banner.classList.add('hidden');
+                voiceEngine?.stopIncomingRingLoop();
             }
         } catch {}
     }
@@ -271,6 +291,7 @@
     window.wrAnswerIncomingCall = async function () {
         if (!incomingCall || !voiceEngine) return;
         const target = incomingCall;
+        voiceEngine.stopIncomingRingLoop();
         document.getElementById('wr-incoming-call-banner')?.classList.add('hidden');
         try {
             await voiceEngine.answerIncomingCall(target);
@@ -284,6 +305,7 @@
         if (!incomingCall || !voiceEngine) return;
         const id = incomingCall.id;
         incomingCall = null;
+        voiceEngine.stopIncomingRingLoop();
         document.getElementById('wr-incoming-call-banner')?.classList.add('hidden');
         await voiceEngine.endCall('DECLINED', id);
     };

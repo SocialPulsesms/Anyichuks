@@ -194,15 +194,22 @@ class AgentDispatchCallController extends Controller
             $audioMeta = $this->storePrivateAudioClip($request->file('audio_clip'));
         }
 
-        $msg = AgentSosMessage::create([
-            'field_agent_id'     => $agent->id,
-            'sender_role'        => 'ADMIN',
-            'message_type'       => $audioMeta ? 'VOICE_CLIP' : 'TEXT',
-            'body'               => $body !== '' ? $body : ($audioMeta ? 'Command Centre Voice Dispatch' : null),
-            'audio_path'         => $audioMeta['path'] ?? null,
-            'audio_mime'         => $audioMeta['mime'] ?? null,
-            'audio_duration_sec' => $validated['audio_duration_sec'] ?? null,
-        ]);
+        try {
+            $msg = AgentSosMessage::create([
+                'field_agent_id'     => $agent->id,
+                'sender_role'        => 'ADMIN',
+                'message_type'       => $audioMeta ? 'VOICE_CLIP' : 'TEXT',
+                'body'               => $body !== '' ? $body : ($audioMeta ? 'Command Centre Voice Dispatch' : null),
+                'audio_path'         => $audioMeta['path'] ?? null,
+                'audio_mime'         => $audioMeta['mime'] ?? null,
+                'audio_duration_sec' => $validated['audio_duration_sec'] ?? null,
+            ]);
+        } catch (\Throwable $e) {
+            if ($audioMeta && !empty($audioMeta['path'])) {
+                @unlink(storage_path('app/private/' . ltrim($audioMeta['path'], '/')));
+            }
+            throw $e;
+        }
 
         return response()->json([
             'success' => true,
@@ -292,17 +299,24 @@ class AgentDispatchCallController extends Controller
         $hasAudio = $request->hasFile('audio_clip');
         if ($body !== '' || $hasAudio) {
             $audioMeta = $hasAudio ? $this->storePrivateAudioClip($request->file('audio_clip')) : null;
-            $created = AgentSosMessage::create([
-                'field_agent_id'     => $agent->id,
-                'sender_role'        => 'AGENT',
-                'message_type'       => $audioMeta ? 'VOICE_CLIP' : 'TEXT',
-                'body'               => $body !== '' ? $body : ($audioMeta ? 'Field Agent Voice Clip' : null),
-                'audio_path'         => $audioMeta['path'] ?? null,
-                'audio_mime'         => $audioMeta['mime'] ?? null,
-                'audio_duration_sec' => $validated['audio_duration_sec'] ?? null,
-                'latitude'           => $lat,
-                'longitude'          => $lng,
-            ]);
+            try {
+                $created = AgentSosMessage::create([
+                    'field_agent_id'     => $agent->id,
+                    'sender_role'        => 'AGENT',
+                    'message_type'       => $audioMeta ? 'VOICE_CLIP' : 'TEXT',
+                    'body'               => $body !== '' ? $body : ($audioMeta ? 'Field Agent Voice Clip' : null),
+                    'audio_path'         => $audioMeta['path'] ?? null,
+                    'audio_mime'         => $audioMeta['mime'] ?? null,
+                    'audio_duration_sec' => $validated['audio_duration_sec'] ?? null,
+                    'latitude'           => $lat,
+                    'longitude'          => $lng,
+                ]);
+            } catch (\Throwable $e) {
+                if ($audioMeta && !empty($audioMeta['path'])) {
+                    @unlink(storage_path('app/private/' . ltrim($audioMeta['path'], '/')));
+                }
+                throw $e;
+            }
         }
 
         return response()->json([
@@ -505,13 +519,16 @@ class AgentDispatchCallController extends Controller
             'longitude'  => 'nullable|numeric|between:-180,180',
         ]);
 
-        $updated = DB::transaction(function () use ($id, $validated, $participant) {
+        $outcome = DB::transaction(function () use ($id, $validated, $participant) {
             $locked = AgentVoiceCall::whereKey($id)->lockForUpdate()->first();
             if (!$locked || in_array($locked->status, ['ENDED', 'MISSED', 'DECLINED'], true)) {
-                return null;
+                return ['error' => 'Call already ended.', 'call' => null];
+            }
+            if ($locked->status !== 'RINGING') {
+                return ['error' => 'Call was already answered on another session.', 'call' => null];
             }
             $locked->status = 'ACTIVE';
-            $locked->answered_at = $locked->answered_at ?? now();
+            $locked->answered_at = now();
             if (!empty($validated['answer_sdp'])) {
                 $locked->answer_sdp = $validated['answer_sdp'];
             }
@@ -531,13 +548,14 @@ class AgentDispatchCallController extends Controller
                 }
             }
             $locked->save();
-            return $locked;
+            return ['error' => null, 'call' => $locked];
         });
 
-        if (!$updated) {
-            return response()->json(['error' => 'Call already ended.'], 409);
+        if (!$outcome['call']) {
+            return response()->json(['error' => $outcome['error'] ?? 'Call unavailable.'], 409);
         }
 
+        $updated = $outcome['call'];
         $updated->load('agent');
         return response()->json([
             'success' => true,
@@ -638,9 +656,19 @@ class AgentDispatchCallController extends Controller
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
 
+        $latestAgentClip = Schema::hasTable('agent_sos_messages')
+            ? AgentSosMessage::where('field_agent_id', $call->field_agent_id)
+                ->where('sender_role', 'AGENT')
+                ->where('message_type', 'VOICE_CLIP')
+                ->where('created_at', '>=', now()->subMinutes(3))
+                ->orderByDesc('id')
+                ->first()
+            : null;
+
         return response()->json([
-            'success' => true,
-            'call'    => $this->formatCall($call, true),
+            'success'           => true,
+            'call'              => $this->formatCall($call, true),
+            'latest_agent_clip' => $latestAgentClip ? $this->formatMessage($latestAgentClip) : null,
         ]);
     }
 

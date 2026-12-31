@@ -1075,7 +1075,21 @@ class FieldAgentPortalController extends Controller
         if (!$agent) {
             return response()->json(['error' => 'Agent not found.'], 404);
         }
+        $audioPaths = Schema::hasTable('agent_sos_messages')
+            ? \App\Models\AgentSosMessage::where('field_agent_id', $agent->id)
+                ->whereNotNull('audio_path')
+                ->pluck('audio_path')
+                ->all()
+            : [];
+
         $agent->delete();
+
+        foreach ($audioPaths as $relPath) {
+            $full = storage_path('app/private/' . ltrim((string) $relPath, '/'));
+            if (is_file($full)) {
+                @unlink($full);
+            }
+        }
 
         return response()->json(['success' => true, 'deleted_id' => $id]);
     }

@@ -1038,7 +1038,7 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
     $this->withSession(['field_agent_id' => $agentB->id])->postJson("/api/call/{$callId}/answer", ['answer_sdp' => 'bad'])->assertStatus(403);
     $this->withSession(['field_agent_id' => $agentB->id])->postJson("/api/call/{$callId}/end")->assertStatus(403);
 
-    // 6. Command Centre answers call -> status flips to ACTIVE
+    // 6. Command Centre answers call -> status flips to ACTIVE; second concurrent answer gets 409 Conflict!
     $this->withSession($adminSession)
         ->withHeader('X-Dispatch-Role', 'ADMIN')
         ->postJson("/api/call/{$callId}/answer", [
@@ -1046,6 +1046,13 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
         ])
         ->assertStatus(200)
         ->assertJsonPath('call.status', 'ACTIVE');
+
+    $this->withSession($adminSession)
+        ->withHeader('X-Dispatch-Role', 'ADMIN')
+        ->postJson("/api/call/{$callId}/answer", [
+            'answer_sdp' => 'v=0\r\no=- 9 9 IN IP4 127.0.0.1\r\n',
+        ])
+        ->assertStatus(409);
 
     // 7. While talking, Agent A streams live ICE + live moving GPS -> updates call, agent, and IN_APP_CALL trail ping!
     $this->withSession(['field_agent_id' => $agentA->id])
@@ -1076,9 +1083,10 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
         $this->withSession($adminSession)
             ->get($path)
             ->assertStatus(200)
-            ->assertSee('/js/agent-voice-dispatch.js?v=1', false)
+            ->assertSee('/js/agent-voice-dispatch.js?v=2', false)
             ->assertSee('id="wr-incoming-call-banner"', false)
             ->assertSee('id="wr-active-call-bar"', false)
+            ->assertSee('id="wr-call-clip-wrap"', false)
             ->assertSee('id="wr-sos-reply-modal"', false)
             ->assertSee('window.wrStartInAppCall', false)
             ->assertSee('window.openSosReplyHub', false);
@@ -1087,7 +1095,8 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
     $this->withSession(['field_agent_id' => $agentA->id])
         ->get('/agent-portal')
         ->assertStatus(200)
-        ->assertSee('/js/agent-voice-dispatch.js?v=1', false)
+        ->assertSee('/js/agent-voice-dispatch.js?v=2', false)
+        ->assertSee("startIncomingRingLoop('heavy')", false)
         ->assertSee('agentStartCommandCall', false)
         ->assertSee('agentToggleWalkieClip', false)
         ->assertSee('id="agent-sos-reply-box"', false)

@@ -1615,7 +1615,7 @@
             }
         })();
     </script>
-    <script src="/js/agent-voice-dispatch.js?v=1"></script>
+    <script src="/js/agent-voice-dispatch.js?v=2"></script>
     <script>
         (function () {
             let latestUnreadMsgId = null;
@@ -1700,7 +1700,7 @@
                         replyBox.classList.add('hidden');
                     }
 
-                    // 2. Display Incoming Command Centre Call Banner
+                    // 2. Display Incoming Command Centre Call Banner + Heavy Continuous Vibration Loop!
                     const incBox = document.getElementById('agent-incoming-call-box');
                     const curCall = voiceEngine?.getActiveCall();
                     if (d.active_call && d.active_call.status === 'RINGING' && d.active_call.initiated_by === 'ADMIN' && (!curCall || Number(curCall.id) !== Number(d.active_call.id))) {
@@ -1708,11 +1708,12 @@
                         if (incBox) incBox.classList.remove('hidden');
                         if (lastRungCmdCallId !== d.active_call.id) {
                             lastRungCmdCallId = d.active_call.id;
-                            voiceEngine?.playTone('ring');
                         }
+                        voiceEngine?.startIncomingRingLoop('heavy');
                     } else {
                         incomingCmdCall = null;
                         if (incBox) incBox.classList.add('hidden');
+                        voiceEngine?.stopIncomingRingLoop();
                     }
                 } catch {}
             };
@@ -1737,6 +1738,7 @@
             window.agentAnswerCommandCall = async function () {
                 if (!incomingCmdCall || !voiceEngine) return;
                 const call = incomingCmdCall;
+                voiceEngine.stopIncomingRingLoop();
                 document.getElementById('agent-incoming-call-box')?.classList.add('hidden');
                 try {
                     await voiceEngine.answerIncomingCall(call);
@@ -1749,6 +1751,7 @@
                 if (!incomingCmdCall || !voiceEngine) return;
                 const id = incomingCmdCall.id;
                 incomingCmdCall = null;
+                voiceEngine.stopIncomingRingLoop();
                 document.getElementById('agent-incoming-call-box')?.classList.add('hidden');
                 await voiceEngine.endCall('DECLINED', id);
             };
@@ -1821,10 +1824,14 @@
                 } catch {}
             };
 
-            window.pollAgentDispatch();
-            setInterval(() => {
-                window.pollAgentDispatch();
-            }, 8000);
+            function scheduleNextDispatchPoll() {
+                const fastMode = dispatchSosActive || Boolean(voiceEngine?.getActiveCall()) || Boolean(incomingCmdCall);
+                setTimeout(async () => {
+                    await window.pollAgentDispatch();
+                    scheduleNextDispatchPoll();
+                }, fastMode ? 4000 : 6000);
+            }
+            window.pollAgentDispatch().finally(scheduleNextDispatchPoll);
         })();
     </script>
 </body>

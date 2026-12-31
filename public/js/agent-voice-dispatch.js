@@ -55,34 +55,84 @@
         return out.join('\r\n');
     }
 
-    function playTone(type) {
+    let sharedAudioCtx = null;
+    function getUnlockedAudioCtx() {
         try {
             const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return;
-            const ctx = new Ctx();
-            const now = ctx.currentTime;
-            const notes = type === 'ring'
-                ? [[660, 0, 0.16], [880, 0.2, 0.18], [660, 0.45, 0.16]]
-                : type === 'sos'
-                    ? [[880, 0, 0.12], [1175, 0.15, 0.16]]
-                    : [[523, 0, 0.1], [659, 0.12, 0.12]];
-            notes.forEach(([freq, delay, dur]) => {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, now + delay);
-                gain.gain.setValueAtTime(0.001, now + delay);
-                gain.gain.exponentialRampToValueAtTime(0.18, now + delay + 0.02);
-                gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(now + delay);
-                osc.stop(now + delay + dur + 0.03);
-            });
-            setTimeout(() => ctx.close().catch(() => {}), 900);
+            if (!Ctx) return null;
+            if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+                sharedAudioCtx = new Ctx();
+            }
+            if (sharedAudioCtx.state === 'suspended') {
+                sharedAudioCtx.resume().catch(() => {});
+            }
+            return sharedAudioCtx;
+        } catch {
+            return null;
+        }
+    }
+    ['touchstart', 'pointerdown', 'click', 'keydown'].forEach((ev) => {
+        window.addEventListener(ev, () => { getUnlockedAudioCtx(); }, { once: true, passive: true });
+    });
+
+    function playTone(type) {
+        try {
+            const ctx = getUnlockedAudioCtx();
+            if (ctx) {
+                const now = ctx.currentTime;
+                const notes = type === 'ring' || type === 'heavy_ring'
+                    ? [[740, 0, 0.22], [988, 0.25, 0.24], [740, 0.55, 0.22], [988, 0.80, 0.26]]
+                    : type === 'sos'
+                        ? [[880, 0, 0.14], [1175, 0.17, 0.18], [880, 0.38, 0.14]]
+                        : [[523, 0, 0.1], [659, 0.12, 0.12]];
+                const vol = type === 'heavy_ring' ? 0.32 : 0.20;
+                notes.forEach(([freq, delay, dur]) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type === 'heavy_ring' ? 'triangle' : 'sine';
+                    osc.frequency.setValueAtTime(freq, now + delay);
+                    gain.gain.setValueAtTime(0.001, now + delay);
+                    gain.gain.exponentialRampToValueAtTime(vol, now + delay + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + delay);
+                    osc.stop(now + delay + dur + 0.03);
+                });
+            }
         } catch {}
         if (navigator.vibrate) {
-            try { navigator.vibrate(type === 'ring' ? [260, 120, 260] : [180, 80, 180]); } catch {}
+            try {
+                if (type === 'heavy_ring') {
+                    // Strong unmistakable phone-call vibration for noisy field/polling unit environments
+                    navigator.vibrate([850, 180, 850, 180, 1000]);
+                } else if (type === 'ring') {
+                    navigator.vibrate([500, 160, 500]);
+                } else if (type === 'sos') {
+                    navigator.vibrate([500, 140, 500, 140, 650]);
+                } else {
+                    navigator.vibrate([180, 80, 180]);
+                }
+            } catch {}
+        }
+    }
+
+    let activeRingLoopTimer = null;
+    function startIncomingRingLoop(mode = 'heavy') {
+        if (activeRingLoopTimer) return;
+        const toneType = mode === 'heavy' ? 'heavy_ring' : 'ring';
+        playTone(toneType);
+        activeRingLoopTimer = setInterval(() => {
+            playTone(toneType);
+        }, 2500);
+    }
+    function stopIncomingRingLoop() {
+        if (activeRingLoopTimer) {
+            clearInterval(activeRingLoopTimer);
+            activeRingLoopTimer = null;
+        }
+        if (navigator.vibrate) {
+            try { navigator.vibrate(0); } catch {}
         }
     }
 
@@ -113,6 +163,7 @@
         let appliedRemoteSdp = false;
         let pendingLocalIce = [];
         let iceFlushTimer = null;
+        let connectWatchdogTimer = null;
         let webRtcState = 'IDLE';
 
         // 2G Walkie-Talkie recorder state
@@ -201,12 +252,18 @@
             if (!activeCall || pendingLocalIce.length === 0) return;
             const batch = pendingLocalIce.splice(0, 25);
             try {
-                await fetch(`/api/call/${activeCall.id}/ice`, {
+                const res = await fetch(`/api/call/${activeCall.id}/ice`, {
                     method: 'POST',
                     headers: apiHeaders(true),
                     body: JSON.stringify({ candidates: batch }),
                 });
-            } catch {}
+                if (!res.ok) {
+                    pendingLocalIce = batch.concat(pendingLocalIce).slice(0, 40);
+                }
+            } catch {
+                // Re-queue on transient 2G packet drop so ICE candidates are never lost
+                pendingLocalIce = batch.concat(pendingLocalIce).slice(0, 40);
+            }
         }
 
         function setupPeerConnection(stream) {
@@ -323,9 +380,24 @@
                     appliedRemoteIceCount = remoteIce.length;
                 }
 
-                // Notify Command Centre map of caller's live GPS updates during call
+                // Start 12s WebRTC watchdog once ACTIVE — if carrier NAT blocks P2P UDP, surface 2G Walkie-Talkie mode cleanly
+                if (activeCall.status === 'ACTIVE' && !connectWatchdogTimer && webRtcState !== 'CONNECTED') {
+                    connectWatchdogTimer = setTimeout(() => {
+                        if (activeCall && activeCall.status === 'ACTIVE' && webRtcState !== 'CONNECTED') {
+                            webRtcState = 'WALKIE_FALLBACK';
+                            notifyUi();
+                        }
+                    }, 12000);
+                }
+
+                // Flush any re-queued ICE candidates after 2G recovery
+                if (pendingLocalIce.length > 0) {
+                    flushLocalIce();
+                }
+
+                // Notify Command Centre map of caller's live GPS + any live 2G Walkie-Talkie voice clip
                 if (role === 'ADMIN' && typeof opts.onCallGps === 'function') {
-                    opts.onCallGps(activeCall);
+                    opts.onCallGps(activeCall, d.latest_agent_clip || null);
                 }
 
                 notifyUi();
@@ -333,10 +405,12 @@
         }
 
         function cleanupCall(stopTracks = true) {
+            stopIncomingRingLoop();
             clearInterval(callPollTimer); callPollTimer = null;
             clearInterval(gpsPushTimer); gpsPushTimer = null;
             clearInterval(durationTimer); durationTimer = null;
             clearTimeout(iceFlushTimer); iceFlushTimer = null;
+            clearTimeout(connectWatchdogTimer); connectWatchdogTimer = null;
             if (pc) { try { pc.close(); } catch {} pc = null; }
             if (stopTracks && localStream) {
                 localStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
@@ -559,6 +633,8 @@
             toggleMute,
             toggleWalkieClip,
             playTone,
+            startIncomingRingLoop,
+            stopIncomingRingLoop,
             getActiveCall: () => activeCall,
             isRecording: () => isRecordingClip,
             esc,

@@ -686,6 +686,8 @@
                             </div>` : ''}
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" onclick="window.openSosReplyHub(${agent.id})" class="px-3 py-2 rounded-xl ${agent.sos_active ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse' : 'bg-white/10 hover:bg-white/20 text-white'} text-xs font-black cursor-pointer">${agent.sos_active ? '⚡ Reply SOS' : '💬 Dispatch'}</button>
+                            <button type="button" onclick="window.wrStartInAppCall(${agent.id})" class="px-3 py-2 rounded-xl bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/50 text-cyan-100 text-xs font-black cursor-pointer">🎙️ In-App Call</button>
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${agent.id}, ${agent.lat}, ${agent.lng})" class="px-3 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">🎯 Zoom Pin &amp; Trail</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] text-xs font-black cursor-pointer">🧭 Navigate Arrow</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-extrabold cursor-pointer">🛰️ Satellite Roof View</button>` : ''}
