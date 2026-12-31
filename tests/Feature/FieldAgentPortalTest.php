@@ -611,9 +611,10 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
 
     $this->get('/')
         ->assertStatus(200)
-        ->assertSee('id="hero-app-download-bar"', false)
+        ->assertSee('id="anyichuks-install-banner"', false)
+        ->assertSee('Install Anyichuks App', false)
         ->assertSee('/agent-manifest.json?v=2', false)
-        ->assertSee('handleAndroidInstallClick', false)
+        ->assertSee('triggerAnyichuksInstall', false)
         ->assertSee('/download/agent-apk', false)
         ->assertSee('/download/iphone-app', false)
         ->assertSee('openIosInstallModal', false);

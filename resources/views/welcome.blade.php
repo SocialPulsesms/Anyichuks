@@ -619,22 +619,15 @@
                 <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE</span>
             </a>
 
-            <!-- Official Field Agent App (Android & iPhone) -->
-            <div class="grid grid-cols-2 gap-2 pt-1">
-                <a href="/download/agent-apk" onclick="window.closeMobileNav(); return window.handleAndroidInstallClick(event);" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/45 text-[#22E57A] text-xs font-extrabold transition-all">
-                    <span>🤖</span><span>Android App</span>
-                </a>
-                @php $iosTfUrl = trim((string) config('app.ios_testflight_url', '')); @endphp
-                @if($iosTfUrl !== '')
-                    <a href="{{ $iosTfUrl }}" target="_blank" rel="noopener" onclick="window.closeMobileNav()" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition-all">
-                        <span>🍎</span><span>iPhone App</span>
-                    </a>
-                @else
-                    <a href="/download/iphone-app" onclick="window.closeMobileNav(); setTimeout(window.openIosInstallModal, 350);" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition-all">
-                        <span>🍎</span><span>iPhone App</span>
-                    </a>
-                @endif
-            </div>
+            <!-- Official Field Agent App (1-Tap Install) -->
+            <button type="button" onclick="window.closeMobileNav(); window.triggerAnyichuksInstall(event);"
+                class="flex items-center justify-between p-3.5 rounded-xl bg-[#00D67D]/15 hover:bg-[#00D67D]/25 border border-[#00D67D]/45 text-[#00D67D] font-extrabold text-sm transition-all cursor-pointer">
+                <span class="flex items-center gap-2.5">
+                    <span>⬇</span>
+                    <span>Install Anyichuks App</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#00D67D] text-[#04120B] text-[10px] font-black uppercase">1-Tap</span>
+            </button>
 
             <!-- About -->
             <a href="javascript:void(0);" onclick="window.closeMobileNav(); window.openAboutModal(event);" class="flex items-center justify-between p-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold transition-all">
@@ -892,60 +885,6 @@
                                     <path d="M10 12 L50 48 L90 12" />
                                 </svg>
                             </div>
-                        </div>
-                    </div>
-
-                    <!-- Official Field App Download Dock (Android APK & iPhone iOS) — Front Page Above the Fold -->
-                    @php $heroIosUrl = trim((string) config('app.ios_testflight_url', '')); @endphp
-                    <div id="hero-app-download-bar" onclick="event.stopPropagation();"
-                        class="relative md:absolute right-0 md:right-10 bottom-auto md:bottom-10 mt-4 md:mt-0 z-20 w-full md:w-auto max-w-md rounded-2xl bg-[#04140D]/90 backdrop-blur-xl border border-[#22E57A]/40 p-3.5 sm:p-4 shadow-[0_14px_40px_rgba(0,0,0,0.65)] cursor-default">
-                        <div class="flex items-center justify-between gap-2 mb-2.5">
-                            <div class="flex items-center gap-2">
-                                <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse shrink-0"></span>
-                                <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-[#22E57A]">
-                                    Official Field Agent App
-                                </span>
-                            </div>
-                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-bold text-zinc-200">v1.1 • Offline Ready</span>
-                        </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <a href="/download/agent-apk" id="hero-android-install-btn" onclick="return window.handleAndroidInstallClick(event);"
-                                class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] active:scale-[0.98] text-[#04120B] font-extrabold text-xs transition shadow-lg">
-                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <path d="M17.523 15.341a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm-9.546 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm9.873-6.418 1.44-2.495a.35.35 0 1 0-.606-.35l-1.46 2.528A8.957 8.957 0 0 0 12 7.25c-1.89 0-3.643.583-5.095 1.581l-1.46-2.528a.35.35 0 1 0-.606.35l1.44 2.495C3.978 10.67 2.5 13.148 2.5 16h19c0-2.852-1.478-5.33-3.65-7.077Z"/>
-                                </svg>
-                                <span class="leading-tight text-left">
-                                    <span class="block text-[9px] uppercase tracking-wider opacity-80 font-black">Install &amp; Download</span>
-                                    <span class="block text-xs font-black">Android App</span>
-                                </span>
-                            </a>
-                            @if($heroIosUrl !== '')
-                                <a href="{{ $heroIosUrl }}" target="_blank" rel="noopener" onclick="event.stopPropagation();"
-                                    class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-zinc-100 active:scale-[0.98] text-black font-extrabold text-xs transition shadow-lg">
-                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-                                    </svg>
-                                    <span class="leading-tight text-left">
-                                        <span class="block text-[9px] uppercase tracking-wider opacity-70 font-black">Install iOS</span>
-                                        <span class="block text-xs font-black">iPhone App</span>
-                                    </span>
-                                </a>
-                            @else
-                                <a href="/download/iphone-app" onclick="event.stopPropagation(); setTimeout(window.openIosInstallModal, 350);"
-                                    class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-zinc-100 active:scale-[0.98] text-black font-extrabold text-xs transition shadow-lg cursor-pointer">
-                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
-                                    </svg>
-                                    <span class="leading-tight text-left">
-                                        <span class="block text-[9px] uppercase tracking-wider opacity-70 font-black">Download iOS</span>
-                                        <span class="block text-xs font-black">iPhone App</span>
-                                    </span>
-                                </a>
-                            @endif
-                        </div>
-                        <div class="mt-2 flex items-center justify-between text-[10px] text-zinc-300/90 gap-2">
-                            <span id="hero-app-install-note">Adds to Home Screen + Offline GPS</span>
-                            <a href="/agent-login" onclick="event.stopPropagation();" class="text-amber-300 hover:underline font-bold shrink-0">Agent Login →</a>
                         </div>
                     </div>
                 </summary>
@@ -3337,6 +3276,39 @@
             </div>
         </div>
     </div>
+    <!-- KreatorPay-Style Sleek Floating "Install Anyichuks App" Banner (Android & iPhone) -->
+    <div id="anyichuks-install-banner"
+        class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[95] w-[calc(100%-24px)] max-w-[430px] rounded-[26px] bg-[#101622]/96 backdrop-blur-2xl border border-white/12 p-4 sm:p-5 shadow-[0_22px_65px_rgba(0,0,0,0.78)]">
+        <div class="flex items-start gap-3.5">
+            <div class="w-14 h-14 rounded-2xl bg-[#040B08] border-2 border-[#00D67D] p-0.5 shrink-0 shadow-[0_0_18px_rgba(0,214,125,0.28)] overflow-hidden">
+                <img src="/images/app-icon-192.png" alt="Anyichuks App Icon" class="w-full h-full object-cover rounded-[13px]">
+            </div>
+            <div class="flex-1 min-w-0 pr-5">
+                <h3 class="text-[16px] sm:text-[17px] font-extrabold text-white tracking-tight leading-snug">Install Anyichuks App</h3>
+                <p id="anyichuks-install-subtitle" class="text-[12px] sm:text-[13px] text-slate-400 leading-snug mt-0.5">
+                    Add Anyichuks to your device Home Screen for instant 1-tap access — no Play Store wait needed.
+                </p>
+            </div>
+            <button type="button" onclick="window.dismissAnyichuksInstallBanner()" aria-label="Close install prompt"
+                class="absolute top-3.5 right-3.5 w-7 h-7 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center text-base font-bold transition cursor-pointer">
+                ✕
+            </button>
+        </div>
+        <div class="flex items-center gap-2.5 mt-4">
+            <button type="button" id="anyichuks-install-cta" onclick="window.triggerAnyichuksInstall(event)"
+                class="flex-1 py-3 px-4 rounded-2xl bg-[#00D67D] hover:bg-[#00C472] active:scale-[0.98] text-white font-extrabold text-sm shadow-[0_8px_24px_rgba(0,214,125,0.38)] flex items-center justify-center gap-2 transition cursor-pointer">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/>
+                </svg>
+                <span>Install App</span>
+            </button>
+            <button type="button" onclick="window.dismissAnyichuksInstallBanner()"
+                class="px-5 py-3 rounded-2xl bg-[#1E2636] hover:bg-[#273145] border border-white/10 text-slate-200 font-bold text-sm transition cursor-pointer shrink-0">
+                Cancel
+            </button>
+        </div>
+    </div>
+
     <!-- iPhone (iOS) 1-Tap App Installer Modal -->
     <div id="ios-install-modal" onclick="if (event.target === this) window.closeIosInstallModal();"
         class="fixed inset-0 z-[120] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
@@ -3385,57 +3357,103 @@
 
     <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
-        let deferredAndroidInstallPrompt = null;
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/agent-sw.js').catch(() => {});
-        }
-        window.addEventListener('beforeinstallprompt', (e) => {
-            e.preventDefault();
-            deferredAndroidInstallPrompt = e;
-        });
-        window.addEventListener('appinstalled', () => {
-            deferredAndroidInstallPrompt = null;
-            const note = document.getElementById('hero-app-install-note');
-            if (note) {
-                note.textContent = '✓ Anyichuks Agent added to your Home Screen!';
-                note.classList.add('text-[#22E57A]', 'font-bold');
-            }
-        });
+        (function () {
+            const IOS_TESTFLIGHT_URL = @json(trim((string) config('app.ios_testflight_url', '')));
+            const SNOOZE_KEY = 'anyichuks_install_banner_snooze_v1';
+            const SNOOZE_MS = 1000 * 60 * 60 * 24;
+            let deferredInstallPrompt = null;
 
-        function triggerApkFileDownload() {
-            const a = document.createElement('a');
-            a.href = '/download/agent-apk';
-            a.download = 'AnyichuksAgent-FieldTracker.apk';
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-        }
-
-        window.handleAndroidInstallClick = function (e) {
-            if (e) e.stopPropagation();
-            const note = document.getElementById('hero-app-install-note');
-            if (deferredAndroidInstallPrompt) {
-                if (e) e.preventDefault();
-                const promptEvent = deferredAndroidInstallPrompt;
-                deferredAndroidInstallPrompt = null;
-                if (note) note.textContent = 'Tap Install to add to Home Screen — APK downloads right after...';
-                promptEvent.prompt();
-                Promise.resolve(promptEvent.userChoice)
-                    .catch(() => null)
-                    .finally(() => {
-                        setTimeout(() => {
-                            triggerApkFileDownload();
-                            if (note) {
-                                note.textContent = '✓ Home Screen install + Android APK downloaded!';
-                                note.classList.add('text-[#22E57A]', 'font-bold');
-                            }
-                        }, 500);
-                    });
-                return false;
+            function isRunningStandalone() {
+                return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
             }
-            if (note) note.textContent = '⬇ Downloading Android APK (installs directly to Home Screen)...';
-            return true;
-        };
+            function isIosDevice() {
+                const ua = window.navigator.userAgent || '';
+                return /iPhone|iPad|iPod/i.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+            }
+            function isBannerSnoozed() {
+                try {
+                    const until = Number(localStorage.getItem(SNOOZE_KEY) || '0');
+                    return until > Date.now();
+                } catch { return false; }
+            }
+            function showInstallBannerIfEligible() {
+                if (isRunningStandalone() || isBannerSnoozed()) return;
+                const b = document.getElementById('anyichuks-install-banner');
+                if (b) b.classList.remove('hidden');
+            }
+            function triggerFileDownload(url, filename) {
+                const a = document.createElement('a');
+                a.href = url;
+                if (filename) a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            }
+
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/agent-sw.js').catch(() => {});
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                showInstallBannerIfEligible();
+            });
+
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
+            });
+
+            window.dismissAnyichuksInstallBanner = function () {
+                document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
+                try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); } catch {}
+            };
+
+            window.triggerAnyichuksInstall = function (e) {
+                if (e) { e.preventDefault(); e.stopPropagation(); }
+                const sub = document.getElementById('anyichuks-install-subtitle');
+
+                // iPhone / iPad: download Apple Home Screen Web Clip (.mobileconfig) + show 2-tap confirm sheet (or TestFlight if configured)
+                if (isIosDevice()) {
+                    if (IOS_TESTFLIGHT_URL) {
+                        window.open(IOS_TESTFLIGHT_URL, '_blank', 'noopener');
+                        return;
+                    }
+                    triggerFileDownload('/download/iphone-app', 'AnyichuksAgent-iPhone.mobileconfig');
+                    document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
+                    setTimeout(() => window.openIosInstallModal(), 300);
+                    return;
+                }
+
+                // Android / Desktop Chrome: trigger native 1-tap Add to Home Screen prompt AND download native background-GPS APK
+                if (deferredInstallPrompt) {
+                    const promptEvent = deferredInstallPrompt;
+                    deferredInstallPrompt = null;
+                    if (sub) sub.textContent = 'Tap Install to add Anyichuks to your Home Screen...';
+                    promptEvent.prompt();
+                    Promise.resolve(promptEvent.userChoice)
+                        .catch(() => null)
+                        .finally(() => {
+                            setTimeout(() => {
+                                triggerFileDownload('/download/agent-apk', 'AnyichuksAgent-FieldTracker.apk');
+                                document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
+                            }, 500);
+                        });
+                    return;
+                }
+
+                // Fallback (Firefox / in-app browser / non-Chrome): directly download signed Android APK
+                if (sub) sub.textContent = 'Downloading Anyichuks Android App...';
+                triggerFileDownload('/download/agent-apk', 'AnyichuksAgent-FieldTracker.apk');
+                setTimeout(() => {
+                    document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
+                }, 1400);
+            };
+
+            // Show floating banner cleanly after 900ms on Android, iPhone & Desktop if not installed/snoozed
+            setTimeout(showInstallBannerIfEligible, 900);
+        })();
 
         window.openIosInstallModal = function () {
             const m = document.getElementById('ios-install-modal');
