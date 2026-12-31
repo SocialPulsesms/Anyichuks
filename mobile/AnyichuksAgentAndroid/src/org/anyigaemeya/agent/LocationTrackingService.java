@@ -59,7 +59,7 @@ public class LocationTrackingService extends Service implements LocationListener
         @Override
         public void run() {
             syncPendingPingsAsync();
-            handler.postDelayed(this, 90_000L); // Retry queued offline pings every 90s
+            handler.postDelayed(this, 60_000L); // Heartbeat & retry queued offline pings every 60s
         }
     };
 
@@ -157,20 +157,43 @@ public class LocationTrackingService extends Service implements LocationListener
 
         netExec.execute(() -> {
             OfflinePingDb.Batch batch = db.readBatch(50);
-            if (batch.rowIds.isEmpty()) return;
             try {
-                JSONObject body = new JSONObject();
-                body.put("pings", batch.jsonArray);
-                int code = postJson(BASE_URL + "/api/agent/location-pings", token, body.toString());
-                if (code >= 200 && code < 300) {
-                    db.deleteByIds(batch.rowIds);
-                    updateNotifText("Shift Active • Synced • Queued: " + db.countQueued());
-                } else if (code == 401) {
-                    // Suspended or token revoked -> stop shift tracking immediately
+                if (!batch.rowIds.isEmpty()) {
+                    JSONObject body = new JSONObject();
+                    body.put("pings", batch.jsonArray);
+                    int code = postJson(BASE_URL + "/api/agent/location-pings", token, body.toString());
+                    if (code >= 200 && code < 300) {
+                        db.deleteByIds(batch.rowIds);
+                        int[] bat = readBattery(this);
+                        updateNotifText("Shift Active • Live Online • Bat " + bat[0] + "% • Queued: " + db.countQueued());
+                    } else if (code == 401) {
+                        sp.edit().putBoolean("is_on_shift", false).remove("api_token").apply();
+                        stopSelf();
+                    } else {
+                        updateNotifText("Shift Active (Offline) • Saved on phone: " + db.countQueued());
+                    }
+                    return;
+                }
+
+                // No queued pings -> send lightweight 60s live heartbeat so phone returning online jumps immediately back to Live Dashboard!
+                int[] bat = readBattery(this);
+                JSONObject hb = new JSONObject();
+                hb.put("battery_pct", bat[0]);
+                hb.put("is_charging", bat[1] == 1);
+                String latStr = sp.getString("last_lat", "");
+                String lngStr = sp.getString("last_lng", "");
+                if (!latStr.isEmpty() && !lngStr.isEmpty()) {
+                    hb.put("latitude", Double.parseDouble(latStr));
+                    hb.put("longitude", Double.parseDouble(lngStr));
+                }
+                int hbCode = postJson(BASE_URL + "/api/agent/heartbeat", token, hb.toString());
+                if (hbCode >= 200 && hbCode < 300) {
+                    updateNotifText("Shift Active • Live Online • Bat " + bat[0] + "% • Queued: 0");
+                } else if (hbCode == 401) {
                     sp.edit().putBoolean("is_on_shift", false).remove("api_token").apply();
                     stopSelf();
                 } else {
-                    updateNotifText("Shift Active (Offline) • Saved on phone: " + db.countQueued());
+                    updateNotifText("Shift Active (Offline) • Waiting for signal • Bat " + bat[0] + "%");
                 }
             } catch (Exception e) {
                 updateNotifText("Shift Active (Offline) • Saved on phone: " + db.countQueued());

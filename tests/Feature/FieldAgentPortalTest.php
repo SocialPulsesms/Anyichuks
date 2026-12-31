@@ -575,6 +575,28 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         ->assertStatus(200);
     expect(FieldAgent::find($created['id'])->sos_active)->toBeFalse();
 
+    // 7b. Offline -> Back Online automatic transition: when agent goes offline (>5m) they appear offline; heartbeat immediately flips them back to Live Online!
+    FieldAgent::where('id', $created['id'])->update(['last_seen_at' => now()->subMinutes(10), 'last_battery' => 65]);
+    $offlineMap = $this->withSession(['war_room_logged_in' => true])
+        ->getJson('/api/admin/agents/live-map?race=OHANIVO_REPS')
+        ->assertStatus(200);
+    expect($offlineMap->json('agents.0.is_online'))->toBeFalse();
+    expect($offlineMap->json('agents.0.status'))->toBe('OFFLINE');
+
+    $this->flushSession();
+    $this->postJson('/api/agent/heartbeat', [
+        'latitude' => 6.0640,
+        'longitude' => 7.7840,
+        'battery_pct' => 64,
+        'is_charging' => false,
+    ], $bearer)->assertStatus(200)->assertJsonPath('is_online', true);
+
+    $backOnlineMap = $this->withSession(['war_room_logged_in' => true])
+        ->getJson('/api/admin/agents/live-map?race=OHANIVO_REPS')
+        ->assertStatus(200);
+    expect($backOnlineMap->json('agents.0.is_online'))->toBeTrue();
+    expect($backOnlineMap->json('agents.0.status'))->toBe('ONLINE');
+
     // 8. Instant Suspension revokes mobile Bearer token immediately (401 on next ping!)
     $this->withSession(['war_room_logged_in' => true])
         ->postJson("/api/admin/agents/{$created['id']}/toggle-active")

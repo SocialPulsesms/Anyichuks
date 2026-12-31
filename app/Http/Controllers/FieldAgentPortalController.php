@@ -177,7 +177,10 @@ class FieldAgentPortalController extends Controller
         if ($validRaceParam !== '') {
             session(['field_agent_race_hint' => $validRaceParam]);
         }
-        $agent->forceFill(['last_login_at' => now()])->save();
+        $agent->forceFill([
+            'last_login_at' => now(),
+            'last_seen_at'  => now(),
+        ])->save();
 
         return response()->json([
             'success'  => true,
@@ -206,6 +209,9 @@ class FieldAgentPortalController extends Controller
         $agent = self::resolveActiveAgent();
         if (!$agent) {
             return redirect('/agent-login');
+        }
+        if (Schema::hasColumn('field_agents', 'last_seen_at')) {
+            $agent->forceFill(['last_seen_at' => now()])->save();
         }
 
         $defaultRace = ExecutiveWarRoomDashboardController::RACE_OHANIVO_REPS;
@@ -1198,6 +1204,7 @@ class FieldAgentPortalController extends Controller
         $agent->forceFill([
             'api_token_hash' => hash('sha256', $plainToken),
             'last_login_at'  => now(),
+            'last_seen_at'   => now(),
         ])->save();
 
         // Also seed web session if called from an in-app WebView
@@ -1444,6 +1451,52 @@ class FieldAgentPortalController extends Controller
         ]);
     }
 
+    /**
+     * Lightweight online heartbeat fired immediately when an agent's phone boots,
+     * wakes up, or regains signal — flips them from Offline back to Live Online within seconds.
+     */
+    public function heartbeat(Request $request)
+    {
+        $agent = self::resolveActiveAgent($request);
+        if (!$agent) {
+            return response()->json(['error' => 'Unauthorized or suspended.'], 401);
+        }
+
+        $validated = $request->validate([
+            'latitude'    => 'nullable|numeric|between:-90,90',
+            'longitude'   => 'nullable|numeric|between:-180,180',
+            'accuracy'    => 'nullable|integer|min:0|max:50000',
+            'battery_pct' => 'nullable|integer|min:0|max:100',
+            'is_charging' => 'nullable|boolean',
+        ]);
+
+        $agent->last_seen_at = now();
+        if (isset($validated['battery_pct'])) {
+            $agent->last_battery = (int) $validated['battery_pct'];
+        }
+        if (array_key_exists('is_charging', $validated) && $validated['is_charging'] !== null) {
+            $agent->is_charging = (bool) $validated['is_charging'];
+        }
+        if (isset($validated['latitude'], $validated['longitude'])) {
+            $agent->last_lat = (float) $validated['latitude'];
+            $agent->last_lng = (float) $validated['longitude'];
+            if (isset($validated['accuracy'])) {
+                $agent->last_accuracy = (int) $validated['accuracy'];
+            }
+        }
+        if (!$agent->sos_active) {
+            $agent->gps_status = $agent->is_on_shift ? 'ACTIVE' : 'ONLINE';
+        }
+        $agent->save();
+
+        return response()->json([
+            'success'     => true,
+            'is_online'   => true,
+            'is_on_shift' => (bool) $agent->is_on_shift,
+            'last_seen'   => $agent->last_seen_at->toIso8601String(),
+        ]);
+    }
+
     public function triggerPanicSos(Request $request)
     {
         $agent = self::resolveActiveAgent($request);
@@ -1591,8 +1644,9 @@ class FieldAgentPortalController extends Controller
 
         $agents = $q->take(500)->get()->map(function (FieldAgent $a) use ($now, &$summary) {
             $summary['total']++;
-            $minsAgo = $a->last_seen_at ? (int) $a->last_seen_at->diffInMinutes($now) : null;
-            $isOnline = $minsAgo !== null && $minsAgo <= 12;
+            $secsAgo = $a->last_seen_at ? max(0, (int) $a->last_seen_at->diffInSeconds($now)) : null;
+            $minsAgo = $secsAgo !== null ? intdiv($secsAgo, 60) : null;
+            $isOnline = $secsAgo !== null && $secsAgo <= 300; // 5-min live heartbeat window
             $isSilent = $a->is_on_shift && ($minsAgo === null || $minsAgo >= 30);
             $isLowBat = $a->last_battery !== null && $a->last_battery <= 20;
 
@@ -1617,9 +1671,9 @@ class FieldAgentPortalController extends Controller
                 $status = 'SOS';
             } elseif ($isSilent) {
                 $status = 'SILENT';
-            } elseif ($a->is_on_shift && $isLowBat) {
+            } elseif ($isOnline && $isLowBat) {
                 $status = 'LOW_BATTERY';
-            } elseif ($a->is_on_shift && $isOnline) {
+            } elseif ($isOnline) {
                 $status = 'ONLINE';
             } elseif ($a->is_on_shift) {
                 $status = 'OFFLINE';

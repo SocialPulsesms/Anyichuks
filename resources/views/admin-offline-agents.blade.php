@@ -658,7 +658,7 @@
 
             initMap();
             window.refreshOfflineMap(true);
-            setInterval(() => window.refreshOfflineMap(false), 8000);
+            setInterval(() => window.refreshOfflineMap(false), 5000);
         })();
     </script>
 </body>

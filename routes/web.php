@@ -337,6 +337,7 @@ Route::post('/api/agent/mobile-login', [FieldAgentPortalController::class, 'mobi
 Route::get('/api/agent/csrf-token', [FieldAgentPortalController::class, 'csrfToken']);
 Route::post('/api/agent/shift', [FieldAgentPortalController::class, 'updateShift'])->middleware('throttle:60,1,agent_shift');
 Route::post('/api/agent/location-pings', [FieldAgentPortalController::class, 'storeLocationPings'])->middleware('throttle:120,1,agent_location_pings');
+Route::post('/api/agent/heartbeat', [FieldAgentPortalController::class, 'heartbeat'])->middleware('throttle:120,1,agent_heartbeat');
 Route::post('/api/agent/panic-sos', [FieldAgentPortalController::class, 'triggerPanicSos'])->middleware('throttle:20,1,agent_panic_sos');
 Route::post('/api/agent/ec8a', [FieldAgentPortalController::class, 'storeEc8a'])->middleware('throttle:40,1,agent_ec8a');
 Route::post('/api/agent/media-chunk', [FieldAgentPortalController::class, 'uploadMediaChunk'])->middleware('throttle:240,1,agent_media_chunk');

@@ -1177,6 +1177,13 @@
                 updateNetworkUi();
                 window.syncOfflineOutbox(false);
                 flushQueuedGpsPings();
+                sendOnlineHeartbeat(true);
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && navigator.onLine) {
+                    flushQueuedGpsPings();
+                    sendOnlineHeartbeat(true);
+                }
             });
             window.addEventListener('offline', updateNetworkUi);
             setInterval(() => {
@@ -1186,6 +1193,41 @@
                     flushQueuedGpsPings();
                 }
             }, 20000);
+            setInterval(() => {
+                if (navigator.onLine) sendOnlineHeartbeat(false);
+            }, 60000);
+
+            let lastHeartbeatAt = 0;
+            async function sendOnlineHeartbeat(force = false, allowRetryAfterCsrf = true) {
+                if (!navigator.onLine) return;
+                const now = Date.now();
+                if (!force && (now - lastHeartbeatAt) < 45000) return;
+                lastHeartbeatAt = now;
+                await sampleBattery();
+                let pos = null;
+                if (force && isOnShift) {
+                    pos = await grabSingleGps();
+                    if (pos) { lastLat = pos.lat; lastLng = pos.lng; lastAcc = pos.acc; }
+                }
+                try {
+                    const res = await fetch('/api/agent/heartbeat', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({
+                            latitude: lastLat ?? undefined,
+                            longitude: lastLng ?? undefined,
+                            accuracy: lastAcc ?? undefined,
+                            battery_pct: lastBat ?? undefined,
+                            is_charging: isCharging,
+                        }),
+                    });
+                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                    if (res.status === 419 && allowRetryAfterCsrf) {
+                        const ok = await refreshFreshCsrf();
+                        if (ok) return sendOnlineHeartbeat(true, false);
+                    }
+                } catch {}
+            }
 
             // =================================================================
             // ADAPTIVE BATTERY-AWARE GPS TRACKING + OFFLINE BREADCRUMB QUEUE
@@ -1487,6 +1529,7 @@
             if (navigator.onLine) {
                 window.syncOfflineOutbox(false);
                 flushQueuedGpsPings();
+                sendOnlineHeartbeat(true);
             }
         })();
     </script>
