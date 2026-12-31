@@ -936,3 +936,162 @@ test('agent login persists across expired sessions via 90-day HttpOnly cookie an
         ->get('/agent-portal')
         ->assertRedirect('/agent-login');
 });
+
+test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, live call GPS tracking, and strict cross-agent isolation work end-to-end', function () {
+    $agentA = FieldAgent::create([
+        'agent_code'       => 'AGT-SOS-9101',
+        'name'             => 'SOS Caller Agent',
+        'phone'            => '08039101111',
+        'phone_normalized' => '2348039101111',
+        'pin_hash'         => \Illuminate\Support\Facades\Hash::make('112233'),
+        'allowed_races'    => 'BOTH',
+        'assigned_lga'     => 'Onicha',
+        'is_active'        => true,
+        'sos_active'       => true,
+        'sos_note'         => 'Need urgent backup at PU 002',
+        'sos_triggered_at' => now(),
+    ]);
+
+    $agentB = FieldAgent::create([
+        'agent_code'       => 'AGT-OTH-9102',
+        'name'             => 'Other Unrelated Agent',
+        'phone'            => '08039102222',
+        'phone_normalized' => '2348039102222',
+        'pin_hash'         => \Illuminate\Support\Facades\Hash::make('445566'),
+        'allowed_races'    => 'BOTH',
+        'assigned_lga'     => 'Ikwo',
+        'is_active'        => true,
+    ]);
+
+    $adminSession = ['war_room_logged_in' => true];
+
+    // 1. Guest blocked from sending SOS reply; empty reply rejected with 422
+    $this->postJson("/api/admin/agents/{$agentA->id}/sos-reply", ['body' => 'Fake'])->assertStatus(403);
+    $this->withSession($adminSession)->postJson("/api/admin/agents/{$agentA->id}/sos-reply", [])->assertStatus(422);
+
+    // 2. Admin sends instant SOS reply to Agent A
+    $replyId = $this->withSession($adminSession)
+        ->postJson("/api/admin/agents/{$agentA->id}/sos-reply", [
+            'body' => 'SOS RECEIVED — Backup team is 4 minutes away!',
+        ])
+        ->assertStatus(201)
+        ->assertJsonPath('message.sender_role', 'ADMIN')
+        ->json('message.id');
+
+    // 3. Agent A sees unread reply via ultra-light /api/agent/dispatch-poll AND /api/agent/heartbeat
+    $this->withSession(['field_agent_id' => $agentA->id])
+        ->getJson('/api/agent/dispatch-poll')
+        ->assertStatus(200)
+        ->assertJsonPath('unread_count', 1)
+        ->assertJsonPath('latest_reply.id', $replyId);
+
+    $this->withSession(['field_agent_id' => $agentA->id])
+        ->postJson('/api/agent/heartbeat', ['battery_pct' => 70])
+        ->assertStatus(200)
+        ->assertJsonPath('unread_sos_replies', 1);
+
+    // 4. Agent A acknowledges reply & sends text back; War Room sees acknowledged=true
+    $this->withSession(['field_agent_id' => $agentA->id])
+        ->postJson('/api/agent/sos-ack', [
+            'ack_message_id' => $replyId,
+            'body'           => 'Copy that, staying near primary school gate.',
+            'latitude'       => 6.1421,
+            'longitude'      => 7.8234,
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('success', true);
+
+    $this->withSession($adminSession)
+        ->getJson("/api/admin/agents/{$agentA->id}/sos-messages")
+        ->assertStatus(200)
+        ->assertJsonPath('messages.0.acknowledged', true)
+        ->assertJsonPath('messages.1.sender_role', 'AGENT');
+
+    $this->withSession($adminSession)
+        ->getJson('/api/admin/agents/live-map')
+        ->assertStatus(200)
+        ->assertJsonPath('agents.0.sos_reply_acked', true);
+
+    // 5. Agent A initiates In-App Voice Call with WebRTC SDP offer + initial GPS
+    $callId = $this->withSession(['field_agent_id' => $agentA->id])
+        ->postJson('/api/agent/call/start', [
+            'offer_sdp'   => 'v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\n',
+            'latitude'    => 6.1425,
+            'longitude'   => 7.8240,
+            'accuracy'    => 12,
+            'battery_pct' => 68,
+        ])
+        ->assertStatus(201)
+        ->assertJsonPath('call.status', 'RINGING')
+        ->assertJsonPath('call.initiated_by', 'AGENT')
+        ->json('call.id');
+
+    // Command Centre sees incoming ringing call immediately
+    $this->withSession($adminSession)
+        ->getJson('/api/admin/calls/active')
+        ->assertStatus(200)
+        ->assertJsonPath('calls.0.id', $callId);
+
+    // SECURITY: Non-admin Agent B CANNOT spy on, answer, inject ICE, or end Agent A's private voice call!
+    $this->flushSession();
+    $this->withSession(['field_agent_id' => $agentB->id])->getJson("/api/call/{$callId}/state")->assertStatus(403);
+    $this->withSession(['field_agent_id' => $agentB->id])->postJson("/api/call/{$callId}/answer", ['answer_sdp' => 'bad'])->assertStatus(403);
+    $this->withSession(['field_agent_id' => $agentB->id])->postJson("/api/call/{$callId}/end")->assertStatus(403);
+
+    // 6. Command Centre answers call -> status flips to ACTIVE
+    $this->withSession($adminSession)
+        ->withHeader('X-Dispatch-Role', 'ADMIN')
+        ->postJson("/api/call/{$callId}/answer", [
+            'answer_sdp' => 'v=0\r\no=- 2 2 IN IP4 127.0.0.1\r\n',
+        ])
+        ->assertStatus(200)
+        ->assertJsonPath('call.status', 'ACTIVE');
+
+    // 7. While talking, Agent A streams live ICE + live moving GPS -> updates call, agent, and IN_APP_CALL trail ping!
+    $this->withSession(['field_agent_id' => $agentA->id])
+        ->withHeader('X-Dispatch-Role', 'AGENT')
+        ->postJson("/api/call/{$callId}/ice", [
+            'candidates' => [['candidate' => 'candidate:1 1 UDP 2122252543 10.0.0.1 54321 typ host']],
+            'latitude'   => 6.1499,
+            'longitude'  => 7.8311,
+            'accuracy'   => 10,
+        ])
+        ->assertStatus(200);
+
+    $agentA->refresh();
+    expect((float) $agentA->last_lat)->toBe(6.1499);
+    expect((float) $agentA->last_lng)->toBe(7.8311);
+    expect(\App\Models\AgentLocationPing::where('field_agent_id', $agentA->id)->where('source', 'IN_APP_CALL')->count())->toBeGreaterThanOrEqual(2);
+
+    // 8. End call cleanly
+    $this->withSession($adminSession)
+        ->withHeader('X-Dispatch-Role', 'ADMIN')
+        ->postJson("/api/call/{$callId}/end", ['reason' => 'ENDED'])
+        ->assertStatus(200)
+        ->assertJsonPath('status', 'ENDED');
+
+    // 9. All 3 views render new secondary voice/SOS dispatch controls WITHOUT removing any existing features
+    expect(file_exists(public_path('js/agent-voice-dispatch.js')))->toBeTrue();
+    foreach (['/admin/agent-gps-map', '/admin/offline-agents'] as $path) {
+        $this->withSession($adminSession)
+            ->get($path)
+            ->assertStatus(200)
+            ->assertSee('/js/agent-voice-dispatch.js?v=1', false)
+            ->assertSee('id="wr-incoming-call-banner"', false)
+            ->assertSee('id="wr-active-call-bar"', false)
+            ->assertSee('id="wr-sos-reply-modal"', false)
+            ->assertSee('window.wrStartInAppCall', false)
+            ->assertSee('window.openSosReplyHub', false);
+    }
+
+    $this->withSession(['field_agent_id' => $agentA->id])
+        ->get('/agent-portal')
+        ->assertStatus(200)
+        ->assertSee('/js/agent-voice-dispatch.js?v=1', false)
+        ->assertSee('agentStartCommandCall', false)
+        ->assertSee('agentToggleWalkieClip', false)
+        ->assertSee('id="agent-sos-reply-box"', false)
+        ->assertSee('triggerAgentPanicSos', false)
+        ->assertSee('sendOfflineSmsGps', false)
+        ->assertDontSee('cdn.tailwindcss.com', false);
+});

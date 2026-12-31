@@ -853,8 +853,13 @@
                         ${!hasCoords ? `<div class="p-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-200">⚠️ Phone online, waiting for GPS permission (agent has not tapped "Clock In &amp; Start GPS" yet).</div>` : ''}
                         ${a.assigned_polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">🗳️ ${esc(a.assigned_polling_unit)}</div>` : ''}
                         <div class="text-[10px] text-zinc-400">Live ping: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
-                        ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
+                        ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100 space-y-1">
+                            <div>🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>
+                            ${a.latest_sos_reply ? `<div class="text-[10px] text-emerald-200 font-semibold">↳ Reply: ${esc(a.latest_sos_reply)} ${a.sos_reply_acked ? '✓ Read' : '⏳ Sent'}</div>` : ''}
+                        </div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                            ${a.sos_active ? `<button type="button" onclick="window.openSosReplyHub(${a.id})" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-black cursor-pointer animate-pulse">⚡ Reply SOS</button>` : `<button type="button" onclick="window.openSosReplyHub(${a.id})" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-100 text-[10px] font-bold cursor-pointer">💬 Dispatch</button>`}
+                            <button type="button" onclick="window.wrStartInAppCall(${a.id})" class="px-2.5 py-1 rounded-lg bg-cyan-500/25 hover:bg-cyan-500/40 border border-cyan-400/45 text-cyan-100 text-[10px] font-black cursor-pointer">🎙️ In-App Call</button>
                             ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${a.id})" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[10px] font-black cursor-pointer">🧭 Navigate</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.toggleFollowAgent(${a.id})" class="px-2.5 py-1 rounded-lg ${isFollowingThis ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200'} text-[10px] font-black cursor-pointer">${isFollowingThis ? '🎯 Following' : '🎯 Follow'}</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail</button>` : ''}
@@ -966,5 +971,6 @@
         })();
     </script>
     @include('partials.phone-recovery-hub-modal')
+    @include('partials.war-room-voice-dispatch')
 </body>
 </html>

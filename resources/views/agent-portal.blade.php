@@ -99,6 +99,63 @@
                         </button>
                     </div>
 
+                    <!-- Secondary Low-Network Alternative: Direct In-App Voice Call + Live GPS & 2G Walkie-Talkie -->
+                    <div class="ag-grid-2" style="gap:8px;">
+                        <button type="button" id="agent-call-cmd-btn" onclick="window.agentStartCommandCall()"
+                            class="ag-btn" style="background:rgba(6,182,212,0.22);border:1px solid rgba(34,211,238,0.55);color:#CFFAFE;padding:11px 14px;font-weight:800;">
+                            🎙️ Call Command Centre (In-App + GPS)
+                        </button>
+                        <button type="button" id="agent-walkie-btn" onclick="window.agentToggleWalkieClip()"
+                            class="ag-btn" style="background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.45);color:#FDE68A;padding:11px 14px;font-weight:800;">
+                            📻 Send 2G Voice Clip
+                        </button>
+                    </div>
+
+                    <!-- Incoming Call from Command Centre Banner -->
+                    <div id="agent-incoming-call-box" class="hidden" style="padding:12px;border-radius:16px;background:linear-gradient(135deg,rgba(6,78,59,0.95),rgba(12,74,110,0.95));border:2px solid #22E57A;box-shadow:0 12px 35px rgba(0,0,0,0.6);">
+                        <div style="font-size:10px;font-weight:900;letter-spacing:0.12em;color:#22E57A;text-transform:uppercase;">📞 INCOMING COMMAND CENTRE CALL</div>
+                        <div style="font-size:14px;font-weight:900;color:#fff;margin-top:2px;">Command Centre is calling your in-app voice line</div>
+                        <div style="font-size:11px;color:#D1FAE5;margin-top:2px;">Answering shares your live audio &amp; real-time GPS with Command Centre until you end the call.</div>
+                        <div class="ag-grid-2" style="gap:8px;margin-top:10px;">
+                            <button type="button" onclick="window.agentAnswerCommandCall()" class="ag-btn ag-btn-primary" style="padding:10px 12px;">✅ Answer &amp; Share GPS</button>
+                            <button type="button" onclick="window.agentDeclineCommandCall()" class="ag-btn" style="background:#E11D48;color:#fff;padding:10px 12px;">✕ Decline</button>
+                        </div>
+                    </div>
+
+                    <!-- Active In-App Voice Call + Live GPS Bar -->
+                    <div id="agent-active-call-box" class="hidden" style="padding:12px;border-radius:16px;background:rgba(4,28,20,0.96);border:2px solid #22D3EE;box-shadow:0 12px 35px rgba(0,0,0,0.55);">
+                        <div class="ag-between" style="gap:8px;">
+                            <div>
+                                <div style="font-size:11px;font-weight:900;color:#22D3EE;">🔴 LIVE CALL &amp; GPS TRACKING ACTIVE</div>
+                                <div id="agent-call-status-sub" style="font-size:11px;color:#E4E4E7;margin-top:2px;">Connecting low-data voice line...</div>
+                            </div>
+                            <span id="agent-call-timer" class="ag-pill ag-pill-green ag-mono" style="font-size:11px;">00:00</span>
+                        </div>
+                        <div class="ag-wrap-row" style="gap:6px;margin-top:10px;">
+                            <button type="button" id="agent-call-mute-btn" onclick="window.agentToggleCallMute()" class="ag-btn ag-btn-ghost" style="padding:8px 12px;font-size:11px;">🔇 Mute</button>
+                            <button type="button" id="agent-call-walkie-btn" onclick="window.agentToggleWalkieClip()" class="ag-btn" style="background:rgba(245,158,11,0.22);border:1px solid rgba(251,191,36,0.5);color:#FDE68A;padding:8px 12px;font-size:11px;">📻 2G Voice Clip</button>
+                            <button type="button" onclick="window.agentEndCommandCall()" class="ag-btn" style="background:#E11D48;color:#fff;padding:8px 14px;font-size:11px;margin-left:auto;">🔴 End Call</button>
+                        </div>
+                    </div>
+
+                    <!-- War Room Instant SOS Reply Banner (Flashes immediately when Command Centre replies!) -->
+                    <div id="agent-sos-reply-box" class="hidden" style="padding:12px;border-radius:16px;background:rgba(6,55,34,0.92);border:2px solid #22E57A;box-shadow:0 12px 30px rgba(0,0,0,0.5);">
+                        <div class="ag-between" style="gap:8px;">
+                            <span style="font-size:10px;font-weight:900;letter-spacing:0.1em;color:#22E57A;text-transform:uppercase;">⚡ COMMAND CENTRE REPLY</span>
+                            <span id="agent-sos-reply-time" style="font-size:10px;color:#A7F3D0;"></span>
+                        </div>
+                        <div id="agent-sos-reply-text" style="font-size:13px;font-weight:800;color:#fff;margin-top:4px;line-height:1.4;"></div>
+                        <div id="agent-sos-reply-audio-wrap" style="margin-top:6px;"></div>
+                        <div class="ag-wrap-row" style="gap:6px;margin-top:10px;">
+                            <button type="button" onclick="window.agentAckSosReply(false)" class="ag-btn ag-btn-primary" style="padding:8px 12px;font-size:11px;">✓ Message Received</button>
+                            <button type="button" onclick="window.agentAckSosReply(true)" class="ag-btn ag-btn-ghost" style="padding:8px 12px;font-size:11px;color:#22E57A;border-color:rgba(34,229,122,0.4);">✓ I'm Safe Now</button>
+                        </div>
+                        <div style="display:flex;gap:6px;margin-top:8px;">
+                            <input type="text" id="agent-quick-reply-input" maxlength="400" placeholder="Type quick reply to Command Centre..." class="ag-input" style="padding:8px 10px;font-size:12px;">
+                            <button type="button" onclick="window.agentSendTextReply()" class="ag-btn ag-btn-primary" style="padding:8px 12px;font-size:11px;white-space:nowrap;">Send</button>
+                        </div>
+                    </div>
+
                     <div class="ag-between" style="flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#A1A1AA;">
                         <span>Need screen-off background tracking on Android?</span>
                         <a href="/download/agent-apk" style="color:#22E57A;font-weight:800;">⬇ Download Android Agent APK</a>
@@ -1240,6 +1297,12 @@
                         const ok = await refreshFreshCsrf();
                         if (ok) return sendOnlineHeartbeat(true, false);
                     }
+                    if (res.ok) {
+                        const hd = await res.json().catch(() => ({}));
+                        if ((hd.unread_sos_replies > 0 || hd.incoming_call_id) && typeof window.pollAgentDispatch === 'function') {
+                            window.pollAgentDispatch();
+                        }
+                    }
                 } catch {}
             }
 
@@ -1532,6 +1595,11 @@
                 window.location.href = `sms:?&body=${encodeURIComponent(body)}`;
             };
 
+            window.getAgentPortalGpsSnapshot = function () {
+                return (lastLat != null && lastLng != null) ? { lat: lastLat, lng: lastLng, acc: lastAcc } : null;
+            };
+            window.getAgentPortalCsrf = function () { return CSRF; };
+
             sampleBattery();
             updateShiftUi();
             if (isOnShift) startGpsWatcher();
@@ -1545,6 +1613,218 @@
                 flushQueuedGpsPings();
                 sendOnlineHeartbeat(true);
             }
+        })();
+    </script>
+    <script src="/js/agent-voice-dispatch.js?v=1"></script>
+    <script>
+        (function () {
+            let latestUnreadMsgId = null;
+            let lastAlertedMsgId = null;
+            let incomingCmdCall = null;
+            let lastRungCmdCallId = null;
+            let dispatchSosActive = false;
+
+            const voiceEngine = window.createAgentVoiceEngine ? window.createAgentVoiceEngine({
+                role: 'AGENT',
+                getCsrf: () => (typeof window.getAgentPortalCsrf === 'function' ? window.getAgentPortalCsrf() : ''),
+                getCurrentGps: () => (typeof window.getAgentPortalGpsSnapshot === 'function' ? window.getAgentPortalGpsSnapshot() : null),
+                onCallChanged: ({ call, webRtcState, isMuted, durationText, isRecordingClip }) => {
+                    const box = document.getElementById('agent-active-call-box');
+                    const walkieMainBtn = document.getElementById('agent-walkie-btn');
+                    const walkieBarBtn = document.getElementById('agent-call-walkie-btn');
+                    if (walkieMainBtn) {
+                        walkieMainBtn.textContent = isRecordingClip ? '⏹ Stop & Send Voice Clip' : '📻 Send 2G Voice Clip';
+                    }
+                    if (walkieBarBtn) {
+                        walkieBarBtn.textContent = isRecordingClip ? '⏹ Stop & Send Clip' : '📻 2G Voice Clip';
+                    }
+                    if (!box) return;
+                    if (!call || ['ENDED', 'MISSED', 'DECLINED'].includes(call.status)) {
+                        box.classList.add('hidden');
+                        return;
+                    }
+                    box.classList.remove('hidden');
+                    const timerEl = document.getElementById('agent-call-timer');
+                    if (timerEl) timerEl.textContent = call.status === 'RINGING' ? 'RINGING...' : durationText;
+                    const subEl = document.getElementById('agent-call-status-sub');
+                    if (subEl) {
+                        if (call.status === 'RINGING') {
+                            subEl.textContent = 'Ringing Command Centre & sharing your live GPS...';
+                        } else if (webRtcState === 'CONNECTED') {
+                            subEl.textContent = '🟢 Live Low-Data Audio Connected • Streaming Live GPS every 6s';
+                        } else if (webRtcState === 'WALKIE_FALLBACK') {
+                            subEl.textContent = '📻 2G Walkie-Talkie Mode Active • Tap 2G Voice Clip to talk + Live GPS active';
+                        } else {
+                            subEl.textContent = '🔄 Connecting live audio + Streaming Live GPS every 6s...';
+                        }
+                    }
+                    const muteBtn = document.getElementById('agent-call-mute-btn');
+                    if (muteBtn) muteBtn.textContent = isMuted ? '🔊 Unmute' : '🔇 Mute';
+                },
+            }) : null;
+
+            window.pollAgentDispatch = async function () {
+                if (!navigator.onLine) return;
+                try {
+                    const res = await fetch('/api/agent/dispatch-poll?_t=' + Date.now(), {
+                        headers: { Accept: 'application/json' },
+                        cache: 'no-store',
+                    });
+                    if (!res.ok) return;
+                    const d = await res.json();
+                    if (!d.success) return;
+
+                    dispatchSosActive = Boolean(d.sos_active);
+
+                    // 1. Display unread War Room SOS Reply / 2G Voice Clip
+                    const replyBox = document.getElementById('agent-sos-reply-box');
+                    if (d.latest_reply && replyBox) {
+                        latestUnreadMsgId = d.latest_reply.id;
+                        replyBox.classList.remove('hidden');
+                        document.getElementById('agent-sos-reply-text').textContent = d.latest_reply.body || 'Command Centre Voice Dispatch';
+                        document.getElementById('agent-sos-reply-time').textContent = d.latest_reply.time_short || d.latest_reply.time_ago || 'just now';
+                        const audioWrap = document.getElementById('agent-sos-reply-audio-wrap');
+                        if (audioWrap) {
+                            const safeAudio = typeof d.latest_reply.audio_url === 'string' && /^\/api\/call\/voice-clip\/\d+$/.test(d.latest_reply.audio_url)
+                                ? d.latest_reply.audio_url
+                                : '';
+                            audioWrap.innerHTML = safeAudio
+                                ? `<audio controls autoplay src="${safeAudio}" style="width:100%;height:34px;"></audio>`
+                                : '';
+                        }
+                        if (lastAlertedMsgId !== d.latest_reply.id) {
+                            lastAlertedMsgId = d.latest_reply.id;
+                            voiceEngine?.playTone('sos');
+                        }
+                    } else if (replyBox && d.unread_count === 0) {
+                        replyBox.classList.add('hidden');
+                    }
+
+                    // 2. Display Incoming Command Centre Call Banner
+                    const incBox = document.getElementById('agent-incoming-call-box');
+                    const curCall = voiceEngine?.getActiveCall();
+                    if (d.active_call && d.active_call.status === 'RINGING' && d.active_call.initiated_by === 'ADMIN' && (!curCall || Number(curCall.id) !== Number(d.active_call.id))) {
+                        incomingCmdCall = d.active_call;
+                        if (incBox) incBox.classList.remove('hidden');
+                        if (lastRungCmdCallId !== d.active_call.id) {
+                            lastRungCmdCallId = d.active_call.id;
+                            voiceEngine?.playTone('ring');
+                        }
+                    } else {
+                        incomingCmdCall = null;
+                        if (incBox) incBox.classList.add('hidden');
+                    }
+                } catch {}
+            };
+
+            window.agentStartCommandCall = async function () {
+                if (!voiceEngine) return;
+                if (!navigator.onLine) {
+                    alert('No mobile data right now — use Offline SMS GPS Location instead.');
+                    return;
+                }
+                const btn = document.getElementById('agent-call-cmd-btn');
+                if (btn) { btn.disabled = true; btn.textContent = '📡 Calling Command Centre...'; }
+                try {
+                    await voiceEngine.startCall();
+                } catch (err) {
+                    alert(err?.message || 'Could not start in-app call.');
+                } finally {
+                    if (btn) { btn.disabled = false; btn.textContent = '🎙️ Call Command Centre (In-App + GPS)'; }
+                }
+            };
+
+            window.agentAnswerCommandCall = async function () {
+                if (!incomingCmdCall || !voiceEngine) return;
+                const call = incomingCmdCall;
+                document.getElementById('agent-incoming-call-box')?.classList.add('hidden');
+                try {
+                    await voiceEngine.answerIncomingCall(call);
+                } catch (err) {
+                    alert(err?.message || 'Could not answer call.');
+                }
+            };
+
+            window.agentDeclineCommandCall = async function () {
+                if (!incomingCmdCall || !voiceEngine) return;
+                const id = incomingCmdCall.id;
+                incomingCmdCall = null;
+                document.getElementById('agent-incoming-call-box')?.classList.add('hidden');
+                await voiceEngine.endCall('DECLINED', id);
+            };
+
+            window.agentToggleCallMute = function () { voiceEngine?.toggleMute(); };
+            window.agentEndCommandCall = async function () { await voiceEngine?.endCall('ENDED'); };
+
+            window.agentToggleWalkieClip = async function () {
+                if (!voiceEngine) return;
+                try {
+                    await voiceEngine.toggleWalkieClip(null, () => {
+                        voiceEngine.playTone('ok');
+                        alert('✓ 2G Voice Clip sent directly to Command Centre with your live GPS!');
+                    });
+                } catch (err) {
+                    alert(err?.message || 'Could not access microphone.');
+                }
+            };
+
+            window.agentAckSosReply = async function (markSafe) {
+                const pos = typeof window.getAgentPortalGpsSnapshot === 'function' ? window.getAgentPortalGpsSnapshot() : null;
+                try {
+                    const res = await fetch('/api/agent/sos-ack', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': typeof window.getAgentPortalCsrf === 'function' ? window.getAgentPortalCsrf() : '',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify({
+                            ack_message_id: latestUnreadMsgId || undefined,
+                            mark_safe: Boolean(markSafe),
+                            body: markSafe ? "✓ I'm safe now — Command Centre reply received." : undefined,
+                            latitude: pos?.lat ?? undefined,
+                            longitude: pos?.lng ?? undefined,
+                        }),
+                    });
+                    if (res.ok) {
+                        document.getElementById('agent-sos-reply-box')?.classList.add('hidden');
+                        latestUnreadMsgId = null;
+                    }
+                } catch {}
+            };
+
+            window.agentSendTextReply = async function () {
+                const inp = document.getElementById('agent-quick-reply-input');
+                const body = (inp?.value || '').trim();
+                if (!body) return;
+                const pos = typeof window.getAgentPortalGpsSnapshot === 'function' ? window.getAgentPortalGpsSnapshot() : null;
+                try {
+                    const res = await fetch('/api/agent/sos-ack', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': typeof window.getAgentPortalCsrf === 'function' ? window.getAgentPortalCsrf() : '',
+                            Accept: 'application/json',
+                        },
+                        body: JSON.stringify({
+                            ack_message_id: latestUnreadMsgId || undefined,
+                            body,
+                            latitude: pos?.lat ?? undefined,
+                            longitude: pos?.lng ?? undefined,
+                        }),
+                    });
+                    if (res.ok) {
+                        inp.value = '';
+                        voiceEngine?.playTone('ok');
+                        document.getElementById('agent-sos-reply-box')?.classList.add('hidden');
+                    }
+                } catch {}
+            };
+
+            window.pollAgentDispatch();
+            setInterval(() => {
+                window.pollAgentDispatch();
+            }, 8000);
         })();
     </script>
 </body>

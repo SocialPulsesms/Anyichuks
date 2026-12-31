@@ -712,8 +712,13 @@
                             <span class="text-sky-200 truncate">${a.device_platform === 'IOS' ? '🍎 Apple ID' : '🤖 Find Hub'}: <strong class="font-mono-num text-white">${esc(a.recovery_email)}</strong></span>
                             <button type="button" data-email="${esc(a.recovery_email)}" onclick="window.copyRecoveryEmail(this.dataset.email, this)" class="px-2 py-0.5 rounded-lg bg-sky-500/30 hover:bg-sky-500/45 text-white font-black shrink-0 cursor-pointer">📋 Copy</button>
                         </div>` : ''}
-                        ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/30 border border-rose-500/50 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
+                        ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/30 border border-rose-500/50 text-[10px] font-bold text-rose-100 space-y-1">
+                            <div>🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>
+                            ${a.latest_sos_reply ? `<div class="text-[10px] text-emerald-200 font-semibold">↳ Reply: ${esc(a.latest_sos_reply)} ${a.sos_reply_acked ? '✓ Read' : '⏳ Queued'}</div>` : ''}
+                        </div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                            <button type="button" onclick="window.openSosReplyHub(${a.id})" class="px-2.5 py-1 rounded-lg ${a.sos_active ? 'bg-rose-600 hover:bg-rose-500 text-white font-black animate-pulse' : 'bg-white/10 hover:bg-white/20 text-zinc-100 font-bold'} text-[10px] cursor-pointer">${a.sos_active ? '⚡ Reply SOS' : '💬 Dispatch'}</button>
+                            <button type="button" onclick="window.wrStartInAppCall(${a.id})" class="px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/40 text-cyan-100 text-[10px] font-black cursor-pointer">🎙️ In-App Call</button>
                             ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${a.id})" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-[#04120B] text-[10px] font-black cursor-pointer">🧭 Navigate</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.toggleFollowAgent(${a.id})" class="px-2.5 py-1 rounded-lg ${Number(followAgentId) === Number(a.id) ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200'} text-[10px] font-black cursor-pointer">${Number(followAgentId) === Number(a.id) ? '🎯 Watching' : '🎯 Watch'}</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-[10px] font-extrabold cursor-pointer">🗺️ Trail</button>` : '<span class="text-[10px] text-zinc-500">No GPS recorded yet</span>'}
@@ -822,5 +827,6 @@
         })();
     </script>
     @include('partials.phone-recovery-hub-modal')
+    @include('partials.war-room-voice-dispatch')
 </body>
 </html>

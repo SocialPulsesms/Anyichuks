@@ -369,6 +369,20 @@ Route::get('/api/admin/agents/live-map', [FieldAgentPortalController::class, 'ad
 Route::get('/api/admin/agents/{id}/trail', [FieldAgentPortalController::class, 'adminAgentTrail']);
 Route::post('/api/admin/agents/{id}/clear-sos', [FieldAgentPortalController::class, 'adminClearAgentSos']);
 Route::post('/api/admin/agents/{id}/pin-recovery-location', [FieldAgentPortalController::class, 'adminPinRecoveryLocation'])->middleware('throttle:30,1');
+
+// Two-Way SOS Dispatch Replies (Text + 2G Walkie-Talkie Voice Clips) & In-App Low-Bandwidth Voice Calls
+Route::post('/api/admin/agents/{id}/sos-reply', [\App\Http\Controllers\AgentDispatchCallController::class, 'adminSendSosReply'])->middleware('throttle:60,1');
+Route::get('/api/admin/agents/{id}/sos-messages', [\App\Http\Controllers\AgentDispatchCallController::class, 'adminListSosMessages']);
+Route::post('/api/agent/sos-ack', [\App\Http\Controllers\AgentDispatchCallController::class, 'agentAckOrReply'])->middleware('throttle:60,1');
+Route::get('/api/agent/dispatch-poll', [\App\Http\Controllers\AgentDispatchCallController::class, 'agentDispatchPoll'])->middleware('throttle:120,1');
+Route::post('/api/agent/call/start', [\App\Http\Controllers\AgentDispatchCallController::class, 'agentStartCall'])->middleware('throttle:20,1');
+Route::post('/api/admin/agents/{id}/call/start', [\App\Http\Controllers\AgentDispatchCallController::class, 'adminStartCall'])->middleware('throttle:30,1');
+Route::post('/api/call/{id}/answer', [\App\Http\Controllers\AgentDispatchCallController::class, 'answerCall'])->middleware('throttle:30,1');
+Route::post('/api/call/{id}/ice', [\App\Http\Controllers\AgentDispatchCallController::class, 'postIceAndLocation'])->middleware('throttle:240,1');
+Route::get('/api/call/{id}/state', [\App\Http\Controllers\AgentDispatchCallController::class, 'callState'])->middleware('throttle:240,1');
+Route::post('/api/call/{id}/end', [\App\Http\Controllers\AgentDispatchCallController::class, 'endCall'])->middleware('throttle:60,1');
+Route::get('/api/admin/calls/active', [\App\Http\Controllers\AgentDispatchCallController::class, 'adminActiveCalls']);
+Route::get('/api/call/voice-clip/{messageId}', [\App\Http\Controllers\AgentDispatchCallController::class, 'streamVoiceClip']);
 Route::post('/api/admin/agents', [FieldAgentPortalController::class, 'adminCreateAgent'])->middleware('throttle:60,1,admin_create_agent');
 Route::post('/api/admin/agents/{id}/toggle-active', [FieldAgentPortalController::class, 'adminToggleAgent']);
 Route::post('/api/admin/agents/{id}/reset-pin', [FieldAgentPortalController::class, 'adminResetAgentPin']);

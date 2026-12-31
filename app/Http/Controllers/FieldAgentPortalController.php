@@ -1556,10 +1556,14 @@ class FieldAgentPortalController extends Controller
             $agent->is_charging = (bool) $validated['is_charging'];
         }
         if (isset($validated['latitude'], $validated['longitude'])) {
-            $agent->last_lat = (float) $validated['latitude'];
-            $agent->last_lng = (float) $validated['longitude'];
-            if (isset($validated['accuracy'])) {
-                $agent->last_accuracy = (int) $validated['accuracy'];
+            $lat = (float) $validated['latitude'];
+            $lng = (float) $validated['longitude'];
+            if (!(abs($lat) < 0.0001 && abs($lng) < 0.0001)) {
+                $agent->last_lat = $lat;
+                $agent->last_lng = $lng;
+                if (isset($validated['accuracy'])) {
+                    $agent->last_accuracy = (int) $validated['accuracy'];
+                }
             }
         }
         if (!$agent->sos_active) {
@@ -1567,11 +1571,29 @@ class FieldAgentPortalController extends Controller
         }
         $agent->save();
 
+        $unreadSosCount = Schema::hasTable('agent_sos_messages')
+            ? \App\Models\AgentSosMessage::where('field_agent_id', $agent->id)
+                ->where('sender_role', 'ADMIN')
+                ->whereNull('acknowledged_at')
+                ->count()
+            : 0;
+
+        $incomingCallId = Schema::hasTable('agent_voice_calls')
+            ? \App\Models\AgentVoiceCall::where('field_agent_id', $agent->id)
+                ->where('initiated_by', 'ADMIN')
+                ->where('status', 'RINGING')
+                ->where('created_at', '>=', now()->subSeconds(75))
+                ->orderByDesc('id')
+                ->value('id')
+            : null;
+
         return response()->json([
-            'success'     => true,
-            'is_online'   => true,
-            'is_on_shift' => (bool) $agent->is_on_shift,
-            'last_seen'   => $agent->last_seen_at->toIso8601String(),
+            'success'            => true,
+            'is_online'          => true,
+            'is_on_shift'        => (bool) $agent->is_on_shift,
+            'last_seen'          => $agent->last_seen_at->toIso8601String(),
+            'unread_sos_replies' => $unreadSosCount,
+            'incoming_call_id'   => $incomingCallId,
         ]);
     }
 
@@ -1724,15 +1746,27 @@ class FieldAgentPortalController extends Controller
 
         // Single batched query for recent GPS pings (last 10 mins, bounded to 4,000 rows for Election Day scale)
         $recentPingsByAgent = collect();
-        if (Schema::hasTable('agent_location_pings') && $rawAgents->isNotEmpty()) {
+        $latestReplyByAgent = collect();
+        if ($rawAgents->isNotEmpty()) {
             $agentIds = $rawAgents->pluck('id')->all();
-            $recentPingsByAgent = AgentLocationPing::whereIn('field_agent_id', $agentIds)
-                ->where('recorded_at', '>=', $now->copy()->subMinutes(10))
-                ->orderByDesc('recorded_at')
-                ->orderByDesc('id')
-                ->limit(4000)
-                ->get(['field_agent_id', 'latitude', 'longitude', 'recorded_at'])
-                ->groupBy('field_agent_id');
+            if (Schema::hasTable('agent_location_pings')) {
+                $recentPingsByAgent = AgentLocationPing::whereIn('field_agent_id', $agentIds)
+                    ->where('recorded_at', '>=', $now->copy()->subMinutes(10))
+                    ->orderByDesc('recorded_at')
+                    ->orderByDesc('id')
+                    ->limit(4000)
+                    ->get(['field_agent_id', 'latitude', 'longitude', 'recorded_at'])
+                    ->groupBy('field_agent_id');
+            }
+            if (Schema::hasTable('agent_sos_messages')) {
+                $latestReplyByAgent = \App\Models\AgentSosMessage::whereIn('field_agent_id', $agentIds)
+                    ->where('sender_role', 'ADMIN')
+                    ->orderByDesc('id')
+                    ->limit(500)
+                    ->get(['id', 'field_agent_id', 'body', 'message_type', 'acknowledged_at', 'created_at'])
+                    ->groupBy('field_agent_id')
+                    ->map(fn ($grp) => $grp->first());
+            }
         }
 
         $haversineMeters = static function (float $lat1, float $lng1, float $lat2, float $lng2): float {
@@ -1755,7 +1789,7 @@ class FieldAgentPortalController extends Controller
             return $dirs[(int) round($deg / 45) % 8];
         };
 
-        $agents = $rawAgents->map(function (FieldAgent $a) use ($now, &$summary, $recentPingsByAgent, $haversineMeters, $bearingDeg, $cardinal) {
+        $agents = $rawAgents->map(function (FieldAgent $a) use ($now, &$summary, $recentPingsByAgent, $latestReplyByAgent, $haversineMeters, $bearingDeg, $cardinal) {
             $summary['total']++;
             $secsAgo = $a->last_seen_at ? max(0, (int) $a->last_seen_at->diffInSeconds($now)) : null;
             $minsAgo = $secsAgo !== null ? intdiv($secsAgo, 60) : null;
@@ -1870,6 +1904,9 @@ class FieldAgentPortalController extends Controller
                 'sos_active'            => (bool) $a->sos_active,
                 'sos_note'              => $a->sos_note,
                 'sos_ago'               => $a->sos_triggered_at?->diffForHumans(),
+                'latest_sos_reply'      => $latestReplyByAgent->get($a->id)?->body,
+                'sos_reply_acked'       => $latestReplyByAgent->get($a->id)?->acknowledged_at !== null,
+                'sos_reply_ago'         => $latestReplyByAgent->get($a->id)?->created_at?->diffForHumans(),
                 'last_seen_ago'         => $a->last_seen_at?->diffForHumans() ?? 'No GPS ping yet',
                 'last_checkin_ago'      => $a->last_checkin_at?->diffForHumans() ?? 'No check-in yet',
             ];
