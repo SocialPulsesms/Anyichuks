@@ -1462,6 +1462,8 @@
         </div>
     </main>
 
+    @include('partials.ebonyi-blueprint-section')
+
     <footer class="relative z-10 w-full text-center py-6 border-t border-white/10 bg-black/30 text-xs text-gray-400">
         <p>© 2026 Ifeanyi Chukwuma Odii.</p>
     </footer>

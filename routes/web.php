@@ -569,6 +569,11 @@ Route::get('/campaign-2027', function () {
     return view('campaign-2027', compact('breakingNews'));
 });
 
+// Printable Official 2027 Manifesto & Delivery Brief (PDF via browser Print)
+Route::get('/manifesto-brief', function () {
+    return view('manifesto-brief');
+});
+
 // Grassroots Mobilization & Referral Recruitment System (Public + Protected Admin Logs)
 Route::get('/grassroots', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'publicPage']);
 Route::get('/api/grassroots/stats', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'publicStats'])
@@ -682,6 +687,7 @@ Route::get('/sitemap.xml', function () {
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
     $xml .= '<url><loc>' . config('app.url') . '/</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>1.0</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/campaign-2027</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
+    $xml .= '<url><loc>' . config('app.url') . '/manifesto-brief</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.9</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/grassroots</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/contact</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.8</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/live-feed</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';

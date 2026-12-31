@@ -9,6 +9,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <script src="/js/ebonyi-wards.js?v=4"></script>
+    <script src="/js/qrcode.min.js?v=1"></script>
+    <script src="/js/ambassador-card.js?v=1"></script>
     <style>
         body {
             font-family: 'Inter', sans-serif;
@@ -217,6 +219,37 @@
                         <button type="button" onclick="window.resetForAnotherRegistration()"
                             class="text-zinc-300 hover:text-white font-bold cursor-pointer">Register Another Person</button>
                     </div>
+
+                    <!-- Official HD Digital Ambassador ID Card Showcase -->
+                    <div class="rounded-2xl bg-black/50 border border-amber-400/40 p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div>
+                                <div class="text-[11px] font-black uppercase tracking-wider text-amber-300">🪪 Your Official Digital Ambassador ID Card</div>
+                                <div class="text-[11px] text-zinc-400">Add your photo (stays private on your phone), download HD PNG, and post straight to WhatsApp Status!</div>
+                            </div>
+                            <label class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-extrabold text-white cursor-pointer">
+                                📸 Add My Photo
+                                <input id="succ-card-photo-input" type="file" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center gap-4">
+                            <canvas id="ambassador-card-canvas" width="1080" height="1350"
+                                class="w-48 sm:w-52 h-auto rounded-2xl border border-amber-400/45 shadow-2xl bg-[#041E13] shrink-0"></canvas>
+                            <div class="flex flex-col gap-2 w-full">
+                                <button type="button" onclick="window.downloadAmbassadorCard('success')"
+                                    class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-[#04120B] text-xs font-black cursor-pointer">
+                                    ⬇️ Download HD ID Card (PNG)
+                                </button>
+                                <button type="button" onclick="window.shareAmbassadorCard('success')"
+                                    class="w-full py-2.5 px-4 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">
+                                    📲 Share Card to WhatsApp Status
+                                </button>
+                                <p class="text-[10px] text-zinc-400 leading-relaxed">
+                                    Includes your official Member ID, LGA, Ward, Polling Unit, Community, and a <strong>scannable QR code</strong> linked directly to your personal recruitment page.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <form id="grassroots-register-form" class="space-y-4">
@@ -423,6 +456,34 @@
                             <a id="p-sms-btn" href="#" class="px-3.5 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 text-xs font-extrabold">📩 Share via SMS</a>
                         </div>
                     </div>
+
+                    <!-- Official HD Digital Ambassador ID Card inside Portal -->
+                    <div class="rounded-2xl bg-black/45 border border-amber-400/35 p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2 flex-wrap">
+                            <div>
+                                <div class="text-xs font-black uppercase tracking-wider text-amber-300">🪪 My Official Digital Ambassador ID Card</div>
+                                <div class="text-[11px] text-zinc-400">Share your personalized QR poster so friends &amp; neighbors scan straight into your team.</div>
+                            </div>
+                            <label class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-extrabold text-white cursor-pointer">
+                                📸 Add My Photo
+                                <input id="portal-card-photo-input" type="file" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center gap-4">
+                            <canvas id="portal-card-canvas" width="1080" height="1350"
+                                class="w-44 sm:w-48 h-auto rounded-2xl border border-amber-400/45 shadow-2xl bg-[#041E13] shrink-0"></canvas>
+                            <div class="flex flex-col gap-2 w-full sm:max-w-xs">
+                                <button type="button" onclick="window.downloadAmbassadorCard('portal')"
+                                    class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-[#04120B] text-xs font-black cursor-pointer">
+                                    ⬇️ Download HD ID Card (PNG)
+                                </button>
+                                <button type="button" onclick="window.shareAmbassadorCard('portal')"
+                                    class="w-full py-2.5 px-4 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">
+                                    📲 Share Card to WhatsApp Status
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="glass-card rounded-3xl p-5 sm:p-6 space-y-3">
@@ -460,7 +521,10 @@
 
             let assistedModeRecruiter = null;
             let lastRegisteredMember = null;
+            let lastSuccessCardMember = null;
             let currentPortalMember = null;
+            let successPhotoDataUrl = null;
+            let portalPhotoDataUrl = null;
 
             function esc(str) {
                 return String(str ?? '')
@@ -483,9 +547,33 @@
                 });
             }
 
-            // Persist ?ref= code across refreshes
+            // Persist ?ref= code across refreshes + pre-fill ?lga= and ?ward= from Homepage "My LGA & My Ward 2027 Plan"
             const params = new URLSearchParams(window.location.search);
             const urlRef = (params.get('ref') || '').trim().toUpperCase();
+            const urlLga = (params.get('lga') || '').trim();
+            const urlWard = (params.get('ward') || '').trim();
+            if (urlLga) {
+                const lgaSel = document.getElementById('gr-lga');
+                if (lgaSel) {
+                    const matchLga = Array.from(lgaSel.options).find((o) => o.value.toLowerCase() === urlLga.toLowerCase());
+                    if (matchLga) {
+                        lgaSel.value = matchLga.value;
+                        lgaSel.dispatchEvent(new Event('change'));
+                        if (urlWard) {
+                            setTimeout(() => {
+                                const wardSel = document.getElementById('gr-ward');
+                                if (wardSel) {
+                                    const matchWard = Array.from(wardSel.options).find((o) => o.value.toLowerCase() === urlWard.toLowerCase());
+                                    if (matchWard) {
+                                        wardSel.value = matchWard.value;
+                                        wardSel.dispatchEvent(new Event('change'));
+                                    }
+                                }
+                            }, 80);
+                        }
+                    }
+                }
+            }
             const refInput = document.getElementById('gr-ref-code');
             if (urlRef) {
                 try { localStorage.setItem(REF_STORAGE_KEY, urlRef); } catch {}
@@ -776,9 +864,73 @@
                     document.getElementById('succ-wa-btn').href = shares.waUrl;
                     document.getElementById('succ-sms-btn').href = shares.smsUrl;
 
+                    lastSuccessCardMember = m;
+                    successPhotoDataUrl = null;
+                    if (window.AnyichuksAmbassadorCard) {
+                        window.AnyichuksAmbassadorCard.render(
+                            document.getElementById('ambassador-card-canvas'),
+                            m,
+                            null
+                        );
+                    }
+
                     document.getElementById('grassroots-register-form').classList.add('hidden');
                     document.getElementById('reg-success-card').classList.remove('hidden');
-                    window.loadGrassrootsStats();
+                    // Client-side Digital Ambassador ID Card photo picker, download & share helpers
+            function bindCardPhotoPicker(inputId, mode) {
+                const input = document.getElementById(inputId);
+                if (!input) return;
+                input.addEventListener('change', () => {
+                    const file = input.files && input.files[0];
+                    if (!file || !String(file.type || '').startsWith('image/')) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const dataUrl = String(reader.result || '');
+                        if (mode === 'success') {
+                            successPhotoDataUrl = dataUrl;
+                            if (window.AnyichuksAmbassadorCard && lastSuccessCardMember) {
+                                window.AnyichuksAmbassadorCard.render(
+                                    document.getElementById('ambassador-card-canvas'),
+                                    lastSuccessCardMember,
+                                    successPhotoDataUrl
+                                );
+                            }
+                        } else {
+                            portalPhotoDataUrl = dataUrl;
+                            if (window.AnyichuksAmbassadorCard && currentPortalMember) {
+                                window.AnyichuksAmbassadorCard.render(
+                                    document.getElementById('portal-card-canvas'),
+                                    currentPortalMember,
+                                    portalPhotoDataUrl
+                                );
+                            }
+                        }
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+            bindCardPhotoPicker('succ-card-photo-input', 'success');
+            bindCardPhotoPicker('portal-card-photo-input', 'portal');
+
+            window.downloadAmbassadorCard = function (mode) {
+                if (!window.AnyichuksAmbassadorCard) return;
+                const canvas = document.getElementById(mode === 'portal' ? 'portal-card-canvas' : 'ambassador-card-canvas');
+                const member = mode === 'portal' ? currentPortalMember : lastSuccessCardMember;
+                if (canvas && member) {
+                    window.AnyichuksAmbassadorCard.downloadPng(canvas, member.member_code);
+                }
+            };
+
+            window.shareAmbassadorCard = function (mode) {
+                if (!window.AnyichuksAmbassadorCard) return;
+                const canvas = document.getElementById(mode === 'portal' ? 'portal-card-canvas' : 'ambassador-card-canvas');
+                const member = mode === 'portal' ? currentPortalMember : lastSuccessCardMember;
+                if (canvas && member) {
+                    window.AnyichuksAmbassadorCard.shareCard(canvas, member);
+                }
+            };
+
+            window.loadGrassrootsStats();
                 } catch {
                     errBox.textContent = 'Network error — please check your internet connection and try again.';
                     errBox.classList.remove('hidden');
@@ -831,6 +983,15 @@
                     document.getElementById('p-invite-url').value = shares.inviteUrl;
                     document.getElementById('p-wa-btn').href = shares.waUrl;
                     document.getElementById('p-sms-btn').href = shares.smsUrl;
+
+                    portalPhotoDataUrl = null;
+                    if (window.AnyichuksAmbassadorCard) {
+                        window.AnyichuksAmbassadorCard.render(
+                            document.getElementById('portal-card-canvas'),
+                            m,
+                            null
+                        );
+                    }
 
                     const recruits = d.recruits || [];
                     document.getElementById('p-team-sub').textContent = `${recruits.length} direct recruit(s) logged`;
@@ -947,6 +1108,60 @@
                     if (savedMe.code) document.getElementById('portal-code').value = savedMe.code;
                 }
             } catch {}
+
+            // Client-side Digital Ambassador ID Card photo picker, download & share helpers
+            function bindCardPhotoPicker(inputId, mode) {
+                const input = document.getElementById(inputId);
+                if (!input) return;
+                input.addEventListener('change', () => {
+                    const file = input.files && input.files[0];
+                    if (!file || !String(file.type || '').startsWith('image/')) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const dataUrl = String(reader.result || '');
+                        if (mode === 'success') {
+                            successPhotoDataUrl = dataUrl;
+                            if (window.AnyichuksAmbassadorCard && lastSuccessCardMember) {
+                                window.AnyichuksAmbassadorCard.render(
+                                    document.getElementById('ambassador-card-canvas'),
+                                    lastSuccessCardMember,
+                                    successPhotoDataUrl
+                                );
+                            }
+                        } else {
+                            portalPhotoDataUrl = dataUrl;
+                            if (window.AnyichuksAmbassadorCard && currentPortalMember) {
+                                window.AnyichuksAmbassadorCard.render(
+                                    document.getElementById('portal-card-canvas'),
+                                    currentPortalMember,
+                                    portalPhotoDataUrl
+                                );
+                            }
+                        }
+                    };
+                    reader.readAsDataURL(file);
+                });
+            }
+            bindCardPhotoPicker('succ-card-photo-input', 'success');
+            bindCardPhotoPicker('portal-card-photo-input', 'portal');
+
+            window.downloadAmbassadorCard = function (mode) {
+                if (!window.AnyichuksAmbassadorCard) return;
+                const canvas = document.getElementById(mode === 'portal' ? 'portal-card-canvas' : 'ambassador-card-canvas');
+                const member = mode === 'portal' ? currentPortalMember : lastSuccessCardMember;
+                if (canvas && member) {
+                    window.AnyichuksAmbassadorCard.downloadPng(canvas, member.member_code);
+                }
+            };
+
+            window.shareAmbassadorCard = function (mode) {
+                if (!window.AnyichuksAmbassadorCard) return;
+                const canvas = document.getElementById(mode === 'portal' ? 'portal-card-canvas' : 'ambassador-card-canvas');
+                const member = mode === 'portal' ? currentPortalMember : lastSuccessCardMember;
+                if (canvas && member) {
+                    window.AnyichuksAmbassadorCard.shareCard(canvas, member);
+                }
+            };
 
             window.loadGrassrootsStats();
         })();

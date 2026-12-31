@@ -183,3 +183,45 @@ test('grassroots mobilization supports registration, referral recruitment, assis
     expect($memberA->fresh()->recruits_count)->toBe(1);
     expect(GrassrootsRecruitmentLog::where('event_type', 'ADMIN_DELETED')->count())->toBe(1);
 });
+
+test('showcase upgrades render cleanly: Digital QR Ambassador ID Card, Ebonyi Blueprint & LGA plan, Printable Manifesto Brief, and War Room TV Mode', function () {
+    // 1. Homepage renders Ebonyi Blueprint, 4-pillar tabs, My LGA & Ward lookup, and Manifesto Brief link with zero Tailwind CDN
+    $this->get('/')
+        ->assertStatus(200)
+        ->assertSee('id="ebonyi-blueprint-section"', false)
+        ->assertSee('id="bp-lga-select"', false)
+        ->assertSee('id="bp-ward-select"', false)
+        ->assertSee('window.selectBlueprintPillar', false)
+        ->assertSee('href="/manifesto-brief"', false)
+        ->assertDontSee('cdn.tailwindcss.com', false);
+
+    // 2. Printable Official Manifesto Brief renders cleanly with zero Tailwind CDN
+    $this->get('/manifesto-brief')
+        ->assertStatus(200)
+        ->assertSee('ANYI G’EMEYA 2027', false)
+        ->assertSee('Governor’s Delivery Unit', false)
+        ->assertSee('window.print()', false)
+        ->assertDontSee('cdn.tailwindcss.com', false);
+
+    // 3. Grassroots page pre-fills ?lga=&ward= and loads self-hosted QR + Digital Ambassador ID Card canvas
+    expect(file_exists(public_path('js/qrcode.min.js')))->toBeTrue();
+    expect(file_exists(public_path('js/ambassador-card.js')))->toBeTrue();
+    $this->get('/grassroots?lga=Ohaozara&ward=Uburu')
+        ->assertStatus(200)
+        ->assertSee('/js/qrcode.min.js?v=1', false)
+        ->assertSee('/js/ambassador-card.js?v=1', false)
+        ->assertSee('id="ambassador-card-canvas"', false)
+        ->assertSee('id="portal-card-canvas"', false)
+        ->assertSee('downloadAmbassadorCard', false)
+        ->assertSee('shareAmbassadorCard', false);
+
+    // 4. Executive Boardroom TV Mode present on BOTH War Rooms
+    foreach (['/admin/war-room', '/admin/ohanivo-war-room'] as $wrPath) {
+        $this->withSession(['war_room_logged_in' => true])
+            ->get($wrPath)
+            ->assertStatus(200)
+            ->assertSee('id="btn-tv-mode"', false)
+            ->assertSee('id="tv-broadcast-bar"', false)
+            ->assertSee('window.toggleExecutiveTvMode', false);
+    }
+});

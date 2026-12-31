@@ -45,6 +45,34 @@
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.02); }
         ::-webkit-scrollbar-thumb { background: rgba(34, 229, 122, 0.35); border-radius: 99px; }
+
+        /* Executive Boardroom TV Display Mode (55"-75" Fullscreen Presentation) */
+        body.tv-display-mode {
+            padding-left: 0 !important;
+            background: #020805 !important;
+        }
+        body.tv-display-mode #exec-admin-sidebar,
+        body.tv-display-mode #exec-sb-mobile-btn,
+        body.tv-display-mode #exec-sb-backdrop,
+        body.tv-display-mode > header,
+        body.tv-display-mode .tv-hide {
+            display: none !important;
+        }
+        body.tv-display-mode #tv-broadcast-bar {
+            display: flex !important;
+        }
+        body.tv-display-mode main {
+            max-width: 100% !important;
+            padding: 16px 24px 32px !important;
+        }
+        body.tv-display-mode #decision-banner .font-mono-num {
+            font-size: 1.55em;
+            line-height: 1.1;
+        }
+        body.tv-display-mode .panel-card {
+            border-color: rgba(34, 229, 122, 0.35);
+            box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+        }
     </style>
 </head>
 <body class="has-admin-sidebar antialiased min-h-screen flex flex-col">
@@ -115,6 +143,11 @@
                     class="px-3 py-1.5 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/35 text-xs font-extrabold text-[#22E57A] cursor-pointer">
                     ⬇ CSV
                 </button>
+                <button type="button" id="btn-tv-mode" onclick="window.toggleExecutiveTvMode()"
+                    class="px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/50 text-xs font-extrabold text-amber-200 cursor-pointer flex items-center gap-1"
+                    title="Switch to fullscreen CNN-style Boardroom TV Display Mode for presentations">
+                    <span>📺 TV Mode</span>
+                </button>
                 <a href="/contacts-dashboard" id="hdr-sos-pill" class="hidden px-3 py-1.5 rounded-xl bg-rose-600/20 border border-rose-500/45 text-rose-300 text-xs font-extrabold">
                     🚨 <span id="hdr-sos-count">0</span> SOS
                 </a>
@@ -139,6 +172,39 @@
             </div>
         </div>
     </header>
+
+    <!-- EXECUTIVE BOARDROOM TV BROADCAST BAR (Shown only in TV Display Mode) -->
+    <div id="tv-broadcast-bar"
+        class="hidden sticky top-0 z-50 w-full bg-gradient-to-r from-[#041B11] via-[#06291A] to-[#1A1304] border-b-2 border-[#22E57A] px-6 py-3 items-center justify-between gap-4 shadow-2xl">
+        <div class="flex items-center gap-4 min-w-0">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black uppercase tracking-widest shrink-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-white animate-ping"></span>
+                <span>Live Executive Broadcast</span>
+            </span>
+            <div class="min-w-0">
+                <div class="text-lg font-black tracking-tight text-white truncate">{{ $raceTitle }}</div>
+                <div class="text-xs font-bold text-[#22E57A] truncate">{{ $raceSubtitle }}</div>
+            </div>
+        </div>
+        <div class="flex items-center gap-4 shrink-0">
+            <div class="px-3.5 py-1.5 rounded-xl bg-black/55 border border-[#22E57A]/40 text-center">
+                <div class="text-[9px] font-black uppercase tracking-widest text-zinc-400">Agents Online</div>
+                <div id="tv-stat-agents" class="text-lg font-black font-mono-num text-[#22E57A] leading-tight">0</div>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-xl bg-black/55 border border-amber-400/40 text-center">
+                <div class="text-[9px] font-black uppercase tracking-widest text-zinc-400">Supporters</div>
+                <div id="tv-stat-supporters" class="text-lg font-black font-mono-num text-amber-300 leading-tight">--</div>
+            </div>
+            <div class="px-3.5 py-1.5 rounded-xl bg-black/55 border border-white/15 text-center">
+                <div class="text-[9px] font-black uppercase tracking-widest text-zinc-400">WAT Time</div>
+                <div id="tv-stat-clock" class="text-lg font-black font-mono-num text-white leading-tight">--:--:--</div>
+            </div>
+            <button type="button" onclick="window.toggleExecutiveTvMode(false)"
+                class="px-4 py-2 rounded-xl bg-rose-600/85 hover:bg-rose-500 text-white text-xs font-black cursor-pointer shrink-0">
+                ✕ Exit TV Mode
+            </button>
+        </div>
+    </div>
 
     <main class="relative z-10 flex-grow w-full max-w-[1680px] mx-auto px-3.5 sm:px-6 lg:px-8 py-5 space-y-5">
 
@@ -316,7 +382,7 @@
                         </button>
                     </div>
 
-                    <form id="admin-agent-form" class="space-y-3">
+                    <form id="admin-agent-form" class="space-y-3 tv-hide">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <select id="wr-agent-lga" required class="w-full px-3 py-2.5 rounded-xl bg-[#07110C] border border-white/15 text-xs text-white">
                                 <option value="" disabled selected>Select LGA *</option>
@@ -475,7 +541,7 @@
                         </button>
                     </div>
 
-                    <form id="admin-inec-form" class="space-y-3">
+                    <form id="admin-inec-form" class="space-y-3 tv-hide">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <select id="inec-level" onchange="window.syncInecLevelFields()" class="w-full px-3 py-2.5 rounded-xl bg-[#071115] border border-cyan-400/40 text-xs font-bold text-cyan-200">
                                 <option value="LGA">LGA Official Collation (Form EC8C)</option>
@@ -2401,6 +2467,7 @@
                     setTxt('map-cnt-online', s.online);
                     setTxt('map-cnt-lowbat', s.low_battery);
                     setTxt('map-cnt-sos', s.sos);
+                    setTxt('tv-stat-agents', s.online);
 
                     const agents = d.agents || [];
                     if (agentMarkersLayer) agentMarkersLayer.clearLayers();
@@ -2509,6 +2576,84 @@
             window.loadFieldReports();
             window.loadAgentsList();
             window.loadLiveAgentMap(true);
+
+            // === EXECUTIVE BOARDROOM TV DISPLAY MODE ===
+            let tvClockTimer = null;
+            let tvStatsTimer = null;
+
+            async function refreshTvSupportersCount() {
+                try {
+                    const res = await fetch('/api/grassroots/stats', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                    if (!res.ok) return;
+                    const d = await res.json();
+                    const el = document.getElementById('tv-stat-supporters');
+                    if (el && d.success && d.summary) {
+                        el.textContent = Number(d.summary.total_members || 0).toLocaleString();
+                    }
+                } catch {}
+            }
+
+            function tickTvClock() {
+                const el = document.getElementById('tv-stat-clock');
+                if (!el) return;
+                try {
+                    el.textContent = new Intl.DateTimeFormat('en-NG', {
+                        timeZone: 'Africa/Lagos',
+                        hour12: false,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                    }).format(new Date());
+                } catch {
+                    el.textContent = new Date().toTimeString().slice(0, 8);
+                }
+            }
+
+            window.toggleExecutiveTvMode = function (forceState) {
+                const shouldEnable = typeof forceState === 'boolean'
+                    ? forceState
+                    : !document.body.classList.contains('tv-display-mode');
+
+                document.body.classList.toggle('tv-display-mode', shouldEnable);
+
+                if (shouldEnable) {
+                    const autoChk = document.getElementById('auto-refresh-toggle');
+                    if (autoChk) autoChk.checked = true;
+                    const reqFs = document.documentElement.requestFullscreen;
+                    if (reqFs && !document.fullscreenElement) {
+                        try { reqFs.call(document.documentElement).catch(() => {}); } catch {}
+                    }
+                    tickTvClock();
+                    refreshTvSupportersCount();
+                    clearInterval(tvClockTimer);
+                    clearInterval(tvStatsTimer);
+                    tvClockTimer = setInterval(tickTvClock, 1000);
+                    tvStatsTimer = setInterval(refreshTvSupportersCount, 15000);
+                    window.refreshWarRoom(false);
+                    window.loadLiveAgentMap(false);
+                    setTimeout(() => { try { agentMap && agentMap.invalidateSize(); } catch {} }, 250);
+                } else {
+                    clearInterval(tvClockTimer);
+                    clearInterval(tvStatsTimer);
+                    tvClockTimer = null;
+                    tvStatsTimer = null;
+                    if (document.fullscreenElement && document.exitFullscreen) {
+                        try { document.exitFullscreen().catch(() => {}); } catch {}
+                    }
+                    setTimeout(() => { try { agentMap && agentMap.invalidateSize(); } catch {} }, 250);
+                }
+            };
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && document.body.classList.contains('tv-display-mode')) {
+                    window.toggleExecutiveTvMode(false);
+                }
+            });
+            document.addEventListener('fullscreenchange', () => {
+                if (!document.fullscreenElement && document.body.classList.contains('tv-display-mode')) {
+                    window.toggleExecutiveTvMode(false);
+                }
+            });
             try {
                 const qp = new URLSearchParams(window.location.search);
                 if (qp.get('open') === 'agents' && typeof window.openAgentManagerModal === 'function') {
