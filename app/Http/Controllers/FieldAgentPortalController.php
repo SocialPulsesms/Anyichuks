@@ -1500,6 +1500,15 @@ class FieldAgentPortalController extends Controller
         ], 201);
     }
 
+    public function adminLiveMapPage()
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return redirect('/war-room-login?next=' . urlencode('/admin/agent-gps-map'));
+        }
+
+        return view('admin-agent-gps-map');
+    }
+
     public function adminLiveMap(Request $request)
     {
         if (!$this->isAdminOrWarRoom()) {

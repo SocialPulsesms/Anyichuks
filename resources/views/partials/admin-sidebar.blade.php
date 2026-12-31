@@ -80,8 +80,7 @@
             <a href="/admin/ohanivo-war-room" class="exec-sb-link {{ $curPath === '/admin/ohanivo-war-room' ? 'is-active-amber' : '' }}">
                 <span>⚡</span><span>Ohanivo War Room (Jan 16)</span>
             </a>
-            <a href="{{ $isOnWarRoom ? '#live-agent-map-section' : $warRoomBase . '#live-agent-map-section' }}"
-               onclick="window.toggleExecSidebar(false)" class="exec-sb-link">
+            <a href="/admin/agent-gps-map" class="exec-sb-link {{ $curPath === '/admin/agent-gps-map' ? 'is-active' : '' }}">
                 <span>🗺️</span><span>Live Agent GPS Map</span>
             </a>
             @if($isOnWarRoom)

@@ -574,11 +574,14 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
     $apkResp = $this->get('/download/agent-apk')->assertStatus(200);
     expect($apkResp->headers->get('Content-Type'))->toContain('application/vnd.android.package-archive');
 
-    // 10. Executive Left Sidebar renders across ALL Admin panels
+    // 10. Dedicated /admin/agent-gps-map page enforces auth and Executive Left Sidebar renders across ALL Admin panels
+    $this->get('/admin/agent-gps-map')->assertRedirect('/war-room-login?next=' . urlencode('/admin/agent-gps-map'));
+
     $adminSession = ['war_room_logged_in' => true, 'admin_logged_in' => true];
     foreach ([
         '/admin/war-room',
         '/admin/ohanivo-war-room',
+        '/admin/agent-gps-map',
         '/contacts-dashboard',
         '/admin/media-intelligence',
         '/admin/media-intelligence/health',
@@ -588,6 +591,7 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
             ->get($adminPath)
             ->assertStatus(200)
             ->assertSee('id="exec-admin-sidebar"', false)
+            ->assertSee('/admin/agent-gps-map', false)
             ->assertSee('/download/agent-apk', false);
     }
 });

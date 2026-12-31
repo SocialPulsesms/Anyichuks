@@ -83,7 +83,10 @@ class ExecutiveWarRoomDashboardController extends Controller
     private function sanitizeNextPath(?string $raw): string
     {
         $clean = trim((string) $raw);
-        return $clean === '/admin/ohanivo-war-room' ? '/admin/ohanivo-war-room' : '/admin/war-room';
+        if (in_array($clean, ['/admin/ohanivo-war-room', '/admin/agent-gps-map'], true)) {
+            return $clean;
+        }
+        return '/admin/war-room';
     }
 
     public function showLogin(Request $request)
