@@ -18,7 +18,6 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
-import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -88,14 +87,6 @@ public class MainActivity extends Activity {
         setContentView(rootLayout);
 
         refreshScreenMode();
-        handleIncomingIntent(getIntent());
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        handleIncomingIntent(intent);
     }
 
     @Override
@@ -103,22 +94,6 @@ public class MainActivity extends Activity {
         super.onResume();
         if (prefs != null && prefs.getBoolean("is_on_shift", false)) {
             updateShiftBanner();
-        }
-    }
-
-    private void handleIncomingIntent(Intent intent) {
-        if (intent != null && LocationTrackingService.ACTION_ANSWER_CALL.equals(intent.getAction())) {
-            // Agent tapped incoming call alert -> stop native ringtone immediately & jump straight to /agent-portal Answer bar!
-            Intent stopRing = new Intent(this, LocationTrackingService.class);
-            stopRing.setAction(LocationTrackingService.ACTION_STOP_RING);
-            try { startService(stopRing); } catch (Exception ignored) {}
-            String token = prefs.getString("api_token", "");
-            if (token != null && !token.isEmpty() && webView != null) {
-                String cur = webView.getUrl();
-                if (cur == null || !cur.contains("/agent-portal")) {
-                    webView.loadUrl(LocationTrackingService.BASE_URL + "/agent-portal");
-                }
-            }
         }
     }
 
@@ -260,16 +235,6 @@ public class MainActivity extends Activity {
         ws.setGeolocationEnabled(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
-        webView.addJavascriptInterface(new Object() {
-            @JavascriptInterface
-            public void stopRing() {
-                runOnUiThread(() -> {
-                    Intent stop = new Intent(MainActivity.this, LocationTrackingService.class);
-                    stop.setAction(LocationTrackingService.ACTION_STOP_RING);
-                    try { startService(stop); } catch (Exception ignored) {}
-                });
-            }
-        }, "AnyichuksNative");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 

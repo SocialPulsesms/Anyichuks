@@ -1592,22 +1592,12 @@ class FieldAgentPortalController extends Controller
                 ->count()
             : 0;
 
-        $incomingCallId = Schema::hasTable('agent_voice_calls')
-            ? \App\Models\AgentVoiceCall::where('field_agent_id', $agent->id)
-                ->where('initiated_by', 'ADMIN')
-                ->where('status', 'RINGING')
-                ->where('created_at', '>=', now()->subSeconds(75))
-                ->orderByDesc('id')
-                ->value('id')
-            : null;
-
         return response()->json([
             'success'            => true,
             'is_online'          => true,
             'is_on_shift'        => (bool) $agent->is_on_shift,
             'last_seen'          => $agent->last_seen_at->toIso8601String(),
             'unread_sos_replies' => $unreadSosCount,
-            'incoming_call_id'   => $incomingCallId,
         ]);
     }
 
