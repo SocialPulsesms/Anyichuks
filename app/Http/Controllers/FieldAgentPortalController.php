@@ -1103,16 +1103,25 @@ class FieldAgentPortalController extends Controller
             return response()->json(['success' => true, 'reports' => [], 'counts' => ['total' => 0, 'videos' => 0, 'images' => 0, 'sos' => 0]]);
         }
 
-        $race = $this->sanitizeRace($request->query('race', ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV));
+        $rawRace = strtoupper(trim((string) $request->query('race', ExecutiveWarRoomDashboardController::RACE_EBONYI_GOV)));
+        $isAllRaces = $rawRace === 'ALL';
+        $race = $isAllRaces ? 'ALL' : $this->sanitizeRace($rawRace);
         $lga = trim((string) $request->query('lga', 'ALL'));
         $type = strtoupper(trim((string) $request->query('type', 'ALL')));
 
-        $base = AgentFieldReport::with('agent')->where('election_race', $race);
+        $base = AgentFieldReport::with('agent');
+        if (!$isAllRaces) {
+            $base->where('election_race', $race);
+        }
         if ($lga !== '' && $lga !== 'ALL') {
             $base->where('lga', $lga);
         }
         if (in_array($type, ['MEDIA', 'REPORT', 'SOS'], true)) {
             $base->where('report_type', $type);
+        } elseif ($type === 'VIDEO') {
+            $base->where('media_type', 'video');
+        } elseif ($type === 'IMAGE') {
+            $base->where('media_type', 'image');
         }
 
         $reports = (clone $base)->orderByDesc('created_at')->take(80)->get()->map(fn (AgentFieldReport $r) => [
@@ -1137,7 +1146,9 @@ class FieldAgentPortalController extends Controller
             'time_ago'             => $r->created_at?->diffForHumans() ?? 'Just now',
         ])->values();
 
-        $raceAll = AgentFieldReport::where('election_race', $race);
+        $raceAll = $isAllRaces
+            ? AgentFieldReport::query()
+            : AgentFieldReport::where('election_race', $race);
 
         return response()->json([
             'success' => true,
@@ -1726,6 +1737,15 @@ class FieldAgentPortalController extends Controller
         }
 
         return view('admin-offline-agents');
+    }
+
+    public function adminAgentMediaPage()
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return redirect('/war-room-login?next=' . urlencode('/admin/agent-media'));
+        }
+
+        return view('admin-agent-media');
     }
 
     public function adminLiveMap(Request $request)

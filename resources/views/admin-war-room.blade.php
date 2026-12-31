@@ -2509,6 +2509,15 @@
             window.loadFieldReports();
             window.loadAgentsList();
             window.loadLiveAgentMap(true);
+            try {
+                const qp = new URLSearchParams(window.location.search);
+                if (qp.get('open') === 'agents' && typeof window.openAgentManagerModal === 'function') {
+                    window.openAgentManagerModal();
+                    qp.delete('open');
+                    const cleanUrl = window.location.pathname + (qp.toString() ? '?' + qp.toString() : '') + window.location.hash;
+                    window.history.replaceState({}, '', cleanUrl);
+                }
+            } catch {}
             setInterval(() => {
                 if (document.getElementById('auto-refresh-toggle')?.checked) {
                     window.refreshWarRoom(false);

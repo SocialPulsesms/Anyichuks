@@ -695,6 +695,7 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
     expect(file_exists(public_path('js/agent-navigator.js')))->toBeTrue();
     $this->get('/admin/agent-gps-map')->assertRedirect('/war-room-login?next=' . urlencode('/admin/agent-gps-map'));
     $this->get('/admin/offline-agents')->assertRedirect('/war-room-login?next=' . urlencode('/admin/offline-agents'));
+    $this->get('/admin/agent-media')->assertRedirect('/war-room-login?next=' . urlencode('/admin/agent-media'));
 
     $adminSession = ['war_room_logged_in' => true, 'admin_logged_in' => true];
     foreach (['/admin/agent-gps-map', '/admin/offline-agents'] as $navPath) {
@@ -708,11 +709,18 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
             ->assertDontSee('href="https://maps.google.com', false);
     }
 
+    $this->withSession($adminSession)
+        ->getJson('/api/admin/field-reports?race=ALL&type=VIDEO')
+        ->assertStatus(200)
+        ->assertJsonPath('success', true);
+
     foreach ([
         '/admin/war-room',
         '/admin/ohanivo-war-room',
         '/admin/agent-gps-map',
         '/admin/offline-agents',
+        '/admin/agent-media',
+        '/admin/grassroots',
         '/contacts-dashboard',
         '/admin/media-intelligence',
         '/admin/media-intelligence/health',
@@ -724,8 +732,14 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
             ->assertSee('id="exec-admin-sidebar"', false)
             ->assertSee('/admin/agent-gps-map', false)
             ->assertSee('/admin/offline-agents', false)
+            ->assertSee('/admin/agent-media', false)
             ->assertSee('/download/agent-apk', false)
+            ->assertDontSee('#agent-media-desk', false)
             ->assertDontSee('cartocdn.com', false);
+    }
+
+    foreach (['/', '/agent-login', '/live-feed', '/campaign-2027', '/grassroots', '/press', '/contact'] as $publicPath) {
+        $this->get($publicPath)->assertStatus(200);
     }
 });
 

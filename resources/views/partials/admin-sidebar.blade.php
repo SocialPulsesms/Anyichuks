@@ -101,12 +101,11 @@
                     <span>👥</span><span>Manage Agents</span>
                 </button>
             @else
-                <a href="/admin/war-room#agent-media-desk" class="exec-sb-link">
-                    <span>👥</span><span>Agents &amp; Reports</span>
+                <a href="/admin/war-room?open=agents" class="exec-sb-link">
+                    <span>👥</span><span>Manage Agents</span>
                 </a>
             @endif
-            <a href="{{ $isOnWarRoom ? '#agent-media-desk' : $warRoomBase . '#agent-media-desk' }}"
-               onclick="window.toggleExecSidebar(false)" class="exec-sb-link">
+            <a href="/admin/agent-media" class="exec-sb-link {{ $curPath === '/admin/agent-media' ? 'is-active' : '' }}">
                 <span>🎥</span><span>Agent Videos &amp; Updates</span>
             </a>
         </div>

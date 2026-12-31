@@ -364,6 +364,7 @@ Route::get('/api/agent/my-submissions', [FieldAgentPortalController::class, 'myS
 // Admin / War Room: Unlimited Accredited Agent Management, Live GPS Map & Private Field Media Desk
 Route::get('/admin/agent-gps-map', [FieldAgentPortalController::class, 'adminLiveMapPage']);
 Route::get('/admin/offline-agents', [FieldAgentPortalController::class, 'adminOfflineAgentsPage']);
+Route::get('/admin/agent-media', [FieldAgentPortalController::class, 'adminAgentMediaPage']);
 Route::get('/api/admin/agents', [FieldAgentPortalController::class, 'adminListAgents']);
 Route::get('/api/admin/agents/live-map', [FieldAgentPortalController::class, 'adminLiveMap']);
 Route::get('/api/admin/agents/{id}/trail', [FieldAgentPortalController::class, 'adminAgentTrail']);
