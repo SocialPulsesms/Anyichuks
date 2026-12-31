@@ -613,6 +613,23 @@
                 <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE</span>
             </a>
 
+            <!-- Official Field Agent App (Android & iPhone) -->
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <a href="/download/agent-apk" onclick="window.closeMobileNav()" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/45 text-[#22E57A] text-xs font-extrabold transition-all">
+                    <span>🤖</span><span>Android APK</span>
+                </a>
+                @php $iosTfUrl = trim((string) config('app.ios_testflight_url', '')); @endphp
+                @if($iosTfUrl !== '')
+                    <a href="{{ $iosTfUrl }}" target="_blank" rel="noopener" onclick="window.closeMobileNav()" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition-all">
+                        <span>🍎</span><span>iPhone App</span>
+                    </a>
+                @else
+                    <button type="button" onclick="window.closeMobileNav(); window.openIosInstallModal();" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition-all cursor-pointer">
+                        <span>🍎</span><span>iPhone App</span>
+                    </button>
+                @endif
+            </div>
+
             <!-- About -->
             <a href="javascript:void(0);" onclick="window.closeMobileNav(); window.openAboutModal(event);" class="flex items-center justify-between p-3.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-semibold transition-all">
                 <span class="flex items-center gap-3">
@@ -869,6 +886,60 @@
                                     <path d="M10 12 L50 48 L90 12" />
                                 </svg>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Official Field App Download Dock (Android APK & iPhone iOS) — Front Page Above the Fold -->
+                    @php $heroIosUrl = trim((string) config('app.ios_testflight_url', '')); @endphp
+                    <div id="hero-app-download-bar" onclick="event.stopPropagation();"
+                        class="relative md:absolute right-0 md:right-10 bottom-auto md:bottom-10 mt-4 md:mt-0 z-20 w-full md:w-auto max-w-md rounded-2xl bg-[#04140D]/90 backdrop-blur-xl border border-[#22E57A]/40 p-3.5 sm:p-4 shadow-[0_14px_40px_rgba(0,0,0,0.65)] cursor-default">
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse shrink-0"></span>
+                                <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-widest text-[#22E57A]">
+                                    Official Field Agent App
+                                </span>
+                            </div>
+                            <span class="px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-bold text-zinc-200">v1.1 • Offline Ready</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <a href="/download/agent-apk" onclick="event.stopPropagation();"
+                                class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] active:scale-[0.98] text-[#04120B] font-extrabold text-xs transition shadow-lg">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M17.523 15.341a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm-9.546 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm9.873-6.418 1.44-2.495a.35.35 0 1 0-.606-.35l-1.46 2.528A8.957 8.957 0 0 0 12 7.25c-1.89 0-3.643.583-5.095 1.581l-1.46-2.528a.35.35 0 1 0-.606.35l1.44 2.495C3.978 10.67 2.5 13.148 2.5 16h19c0-2.852-1.478-5.33-3.65-7.077Z"/>
+                                </svg>
+                                <span class="leading-tight text-left">
+                                    <span class="block text-[9px] uppercase tracking-wider opacity-80 font-black">Download APK</span>
+                                    <span class="block text-xs font-black">Android App</span>
+                                </span>
+                            </a>
+                            @if($heroIosUrl !== '')
+                                <a href="{{ $heroIosUrl }}" target="_blank" rel="noopener" onclick="event.stopPropagation();"
+                                    class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-zinc-100 active:scale-[0.98] text-black font-extrabold text-xs transition shadow-lg">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                                    </svg>
+                                    <span class="leading-tight text-left">
+                                        <span class="block text-[9px] uppercase tracking-wider opacity-70 font-black">Install iOS</span>
+                                        <span class="block text-xs font-black">iPhone App</span>
+                                    </span>
+                                </a>
+                            @else
+                                <button type="button" onclick="event.preventDefault(); event.stopPropagation(); window.openIosInstallModal();"
+                                    class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white hover:bg-zinc-100 active:scale-[0.98] text-black font-extrabold text-xs transition shadow-lg cursor-pointer">
+                                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
+                                    </svg>
+                                    <span class="leading-tight text-left">
+                                        <span class="block text-[9px] uppercase tracking-wider opacity-70 font-black">Install iOS</span>
+                                        <span class="block text-xs font-black">iPhone App</span>
+                                    </span>
+                                </button>
+                            @endif
+                        </div>
+                        <div class="mt-2 flex items-center justify-between text-[10px] text-zinc-300/90">
+                            <span>EC8A Uploads • Live &amp; Offline GPS</span>
+                            <a href="/agent-login" onclick="event.stopPropagation();" class="text-amber-300 hover:underline font-bold">Agent Login →</a>
                         </div>
                     </div>
                 </summary>
@@ -3260,8 +3331,65 @@
             </div>
         </div>
     </div>
+    <!-- iPhone (iOS) 1-Tap App Installer Modal -->
+    <div id="ios-install-modal" onclick="if (event.target === this) window.closeIosInstallModal();"
+        class="fixed inset-0 z-[120] hidden items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+        <div class="w-full max-w-md rounded-3xl bg-[#06160F] border border-[#22E57A]/40 p-5 sm:p-6 shadow-2xl space-y-4 text-left">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/10 text-[10px] font-black uppercase tracking-widest text-amber-300">iPhone / iOS Install</span>
+                    <h3 class="text-lg font-black text-white mt-1">Install Anyichuks App on iPhone</h3>
+                    <p class="text-xs text-zinc-300 mt-0.5">Works offline in villages, submits Form EC8A &amp; tracks safety GPS — zero App Store delay.</p>
+                </div>
+                <button type="button" onclick="window.closeIosInstallModal()"
+                    class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <ol class="space-y-2.5 text-xs text-zinc-200">
+                <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+                    <span class="w-5 h-5 rounded-full bg-[#22E57A] text-[#04120B] font-black text-[11px] flex items-center justify-center shrink-0">1</span>
+                    <span>Tap <strong>Open iPhone App</strong> below in <strong>Safari</strong> and sign in with your Phone &amp; 6-Digit Agent PIN.</span>
+                </li>
+                <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+                    <span class="w-5 h-5 rounded-full bg-[#22E57A] text-[#04120B] font-black text-[11px] flex items-center justify-center shrink-0">2</span>
+                    <span>Tap Safari's <strong>Share button (⬆)</strong> at the bottom of your screen, then scroll down and tap <strong>"Add to Home Screen"</strong>.</span>
+                </li>
+                <li class="flex items-start gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+                    <span class="w-5 h-5 rounded-full bg-[#22E57A] text-[#04120B] font-black text-[11px] flex items-center justify-center shrink-0">3</span>
+                    <span>Open <strong>Anyichuks Agent</strong> from your Home Screen and tap <strong>Clock In &amp; Start GPS</strong> (also turn on <em>Find My iPhone → Find My network</em> for dead-battery recovery).</span>
+                </li>
+            </ol>
+
+            <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                <a href="/agent-login"
+                    class="flex-1 text-center px-4 py-3 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] font-black text-xs transition shadow-lg">
+                    🍎 Open iPhone App Now →
+                </a>
+                <a href="/download/agent-apk"
+                    class="text-center px-4 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-200 font-bold text-xs transition">
+                    On Android? Download APK
+                </a>
+            </div>
+        </div>
+    </div>
+
     <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
+        window.openIosInstallModal = function () {
+            const m = document.getElementById('ios-install-modal');
+            if (!m) return;
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        };
+        window.closeIosInstallModal = function () {
+            const m = document.getElementById('ios-install-modal');
+            if (!m) return;
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        };
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') window.closeIosInstallModal();
+        });
         if (window.bindEbonyiLocationCascade) {
             window.bindEbonyiLocationCascade({
                 lgaId: 'v-lga',

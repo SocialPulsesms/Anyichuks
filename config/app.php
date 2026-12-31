@@ -53,6 +53,7 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'ios_testflight_url' => env('IOS_TESTFLIGHT_URL', ''),
 
     /*
     |--------------------------------------------------------------------------

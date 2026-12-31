@@ -592,9 +592,15 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         'pin' => '654321',
     ])->assertStatus(403);
 
-    // 9. Signed Android APK is served at /download/agent-apk
+    // 9. Signed Android APK is served at /download/agent-apk & Homepage exposes both Android APK & iPhone App install buttons
     $apkResp = $this->get('/download/agent-apk')->assertStatus(200);
     expect($apkResp->headers->get('Content-Type'))->toContain('application/vnd.android.package-archive');
+
+    $this->get('/')
+        ->assertStatus(200)
+        ->assertSee('id="hero-app-download-bar"', false)
+        ->assertSee('/download/agent-apk', false)
+        ->assertSee('openIosInstallModal', false);
 
     // 10. Dedicated /admin/agent-gps-map (Live) & /admin/offline-agents (Offline/Dead Phones) enforce auth, zero CARTO API-key tiles, and sidebar renders across ALL Admin panels
     $this->get('/admin/agent-gps-map')->assertRedirect('/war-room-login?next=' . urlencode('/admin/agent-gps-map'));
