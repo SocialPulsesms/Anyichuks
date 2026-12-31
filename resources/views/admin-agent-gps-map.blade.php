@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
-    <title>Live Field Agent GPS Map — Anyi Ga Emeya 2027 Command</title>
+    <title>Live Field Agents GPS Dashboard — Anyi Ga Emeya 2027</title>
     <link rel="icon" type="image/jpeg" href="/images/favicon.jpg">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -55,6 +55,11 @@
             width: 100%;
             border-radius: 18px;
             z-index: 1;
+            background: #071911;
+        }
+        /* Free OpenStreetMap dark tactical styling on tiles ONLY (markers & popups stay crisp!) */
+        #full-agent-map.map-mode-dark .leaflet-tile-pane {
+            filter: invert(100%) hue-rotate(155deg) brightness(92%) contrast(92%) saturate(85%);
         }
         @media (max-width: 1023px) {
             #full-agent-map { height: 420px; }
@@ -72,105 +77,98 @@
     @include('partials.admin-sidebar')
 
     <main class="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
-        <!-- Executive Header -->
+        <!-- Executive Header (Dashboard 1 of 2: LIVE ACTIVE DEVICES) -->
         <header class="glass-panel rounded-3xl p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
             <div class="space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/40 text-[10px] font-black uppercase tracking-widest text-[#22E57A]">
                         <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse"></span>
-                        LIVE SATELLITE TELEMETRY
+                        DASHBOARD 1 • LIVE ACTIVE DEVICES (PHONE ON)
                     </span>
                     <span id="gps-last-updated" class="text-[11px] font-semibold text-zinc-400">Syncing live...</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    🗺️ Live Field Agent GPS &amp; Safety Command Map
+                    🟢 Live Field Agents GPS Map
                 </h1>
                 <p class="text-xs sm:text-sm text-zinc-400">
-                    Real-time polling unit coordinates, offline-synced breadcrumb trails, battery health, dead-man's-switch silence alerts (&gt;30m), and 1-tap Panic SOS response across Ebonyi State &amp; Ohanivo.
+                    Tracks all field agents whose phones are currently <strong class="text-emerald-300">ON &amp; actively reporting GPS</strong>, live battery levels, movement breadcrumb trails, and active Panic SOS alerts.
                 </p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
+                <a href="/admin/offline-agents"
+                   class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 text-xs font-extrabold transition flex items-center gap-1.5">
+                    <span>📵 Offline &amp; Dead Phones</span>
+                    <span id="offline-link-badge" class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-mono-num">0</span>
+                </a>
                 <a href="/download/agent-apk"
                    class="px-3.5 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-extrabold transition shadow-lg">
-                    📲 Download Android APK
+                    📲 Android APK
                 </a>
                 <button type="button" onclick="window.refreshLiveAgentMap(true)"
                     class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-extrabold cursor-pointer">
-                    🎯 Fit All Pins
+                    🎯 Fit Live Pins
                 </button>
                 <button type="button" onclick="window.clearTrailOverlay()"
                     class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold cursor-pointer">
                     ✕ Clear Trail
                 </button>
-                <a href="/admin/war-room"
-                   class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-bold">
-                    🏛️ Gov War Room
-                </a>
-                <a href="/admin/ohanivo-war-room"
-                   class="px-3.5 py-2 rounded-xl bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/35 text-amber-200 text-xs font-bold">
-                    ⚡ Ohanivo War Room
-                </a>
             </div>
         </header>
 
-        <!-- Summary KPI Strip -->
-        <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-            <div class="glass-panel rounded-2xl p-3.5">
-                <div class="text-[10px] font-black uppercase tracking-wider text-zinc-400">Active Agents</div>
-                <div id="kpi-total" class="text-2xl font-black font-mono-num text-white mt-1">0</div>
+        <!-- Live Device KPI Strip -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="glass-panel rounded-2xl p-4">
+                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">🟢 Live Online Now</div>
+                <div id="kpi-online" class="text-3xl font-black font-mono-num text-[#22E57A] mt-1">0</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">Pinged in last 12 mins</div>
             </div>
-            <div class="glass-panel rounded-2xl p-3.5">
-                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-300">On Shift</div>
-                <div id="kpi-on-shift" class="text-2xl font-black font-mono-num text-[#22E57A] mt-1">0</div>
+            <div class="glass-panel rounded-2xl p-4">
+                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-200">On Active Shift</div>
+                <div id="kpi-on-shift" class="text-3xl font-black font-mono-num text-white mt-1">0</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">Clocked in across LGAs</div>
             </div>
-            <div class="glass-panel rounded-2xl p-3.5">
-                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">Online Live</div>
-                <div id="kpi-online" class="text-2xl font-black font-mono-num text-emerald-300 mt-1">0</div>
+            <div class="glass-panel rounded-2xl p-4">
+                <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">🔋 Active Low Battery</div>
+                <div id="kpi-low-bat" class="text-3xl font-black font-mono-num text-amber-300 mt-1">0</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">Phone ON but ≤20% battery</div>
             </div>
-            <div class="glass-panel rounded-2xl p-3.5">
-                <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">Low Battery ≤20%</div>
-                <div id="kpi-low-bat" class="text-2xl font-black font-mono-num text-amber-300 mt-1">0</div>
-            </div>
-            <div class="glass-panel rounded-2xl p-3.5">
-                <div class="text-[10px] font-black uppercase tracking-wider text-rose-300">Silent &gt;30m</div>
-                <div id="kpi-silent" class="text-2xl font-black font-mono-num text-rose-300 mt-1">0</div>
-            </div>
-            <div class="rounded-2xl p-3.5 bg-rose-950/50 border border-rose-500/45">
-                <div class="text-[10px] font-black uppercase tracking-wider text-rose-200">🚨 Active SOS</div>
-                <div id="kpi-sos" class="text-2xl font-black font-mono-num text-rose-400 mt-1">0</div>
+            <div class="rounded-2xl p-4 bg-rose-950/50 border border-rose-500/45">
+                <div class="text-[10px] font-black uppercase tracking-wider text-rose-200">🚨 Live Panic SOS</div>
+                <div id="kpi-sos" class="text-3xl font-black font-mono-num text-rose-400 mt-1">0</div>
+                <div class="text-[10px] text-rose-200/80 mt-0.5">Immediate dispatch alerts</div>
             </div>
         </section>
 
-        <!-- Race & Status Filter Bar -->
-        <section class="glass-panel rounded-2xl p-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <!-- Race, Filter & Map Layer Bar -->
+        <section class="glass-panel rounded-2xl p-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mr-1">Race:</span>
-                <button type="button" data-race="ALL" onclick="window.setMapRace('ALL')" class="filter-pill is-active">🌐 All Ebonyi &amp; Ohanivo</button>
-                <button type="button" data-race="EBONYI_GOV" onclick="window.setMapRace('EBONYI_GOV')" class="filter-pill">🏛️ Ebonyi Gov (Anyichuks)</button>
-                <button type="button" data-race="OHANIVO_REPS" onclick="window.setMapRace('OHANIVO_REPS')" class="filter-pill">⚡ Ohanivo Reps (Igboke)</button>
+                <button type="button" data-race="ALL" onclick="window.setMapRace('ALL')" class="filter-pill is-active">🌐 All</button>
+                <button type="button" data-race="EBONYI_GOV" onclick="window.setMapRace('EBONYI_GOV')" class="filter-pill">🏛️ Ebonyi Gov</button>
+                <button type="button" data-race="OHANIVO_REPS" onclick="window.setMapRace('OHANIVO_REPS')" class="filter-pill">⚡ Ohanivo Reps</button>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mr-1">Status:</span>
-                <button type="button" data-status="ALL" onclick="window.setMapStatus('ALL')" class="filter-pill is-active">All</button>
-                <button type="button" data-status="SOS" onclick="window.setMapStatus('SOS')" class="filter-pill">🚨 SOS</button>
-                <button type="button" data-status="SILENT" onclick="window.setMapStatus('SILENT')" class="filter-pill">🔴 Silent</button>
-                <button type="button" data-status="ONLINE" onclick="window.setMapStatus('ONLINE')" class="filter-pill">🟢 Online</button>
-                <button type="button" data-status="LOW_BATTERY" onclick="window.setMapStatus('LOW_BATTERY')" class="filter-pill">🔋 Low Bat</button>
-                <button type="button" data-status="OFF_SHIFT" onclick="window.setMapStatus('OFF_SHIFT')" class="filter-pill">⚪ Off Shift</button>
+                <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mr-1">Live View:</span>
+                <button type="button" data-status="LIVE_ALL" onclick="window.setMapStatus('LIVE_ALL')" class="filter-pill is-active">🟢 All Live Devices</button>
+                <button type="button" data-status="SOS" onclick="window.setMapStatus('SOS')" class="filter-pill">🚨 Live SOS</button>
+                <button type="button" data-status="LOW_BATTERY" onclick="window.setMapStatus('LOW_BATTERY')" class="filter-pill">🔋 Low Battery</button>
             </div>
 
-            <div class="w-full lg:w-64">
+            <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400">Map:</span>
+                <button type="button" data-mapmode="street" onclick="window.setMapMode('street')" class="filter-pill is-active">🗺️ Street</button>
+                <button type="button" data-mapmode="dark" onclick="window.setMapMode('dark')" class="filter-pill">🌙 Dark</button>
+                <button type="button" data-mapmode="satellite" onclick="window.setMapMode('satellite')" class="filter-pill">🛰️ Satellite</button>
                 <input id="agent-search-input" type="search" oninput="window.renderFilteredAgents(false)"
-                    placeholder="Search name, phone, LGA, PU..."
-                    class="w-full px-3.5 py-2 rounded-xl bg-black/45 border border-white/15 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
+                    placeholder="Search live agent, LGA, PU..."
+                    class="w-48 px-3 py-1.5 rounded-xl bg-black/45 border border-white/15 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-[#22E57A]">
             </div>
         </section>
 
-        <!-- Main Map + Live Agent Roster Split -->
+        <!-- Main Live Map + Active Devices Roster -->
         <section class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            <!-- Interactive Leaflet Command Map -->
             <div class="xl:col-span-8 glass-panel rounded-3xl p-3 space-y-2.5">
                 <div id="trail-banner" class="hidden px-3.5 py-2 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/35 flex items-center justify-between gap-2 text-xs">
                     <span id="trail-banner-text" class="font-bold text-[#22E57A]">Showing breadcrumb trail...</span>
@@ -179,28 +177,26 @@
                 <div id="full-agent-map"></div>
                 <div class="flex items-center justify-between flex-wrap gap-2 px-1 text-[11px] text-zinc-400">
                     <div class="flex items-center gap-3 flex-wrap">
-                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span>SOS / Silent</span>
-                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#22E57A] mr-1"></span>Online On-Shift</span>
-                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 mr-1"></span>Low Battery / Offline</span>
-                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-zinc-400 mr-1"></span>Off Shift</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span>Live Panic SOS</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-[#22E57A] mr-1"></span>Online Active Phone</span>
+                        <span><span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400 mr-1"></span>Active Low Battery (≤20%)</span>
                     </div>
-                    <span>Auto-refreshing every 5 seconds</span>
+                    <span>100% Free OpenStreetMap + Satellite • Auto-refresh 5s</span>
                 </div>
             </div>
 
-            <!-- Live Field Agent Telemetry Roster -->
             <div class="xl:col-span-4 glass-panel rounded-3xl p-4 flex flex-col max-h-[705px]">
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
                     <div>
-                        <h2 class="text-sm font-black text-white">Live Field Agent Roster</h2>
-                        <div id="roster-count-sub" class="text-[11px] text-zinc-400">Loading agents...</div>
+                        <h2 class="text-sm font-black text-white">🟢 Live Online Agents</h2>
+                        <div id="roster-count-sub" class="text-[11px] text-zinc-400">Loading active phones...</div>
                     </div>
                     <a href="/admin/war-room" class="px-2.5 py-1.5 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/35 text-[11px] font-extrabold text-[#22E57A]">
-                        + Add Agents
+                        + Manage Agents
                     </a>
                 </div>
                 <div id="full-agent-roster" class="flex-1 overflow-y-auto pt-3 space-y-2.5 pr-1">
-                    <div class="text-center py-10 text-xs text-zinc-400">Loading live GPS telemetry...</div>
+                    <div class="text-center py-10 text-xs text-zinc-400">Loading live active devices...</div>
                 </div>
             </div>
         </section>
@@ -210,9 +206,11 @@
         (function () {
             const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
             let currentRace = 'ALL';
-            let currentStatus = 'ALL';
+            let currentStatus = 'LIVE_ALL';
+            let currentMapMode = 'street';
             let allAgents = [];
             let map = null;
+            let activeTileLayer = null;
             let markersLayer = null;
             let trailLayer = null;
             let hasFittedOnce = false;
@@ -226,16 +224,41 @@
                     .replace(/'/g, '&#39;');
             }
 
+            function applyTileLayer(mode) {
+                if (!map) return;
+                if (activeTileLayer) map.removeLayer(activeTileLayer);
+                const mapEl = document.getElementById('full-agent-map');
+                mapEl?.classList.remove('map-mode-dark');
+
+                if (mode === 'satellite') {
+                    activeTileLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                        attribution: 'Tiles &copy; Esri World Imagery',
+                        maxZoom: 18,
+                    }).addTo(map);
+                } else {
+                    if (mode === 'dark') mapEl?.classList.add('map-mode-dark');
+                    activeTileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '&copy; OpenStreetMap contributors',
+                        maxZoom: 19,
+                    }).addTo(map);
+                }
+            }
+
             function initMap() {
                 if (map || typeof L === 'undefined') return;
                 map = L.map('full-agent-map', { zoomControl: true }).setView([6.2649, 8.0137], 10);
-                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                    attribution: '&copy; OpenStreetMap &copy; CARTO',
-                    maxZoom: 19,
-                }).addTo(map);
+                applyTileLayer(currentMapMode);
                 markersLayer = L.layerGroup().addTo(map);
                 trailLayer = L.layerGroup().addTo(map);
             }
+
+            window.setMapMode = function (mode) {
+                currentMapMode = mode;
+                document.querySelectorAll('[data-mapmode]').forEach((btn) => {
+                    btn.classList.toggle('is-active', btn.getAttribute('data-mapmode') === mode);
+                });
+                applyTileLayer(mode);
+            };
 
             window.setMapRace = function (race) {
                 currentRace = race;
@@ -254,7 +277,7 @@
                 document.querySelectorAll('[data-status]').forEach((btn) => {
                     btn.classList.remove('is-active', 'is-active-rose', 'is-active-amber');
                     if (btn.getAttribute('data-status') === st) {
-                        if (st === 'SOS' || st === 'SILENT') btn.classList.add('is-active-rose');
+                        if (st === 'SOS') btn.classList.add('is-active-rose');
                         else if (st === 'LOW_BATTERY') btn.classList.add('is-active-amber');
                         else btn.classList.add('is-active');
                     }
@@ -283,11 +306,11 @@
                     const bannerTxt = document.getElementById('trail-banner-text');
                     if (banner && bannerTxt) {
                         banner.classList.remove('hidden');
-                        bannerTxt.textContent = `🛰️ Breadcrumb Trail: ${d.agent?.name || 'Agent'} (${d.agent?.agent_code || ''}) — ${pings.length} GPS point(s)`;
+                        bannerTxt.textContent = `🛰️ Live Trail: ${d.agent?.name || 'Agent'} (${d.agent?.agent_code || ''}) — ${pings.length} GPS point(s)`;
                     }
                     if (!pings.length) return;
                     const coords = pings.map((p) => [p.lat, p.lng]);
-                    L.polyline(coords, { color: '#22E57A', weight: 3.5, opacity: 0.9, dashArray: '7 5' }).addTo(trailLayer);
+                    L.polyline(coords, { color: '#22E57A', weight: 3.5, opacity: 0.95, dashArray: '7 5' }).addTo(trailLayer);
                     pings.forEach((p, idx) => {
                         L.circleMarker([p.lat, p.lng], {
                             radius: idx === pings.length - 1 ? 7 : 4,
@@ -315,17 +338,18 @@
                 } catch {}
             };
 
+            function isLiveDevice(a) {
+                return Boolean(a.is_online) || (Boolean(a.sos_active) && a.minutes_since_seen !== null && a.minutes_since_seen <= 30);
+            }
+
             window.renderFilteredAgents = function (fitToPins = false) {
                 initMap();
                 const q = (document.getElementById('agent-search-input')?.value || '').trim().toLowerCase();
-                const filtered = allAgents.filter((a) => {
-                    if (currentStatus !== 'ALL') {
-                        if (currentStatus === 'LOW_BATTERY') {
-                            if (!(a.battery_pct != null && a.battery_pct <= 20)) return false;
-                        } else if (a.status !== currentStatus) {
-                            return false;
-                        }
-                    }
+                const liveOnly = allAgents.filter(isLiveDevice);
+
+                const filtered = liveOnly.filter((a) => {
+                    if (currentStatus === 'SOS' && !a.sos_active) return false;
+                    if (currentStatus === 'LOW_BATTERY' && !(a.battery_pct != null && a.battery_pct <= 20)) return false;
                     if (q) {
                         const hay = `${a.name} ${a.agent_code} ${a.phone} ${a.assigned_lga || ''} ${a.assigned_ward || ''} ${a.assigned_polling_unit || ''}`.toLowerCase();
                         if (!hay.includes(q)) return false;
@@ -335,8 +359,7 @@
 
                 const countSub = document.getElementById('roster-count-sub');
                 if (countSub) {
-                    const pinned = filtered.filter((a) => a.lat != null && a.lng != null).length;
-                    countSub.textContent = `Showing ${filtered.length} of ${allAgents.length} agents (${pinned} with live GPS pin)`;
+                    countSub.textContent = `${filtered.length} active online device(s) reporting live`;
                 }
 
                 if (markersLayer) markersLayer.clearLayers();
@@ -345,18 +368,14 @@
                 filtered.forEach((a) => {
                     if (a.lat == null || a.lng == null || !markersLayer) return;
                     boundsPts.push([a.lat, a.lng]);
-                    const color = a.status === 'SOS'
+                    const color = a.sos_active
                         ? '#F43F5E'
-                        : (a.status === 'SILENT'
-                            ? '#FB7185'
-                            : (a.status === 'ONLINE'
-                                ? '#22E57A'
-                                : (a.status === 'LOW_BATTERY' || a.status === 'OFFLINE' ? '#FBBF24' : '#94A3B8')));
+                        : (a.battery_pct != null && a.battery_pct <= 20 ? '#FBBF24' : '#22E57A');
 
                     const marker = L.circleMarker([a.lat, a.lng], {
-                        radius: a.status === 'SOS' ? 12 : 8.5,
+                        radius: a.sos_active ? 12 : 9,
                         color: '#FFFFFF',
-                        weight: 2,
+                        weight: 2.5,
                         fillColor: color,
                         fillOpacity: 0.95,
                     }).addTo(markersLayer);
@@ -364,7 +383,7 @@
                     marker.bindPopup(`
                         <div style="min-width:210px;font-family:Inter,sans-serif;">
                             <div style="font-weight:900;font-size:13px;color:#fff;">${esc(a.name)}</div>
-                            <div style="font-size:11px;color:#22E57A;font-weight:700;">${esc(a.agent_code)} • ${esc(a.status)}</div>
+                            <div style="font-size:11px;color:#22E57A;font-weight:700;">${esc(a.agent_code)} • LIVE (${esc(a.status)})</div>
                             <div style="font-size:11px;color:#D4D4D8;margin-top:4px;">📍 ${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}${a.assigned_polling_unit ? '<br>' + esc(a.assigned_polling_unit) : ''}</div>
                             <div style="font-size:11px;color:#E4E4E7;margin-top:4px;">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}% • Seen ${esc(a.last_seen_ago)}</div>
                             ${a.sos_active ? `<div style="margin-top:6px;padding:6px;border-radius:8px;background:rgba(244,63,94,0.25);border:1px solid rgba(244,63,94,0.6);color:#FECDD3;font-weight:800;font-size:11px;">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')}</div>` : ''}
@@ -379,20 +398,22 @@
                 const rosterEl = document.getElementById('full-agent-roster');
                 if (!rosterEl) return;
                 if (!filtered.length) {
-                    rosterEl.innerHTML = '<div class="text-center py-10 text-xs text-zinc-400">No field agents match this filter yet.</div>';
+                    const offlineCount = allAgents.length - liveOnly.length;
+                    rosterEl.innerHTML = `<div class="text-center py-10 px-3 space-y-2 text-xs text-zinc-400">
+                        <div class="text-lg">🟢</div>
+                        <div class="font-bold text-white">No phones actively pinging live right now</div>
+                        <div>Once field agents open the Android APK or /agent-portal and tap <strong class="text-[#22E57A]">Clock In GPS</strong>, their live moving pins appear here automatically.</div>
+                        ${offlineCount > 0 ? `<div class="pt-2"><a href="/admin/offline-agents" class="inline-block px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-500/45 text-rose-200 font-extrabold">View ${offlineCount} Offline / Unreachable Agent(s) →</a></div>` : ''}
+                    </div>`;
                     return;
                 }
 
                 rosterEl.innerHTML = filtered.map((a) => {
-                    const pillCls = a.status === 'SOS'
+                    const pillCls = a.sos_active
                         ? 'bg-rose-600 text-white animate-pulse'
-                        : (a.status === 'SILENT'
-                            ? 'bg-rose-500/25 text-rose-200 border border-rose-500/45'
-                            : (a.status === 'ONLINE'
-                                ? 'bg-[#22E57A]/20 text-[#22E57A]'
-                                : (a.status === 'LOW_BATTERY' || a.status === 'OFFLINE'
-                                    ? 'bg-amber-400/20 text-amber-200'
-                                    : 'bg-white/10 text-zinc-400')));
+                        : (a.battery_pct != null && a.battery_pct <= 20
+                            ? 'bg-amber-400/20 text-amber-200'
+                            : 'bg-[#22E57A]/20 text-[#22E57A]');
                     const hasCoords = a.lat != null && a.lng != null;
                     const cleanDigits = String(a.phone || '').replace(/\D+/g, '');
                     const intl = cleanDigits.startsWith('0') && cleanDigits.length === 11 ? '234' + cleanDigits.slice(1) : cleanDigits;
@@ -400,17 +421,18 @@
                     return `<div class="p-3 rounded-2xl border ${a.sos_active ? 'border-rose-500 bg-rose-950/40' : 'border-white/10 bg-white/[0.03]'} space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                             <span class="text-xs font-extrabold text-white truncate">${esc(a.name)}</span>
-                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${pillCls}">${esc(a.status)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${pillCls}">${a.sos_active ? '🚨 SOS' : '🟢 LIVE'}</span>
                         </div>
                         <div class="text-[10px] text-zinc-300 flex items-center justify-between gap-2">
                             <span class="truncate">📍 ${esc(a.assigned_lga || 'Unassigned')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}</span>
-                            <span class="font-mono-num shrink-0 ${a.battery_pct !== null && a.battery_pct <= 20 ? 'text-rose-300 font-black' : 'text-emerald-300'}">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}%</span>
+                            <span class="font-mono-num shrink-0 ${a.battery_pct !== null && a.battery_pct <= 20 ? 'text-amber-300 font-black' : 'text-emerald-300'}">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}%</span>
                         </div>
                         ${a.assigned_polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">🗳️ ${esc(a.assigned_polling_unit)}</div>` : ''}
-                        <div class="text-[10px] text-zinc-400">Seen: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
+                        <div class="text-[10px] text-zinc-400">Live ping: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
-                            ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail &amp; Pin</button>` : '<span class="text-[10px] text-zinc-500">No GPS pin yet</span>'}
+                            ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail &amp; Pin</button>` : ''}
+                            ${hasCoords ? `<a href="https://maps.google.com/?q=${a.lat},${a.lng}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-200 text-[10px] font-bold">📍 Maps</a>` : ''}
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${intl.length >= 10 ? `<a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px] font-bold">💬 WA</a>` : ''}
                             ${a.sos_active ? `<button type="button" onclick="window.clearAgentSosAlert(${a.id})" class="ml-auto px-2 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer">✓ Clear SOS</button>` : ''}
@@ -430,17 +452,20 @@
                     }
                     const d = await res.json();
                     if (!d.success) return;
-                    const s = d.summary || {};
-                    document.getElementById('kpi-total').textContent = s.total ?? 0;
-                    document.getElementById('kpi-on-shift').textContent = s.on_shift ?? 0;
-                    document.getElementById('kpi-online').textContent = s.online ?? 0;
-                    document.getElementById('kpi-low-bat').textContent = s.low_battery ?? 0;
-                    document.getElementById('kpi-silent').textContent = s.silent ?? 0;
-                    document.getElementById('kpi-sos').textContent = s.sos ?? 0;
 
                     allAgents = d.agents || [];
+                    const liveDevices = allAgents.filter(isLiveDevice);
+                    const offlineCount = allAgents.length - liveDevices.length;
+
+                    document.getElementById('kpi-online').textContent = liveDevices.length;
+                    document.getElementById('kpi-on-shift').textContent = liveDevices.filter((a) => a.is_on_shift).length;
+                    document.getElementById('kpi-low-bat').textContent = liveDevices.filter((a) => a.battery_pct != null && a.battery_pct <= 20).length;
+                    document.getElementById('kpi-sos').textContent = liveDevices.filter((a) => a.sos_active).length;
+                    const offBadge = document.getElementById('offline-link-badge');
+                    if (offBadge) offBadge.textContent = offlineCount;
+
                     const shouldFit = fitToPins || !hasFittedOnce;
-                    if (allAgents.some((a) => a.lat != null && a.lng != null)) {
+                    if (liveDevices.some((a) => a.lat != null && a.lng != null)) {
                         hasFittedOnce = true;
                     }
                     window.renderFilteredAgents(shouldFit);

@@ -2248,8 +2248,8 @@
                 const center = IS_OHANIVO ? [6.048, 7.775] : [6.2649, 8.1137];
                 const zoom = IS_OHANIVO ? 11 : 10;
                 agentLeafletMap = L.map(el, { zoomControl: true }).setView(center, zoom);
-                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-                    attribution: '&copy; OpenStreetMap &copy; CARTO',
+                L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    attribution: '&copy; OpenStreetMap contributors',
                     maxZoom: 19,
                 }).addTo(agentLeafletMap);
                 agentMarkersLayer = L.layerGroup().addTo(agentLeafletMap);

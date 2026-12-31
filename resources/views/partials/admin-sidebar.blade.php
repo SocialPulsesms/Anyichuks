@@ -41,6 +41,12 @@
         color: #FCD34D;
         font-weight: 800;
     }
+    .exec-sb-link.is-active-rose {
+        background: rgba(244, 63, 94, 0.22);
+        border: 1px solid rgba(244, 63, 94, 0.52);
+        color: #FDA4AF;
+        font-weight: 800;
+    }
 </style>
 
 <!-- Mobile Sidebar Toggle Pill -->
@@ -81,7 +87,10 @@
                 <span>⚡</span><span>Ohanivo War Room (Jan 16)</span>
             </a>
             <a href="/admin/agent-gps-map" class="exec-sb-link {{ $curPath === '/admin/agent-gps-map' ? 'is-active' : '' }}">
-                <span>🗺️</span><span>Live Agent GPS Map</span>
+                <span>🟢</span><span>Live Agents GPS Map</span>
+            </a>
+            <a href="/admin/offline-agents" class="exec-sb-link {{ $curPath === '/admin/offline-agents' ? 'is-active-rose' : '' }}">
+                <span>📵</span><span>Offline &amp; Dead Phones</span>
             </a>
             @if($isOnWarRoom)
                 <button type="button" onclick="window.toggleExecSidebar(false); window.openAgentManagerModal && window.openAgentManagerModal();"

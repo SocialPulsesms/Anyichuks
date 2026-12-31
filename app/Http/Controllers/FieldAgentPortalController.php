@@ -1509,6 +1509,15 @@ class FieldAgentPortalController extends Controller
         return view('admin-agent-gps-map');
     }
 
+    public function adminOfflineAgentsPage()
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return redirect('/war-room-login?next=' . urlencode('/admin/offline-agents'));
+        }
+
+        return view('admin-offline-agents');
+    }
+
     public function adminLiveMap(Request $request)
     {
         if (!$this->isAdminOrWarRoom()) {
@@ -1573,6 +1582,9 @@ class FieldAgentPortalController extends Controller
                 'assigned_ward'         => $a->assigned_ward,
                 'assigned_polling_unit' => $a->assigned_polling_unit,
                 'is_on_shift'           => (bool) $a->is_on_shift,
+                'is_online'             => $isOnline,
+                'minutes_since_seen'    => $minsAgo,
+                'likely_dead_battery'   => !$isOnline && $a->last_battery !== null && $a->last_battery <= 15 && !$a->is_charging,
                 'status'                => $status,
                 'lat'                   => $a->last_lat,
                 'lng'                   => $a->last_lng,
