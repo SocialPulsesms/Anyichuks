@@ -54,6 +54,53 @@
                     </div>
                 </div>
 
+                <!-- LIVE SHIFT & SAFETY GPS TRACKING CARD (CONSENT-BASED, ONLINE & OFFLINE) -->
+                <section id="shift-safety-card" class="ag-card ag-card-emerald ag-stack-sm">
+                    <div class="ag-between" style="flex-wrap:wrap;gap:8px;">
+                        <div>
+                            <div class="ag-kicker">Election Shift &amp; Safety GPS Tracking</div>
+                            <div id="shift-status-text" style="font-size:13px;font-weight:800;color:#fff;margin-top:2px;">
+                                {{ $agent->is_on_shift ? '🟢 ON SHIFT — Safety GPS Active' : '⚪ Off Shift — Tap Clock In at Polling Unit' }}
+                            </div>
+                        </div>
+                        <div class="ag-wrap-row" style="gap:6px;">
+                            <span id="gps-battery-pill" class="ag-pill ag-pill-green ag-mono" style="font-size:10px;">🔋 --%</span>
+                            <span id="gps-ping-pill" class="ag-pill ag-pill-amber ag-mono" style="font-size:10px;">📍 Standby</span>
+                        </div>
+                    </div>
+
+                    <div id="shift-consent-note" style="font-size:11px;color:#A1A1AA;line-height:1.45;">
+                        By clocking in, you consent to sharing live GPS &amp; battery status with your Situation Room during your shift for safety check-ins &amp; emergency dispatch. Offline coordinates save locally and auto-sync when signal returns.
+                    </div>
+
+                    <div class="ag-grid-2" style="gap:8px;">
+                        <button type="button" id="shift-toggle-btn" onclick="window.toggleAgentShift()"
+                            class="ag-btn {{ $agent->is_on_shift ? 'ag-btn-amber' : 'ag-btn-primary' }}" style="padding:11px 14px;">
+                            {{ $agent->is_on_shift ? '⏹ Clock Out (End Shift)' : '▶ Clock In & Start GPS' }}
+                        </button>
+                        <button type="button" id="safe-checkin-btn" onclick="window.sendSafetyCheckIn()"
+                            class="ag-btn ag-btn-ghost" style="padding:11px 14px;color:#22E57A;border-color:rgba(34,229,122,0.35);">
+                            ✓ I'm Safe Check-In
+                        </button>
+                    </div>
+
+                    <div class="ag-grid-2" style="gap:8px;">
+                        <button type="button" id="panic-sos-btn" onclick="window.triggerAgentPanicSos()"
+                            class="ag-btn" style="background:#E11D48;color:#fff;padding:11px 14px;box-shadow:0 8px 24px rgba(225,29,72,0.35);">
+                            🚨 PANIC SOS (Send Live GPS)
+                        </button>
+                        <button type="button" onclick="window.sendOfflineSmsGps()"
+                            class="ag-btn ag-btn-sms" style="padding:11px 14px;">
+                            📲 Offline SMS GPS Location
+                        </button>
+                    </div>
+
+                    <div class="ag-between" style="flex-wrap:wrap;gap:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);font-size:11px;color:#A1A1AA;">
+                        <span>Need screen-off background tracking on Android?</span>
+                        <a href="/download/agent-apk" style="color:#22E57A;font-weight:800;">⬇ Download Android Agent APK</a>
+                    </div>
+                </section>
+
                 <!-- 1. ELECTION RACE SWITCHER (IGBOKE vs ANYICHUKS) -->
                 <section class="ag-card ag-stack-sm">
                     <div class="ag-between">
@@ -362,6 +409,17 @@
             let activeRace = @json($defaultRace);
             let activeTab = 'ec8a';
             let isSyncingOutbox = false;
+            let isOnShift = @json((bool) $agent->is_on_shift);
+            let lastLat = @json($agent->last_lat);
+            let lastLng = @json($agent->last_lng);
+            let lastAcc = null;
+            let lastBat = null;
+            let isCharging = false;
+            let lastPingSentAt = 0;
+            let lastPingLat = null;
+            let lastPingLng = null;
+            let gpsWatchId = null;
+            const GPS_QUEUE_KEY = 'anyichuks_gps_queue_v1';
 
             // Register Offline-First Service Worker (caches portal + all 2,946 PUs locally!)
             if ('serviceWorker' in navigator) {
@@ -1114,18 +1172,313 @@
             window.addEventListener('online', () => {
                 updateNetworkUi();
                 window.syncOfflineOutbox(false);
+                flushQueuedGpsPings();
             });
             window.addEventListener('offline', updateNetworkUi);
             setInterval(() => {
                 updateNetworkUi();
-                if (navigator.onLine) window.syncOfflineOutbox(false);
+                if (navigator.onLine) {
+                    window.syncOfflineOutbox(false);
+                    flushQueuedGpsPings();
+                }
             }, 20000);
+
+            // =================================================================
+            // ADAPTIVE BATTERY-AWARE GPS TRACKING + OFFLINE BREADCRUMB QUEUE
+            // =================================================================
+            function readGpsQueue() {
+                try { return JSON.parse(localStorage.getItem(GPS_QUEUE_KEY) || '[]') || []; } catch { return []; }
+            }
+            function writeGpsQueue(arr) {
+                try { localStorage.setItem(GPS_QUEUE_KEY, JSON.stringify(arr.slice(-100))); } catch {}
+            }
+            function haversineMeters(lat1, lng1, lat2, lng2) {
+                if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return 999999;
+                const R = 6371000;
+                const toRad = (d) => (d * Math.PI) / 180;
+                const dLat = toRad(lat2 - lat1), dLng = toRad(lng2 - lng1);
+                const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+                return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            }
+            async function sampleBattery() {
+                try {
+                    if (navigator.getBattery) {
+                        const b = await navigator.getBattery();
+                        lastBat = Math.round((b.level || 0) * 100);
+                        isCharging = Boolean(b.charging);
+                        const pill = document.getElementById('gps-battery-pill');
+                        if (pill) {
+                            pill.textContent = (isCharging ? '⚡ ' : '🔋 ') + lastBat + '%';
+                            pill.className = 'ag-pill ag-mono ' + (lastBat <= 20 ? 'ag-pill-red' : 'ag-pill-green');
+                        }
+                    }
+                } catch {}
+            }
+            function updateShiftUi() {
+                const st = document.getElementById('shift-status-text');
+                const btn = document.getElementById('shift-toggle-btn');
+                const pingPill = document.getElementById('gps-ping-pill');
+                const qLen = readGpsQueue().length;
+                if (st) st.textContent = isOnShift ? '🟢 ON SHIFT — Safety GPS Active' : '⚪ Off Shift — Tap Clock In at Polling Unit';
+                if (btn) {
+                    btn.textContent = isOnShift ? '⏹ Clock Out (End Shift)' : '▶ Clock In & Start GPS';
+                    btn.className = 'ag-btn ' + (isOnShift ? 'ag-btn-amber' : 'ag-btn-primary');
+                }
+                if (pingPill) {
+                    if (qLen > 0) {
+                        pingPill.textContent = `📍 ${qLen} Offline Saved`;
+                        pingPill.className = 'ag-pill ag-pill-amber ag-mono';
+                    } else if (isOnShift && lastLat != null) {
+                        pingPill.textContent = '📍 GPS Locked';
+                        pingPill.className = 'ag-pill ag-pill-green ag-mono';
+                    } else {
+                        pingPill.textContent = isOnShift ? '📍 Acquiring GPS...' : '📍 Standby';
+                        pingPill.className = 'ag-pill ag-pill-amber ag-mono';
+                    }
+                }
+            }
+            async function flushQueuedGpsPings() {
+                const q = readGpsQueue();
+                if (!q.length || !navigator.onLine) return;
+                try {
+                    const res = await fetch('/api/agent/location-pings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({ pings: q }),
+                    });
+                    if (res.ok) {
+                        writeGpsQueue([]);
+                        updateShiftUi();
+                    }
+                } catch {}
+            }
+            async function recordGpsPoint(lat, lng, acc, force = false) {
+                lastLat = Number(lat.toFixed(6));
+                lastLng = Number(lng.toFixed(6));
+                lastAcc = acc != null ? Math.round(acc) : null;
+                await sampleBattery();
+
+                const nowMs = Date.now();
+                const moved = haversineMeters(lastPingLat, lastPingLng, lastLat, lastLng);
+                // Adaptive Battery-Aware Interval: 2 min if moving >50m, 10 min if stationary
+                const minInterval = moved >= 50 ? 120000 : 600000;
+                if (!force && (nowMs - lastPingSentAt) < minInterval) {
+                    updateShiftUi();
+                    return;
+                }
+
+                lastPingSentAt = nowMs;
+                lastPingLat = lastLat;
+                lastPingLng = lastLng;
+
+                const ping = {
+                    client_ping_id: 'web_' + nowMs.toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+                    latitude: lastLat,
+                    longitude: lastLng,
+                    accuracy: lastAcc,
+                    battery_pct: lastBat,
+                    is_charging: isCharging,
+                    election_race: activeRace,
+                    source: 'WEB',
+                    recorded_at: new Date().toISOString(),
+                };
+
+                if (!navigator.onLine) {
+                    const q = readGpsQueue();
+                    q.push(ping);
+                    writeGpsQueue(q);
+                    updateShiftUi();
+                    return;
+                }
+
+                try {
+                    const res = await fetch('/api/agent/location-pings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({ pings: [...readGpsQueue(), ping] }),
+                    });
+                    if (res.ok) {
+                        writeGpsQueue([]);
+                    } else {
+                        const q = readGpsQueue(); q.push(ping); writeGpsQueue(q);
+                    }
+                } catch {
+                    const q = readGpsQueue(); q.push(ping); writeGpsQueue(q);
+                }
+                updateShiftUi();
+            }
+
+            function startGpsWatcher() {
+                if (!navigator.geolocation || gpsWatchId !== null) return;
+                gpsWatchId = navigator.geolocation.watchPosition(
+                    (pos) => {
+                        if (isOnShift) {
+                            recordGpsPoint(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy, lastPingSentAt === 0);
+                        }
+                    },
+                    () => {},
+                    { enableHighAccuracy: true, maximumAge: 30000, timeout: 15000 }
+                );
+            }
+            function stopGpsWatcher() {
+                if (gpsWatchId !== null && navigator.geolocation) {
+                    navigator.geolocation.clearWatch(gpsWatchId);
+                    gpsWatchId = null;
+                }
+            }
+            function grabSingleGps() {
+                return new Promise((resolve) => {
+                    if (!navigator.geolocation) { resolve(null); return; }
+                    navigator.geolocation.getCurrentPosition(
+                        (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc: Math.round(pos.coords.accuracy || 0) }),
+                        () => resolve(lastLat != null && lastLng != null ? { lat: lastLat, lng: lastLng, acc: lastAcc } : null),
+                        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+                    );
+                });
+            }
+
+            window.toggleAgentShift = async function () {
+                const action = isOnShift ? 'clock_out' : 'clock_in';
+                if (action === 'clock_in') {
+                    if (!confirm('Clock In for Election Shift?\n\nYour phone will share live safety GPS & battery level with the Situation Room while you are on shift (and queue offline if signal drops).')) return;
+                }
+                await sampleBattery();
+                const pos = await grabSingleGps();
+                if (pos) { lastLat = pos.lat; lastLng = pos.lng; lastAcc = pos.acc; }
+
+                try {
+                    const res = await fetch('/api/agent/shift', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({
+                            action,
+                            consent_accepted: true,
+                            latitude: pos?.lat ?? undefined,
+                            longitude: pos?.lng ?? undefined,
+                            accuracy: pos?.acc ?? undefined,
+                            battery_pct: lastBat ?? undefined,
+                            is_charging: isCharging,
+                            election_race: activeRace,
+                            source: 'WEB',
+                        }),
+                    });
+                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok && d.success) {
+                        isOnShift = Boolean(d.is_on_shift);
+                        if (isOnShift) startGpsWatcher(); else stopGpsWatcher();
+                        updateShiftUi();
+                        showAlert(d.message, 'ok');
+                    } else {
+                        showAlert(extractApiError(d, 'Could not update shift status.'), 'err');
+                    }
+                } catch {
+                    // Offline shift toggle fallback
+                    isOnShift = action === 'clock_in';
+                    if (isOnShift) startGpsWatcher(); else stopGpsWatcher();
+                    updateShiftUi();
+                    showAlert(isOnShift ? 'Offline Clock-In started! GPS breadcrumbs are recording locally until signal returns.' : 'Shift paused offline.', 'warn');
+                }
+            };
+
+            window.sendSafetyCheckIn = async function () {
+                await sampleBattery();
+                const pos = await grabSingleGps();
+                if (pos) { lastLat = pos.lat; lastLng = pos.lng; lastAcc = pos.acc; }
+                try {
+                    const res = await fetch('/api/agent/shift', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({
+                            action: 'checkin',
+                            latitude: pos?.lat ?? undefined,
+                            longitude: pos?.lng ?? undefined,
+                            accuracy: pos?.acc ?? undefined,
+                            battery_pct: lastBat ?? undefined,
+                            is_charging: isCharging,
+                            election_race: activeRace,
+                            source: 'WEB',
+                        }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok && d.success) {
+                        showAlert(d.message, 'ok');
+                    } else {
+                        showAlert(extractApiError(d, 'Check-in failed.'), 'err');
+                    }
+                } catch {
+                    if (pos) await recordGpsPoint(pos.lat, pos.lng, pos.acc, true);
+                    showAlert('Offline — Check-In GPS saved locally and will auto-sync on signal!', 'warn');
+                }
+            };
+
+            window.triggerAgentPanicSos = async function () {
+                const note = prompt('🚨 EMERGENCY PANIC SOS — Optional quick note (e.g. Thugs at PU 004, need security):', 'Urgent assistance needed at my Polling Unit');
+                if (note === null) return;
+                await sampleBattery();
+                const pos = await grabSingleGps();
+                if (pos) { lastLat = pos.lat; lastLng = pos.lng; lastAcc = pos.acc; }
+
+                if (!navigator.onLine) {
+                    showAlert('No mobile data! Opening Offline SMS with your exact Google Maps GPS right now...', 'warn');
+                    window.sendOfflineSmsGps('🚨 EMERGENCY PANIC SOS: ' + note);
+                    return;
+                }
+                try {
+                    const res = await fetch('/api/agent/panic-sos', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                        body: JSON.stringify({
+                            latitude: pos?.lat ?? undefined,
+                            longitude: pos?.lng ?? undefined,
+                            accuracy: pos?.acc ?? undefined,
+                            battery_pct: lastBat ?? undefined,
+                            note: note.trim() || 'EMERGENCY PANIC SOS',
+                            election_race: activeRace,
+                            source: 'WEB',
+                        }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    if (res.ok && d.success) {
+                        isOnShift = true;
+                        startGpsWatcher();
+                        updateShiftUi();
+                        showAlert(d.message, 'err');
+                    } else {
+                        throw new Error(d.error || 'Could not reach server');
+                    }
+                } catch {
+                    window.sendOfflineSmsGps('🚨 EMERGENCY PANIC SOS: ' + note);
+                }
+            };
+
+            window.sendOfflineSmsGps = async function (prefixMsg) {
+                await sampleBattery();
+                const pos = await grabSingleGps();
+                const lat = pos?.lat ?? lastLat;
+                const lng = pos?.lng ?? lastLng;
+                const tag = activeRace === 'OHANIVO_REPS' ? 'OHA-GPS' : 'EBN-GPS';
+                const mapLink = (lat != null && lng != null)
+                    ? `https://maps.google.com/?q=${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`
+                    : 'GPS_ACQUIRING';
+                const batStr = lastBat != null ? `BAT:${lastBat}%` : '';
+                const head = prefixMsg ? `${prefixMsg} | ` : '';
+                const body = `${head}${tag}|${AGENT_CODE}|${batStr}|${mapLink}`;
+                window.location.href = `sms:?&body=${encodeURIComponent(body)}`;
+            };
+
+            sampleBattery();
+            updateShiftUi();
+            if (isOnShift) startGpsWatcher();
 
             updateNetworkUi();
             refreshOutboxBadges();
             window.selectRace(activeRace);
             window.selectTab('ec8a');
-            if (navigator.onLine) window.syncOfflineOutbox(false);
+            if (navigator.onLine) {
+                window.syncOfflineOutbox(false);
+                flushQueuedGpsPings();
+            }
         })();
     </script>
 </body>

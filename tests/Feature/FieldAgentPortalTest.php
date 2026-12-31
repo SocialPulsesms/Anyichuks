@@ -400,3 +400,173 @@ test('ultra-lite 2G agent portal has zero external CDNs, caches offline PWA asse
         @unlink(public_path(ltrim($sheetPath, '/')));
     }
 });
+
+test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, panic SOS, instant revocation, APK download, and executive sidebar work end-to-end', function () {
+    // 1. Create active agent via War Room
+    $warRoom = $this->withSession(['war_room_logged_in' => true]);
+    $created = $warRoom->postJson('/api/admin/agents', [
+        'name' => 'Android Field Tracker',
+        'phone' => '0803 777 8888',
+        'pin' => '654321',
+        'allowed_races' => 'BOTH',
+        'assigned_lga' => 'Ohaozara',
+        'assigned_ward' => 'Uburu',
+        'assigned_polling_unit' => 'PU 004 Central Square',
+    ])->assertStatus(201)->json('agent');
+
+    $this->flushSession();
+
+    // 2. Unauthenticated callers are rejected from all GPS & Admin Live Map endpoints
+    $this->postJson('/api/agent/shift', ['action' => 'clock_in'])->assertStatus(401);
+    $this->postJson('/api/agent/location-pings', ['latitude' => 6.05, 'longitude' => 7.77])->assertStatus(401);
+    $this->postJson('/api/agent/panic-sos', [])->assertStatus(401);
+    $this->getJson('/api/admin/agents/live-map')->assertStatus(403);
+    $this->getJson("/api/admin/agents/{$created['id']}/trail")->assertStatus(403);
+    $this->postJson("/api/admin/agents/{$created['id']}/clear-sos")->assertStatus(403);
+
+    // 3. Mobile login issues Bearer token and NEVER leaks pin_hash or api_token_hash
+    $this->postJson('/api/agent/mobile-login', ['phone' => '+2348037778888', 'pin' => '000000'])->assertStatus(422);
+    $login = $this->postJson('/api/agent/mobile-login', [
+        'phone' => '+2348037778888',
+        'pin' => '654321',
+    ])->assertStatus(200)->assertJsonPath('success', true);
+
+    $token = (string) $login->json('token');
+    expect($token)->toStartWith('agt_');
+    expect($login->json('agent'))->not->toHaveKey('pin_hash');
+    expect($login->json('agent'))->not->toHaveKey('api_token_hash');
+
+    $this->flushSession();
+    $bearer = ['Authorization' => 'Bearer ' . $token];
+
+    // 4. First clock-in requires explicit safety tracking consent
+    $this->postJson('/api/agent/shift', ['action' => 'clock_in'], $bearer)->assertStatus(422);
+    $this->postJson('/api/agent/shift', [
+        'action' => 'clock_in',
+        'consent_accepted' => true,
+        'latitude' => 6.0512,
+        'longitude' => 7.7715,
+        'accuracy' => 15,
+        'battery_pct' => 84,
+        'is_charging' => false,
+        'source' => 'ANDROID_APK',
+    ], $bearer)->assertStatus(200)->assertJsonPath('is_on_shift', true);
+
+    // 5. Offline batch ping sync is strictly idempotent and prevents stale batches from rewinding live marker
+    $nowIso = now()->toIso8601String();
+    $olderIso = now()->subMinutes(45)->toIso8601String();
+    $batch = [
+        'pings' => [
+            [
+                'client_ping_id' => 'apk_ping_newer_01',
+                'latitude' => 6.0620,
+                'longitude' => 7.7820,
+                'accuracy' => 12,
+                'battery_pct' => 18,
+                'is_charging' => false,
+                'source' => 'ANDROID_APK',
+                'recorded_at' => $nowIso,
+            ],
+            [
+                'client_ping_id' => 'apk_ping_older_01',
+                'latitude' => 6.0100,
+                'longitude' => 7.7100,
+                'accuracy' => 25,
+                'battery_pct' => 45,
+                'is_charging' => false,
+                'source' => 'ANDROID_APK',
+                'recorded_at' => $olderIso,
+            ],
+        ],
+    ];
+    $this->postJson('/api/agent/location-pings', $batch, $bearer)
+        ->assertStatus(200)
+        ->assertJsonPath('saved', 2)
+        ->assertJsonPath('duplicates', 0);
+
+    // Replay exact same batch -> 0 saved, 2 duplicates!
+    $this->postJson('/api/agent/location-pings', $batch, $bearer)
+        ->assertStatus(200)
+        ->assertJsonPath('saved', 0)
+        ->assertJsonPath('duplicates', 2);
+
+    // Sending a late older ping does NOT rewind last_lat backwards from 6.0620 to 5.9999
+    $this->postJson('/api/agent/location-pings', [
+        'client_ping_id' => 'apk_ping_stale_02',
+        'latitude' => 5.9999,
+        'longitude' => 7.5555,
+        'battery_pct' => 90,
+        'source' => 'ANDROID_APK',
+        'recorded_at' => now()->subHours(2)->toIso8601String(),
+    ], $bearer)->assertStatus(200)->assertJsonPath('saved', 1);
+
+    $freshAgent = FieldAgent::find($created['id']);
+    expect(round((float) $freshAgent->last_lat, 4))->toBe(6.062);
+    expect($freshAgent->last_battery)->toBe(18);
+
+    // 6. Panic SOS sets sos_active = true and creates CRITICAL ElectionIncident
+    $this->postJson('/api/agent/panic-sos', [
+        'latitude' => 6.0625,
+        'longitude' => 7.7825,
+        'battery_pct' => 17,
+        'note' => 'Ballot box harassment at PU 004',
+        'source' => 'ANDROID_APK',
+    ], $bearer)->assertStatus(201)->assertJsonPath('success', true);
+    expect(ElectionIncident::where('incident_type', '🚨 AGENT PANIC SOS')->count())->toBe(1);
+
+    // 7. War Room Live Map & Trail APIs return accurate SOS + Low Battery status and Clear SOS works
+    $map = $this->withSession(['war_room_logged_in' => true])
+        ->getJson('/api/admin/agents/live-map?race=OHANIVO_REPS')
+        ->assertStatus(200);
+    expect($map->json('summary.sos'))->toBe(1);
+    expect($map->json('summary.low_battery'))->toBe(1);
+    expect($map->json('agents.0.status'))->toBe('SOS');
+
+    $trail = $this->withSession(['war_room_logged_in' => true])
+        ->getJson("/api/admin/agents/{$created['id']}/trail")
+        ->assertStatus(200);
+    expect(count($trail->json('pings')))->toBeGreaterThanOrEqual(4);
+
+    $this->withSession(['war_room_logged_in' => true])
+        ->postJson("/api/admin/agents/{$created['id']}/clear-sos")
+        ->assertStatus(200);
+    expect(FieldAgent::find($created['id'])->sos_active)->toBeFalse();
+
+    // 8. Instant Suspension revokes mobile Bearer token immediately (401 on next ping!)
+    $this->withSession(['war_room_logged_in' => true])
+        ->postJson("/api/admin/agents/{$created['id']}/toggle-active")
+        ->assertStatus(200)->assertJsonPath('is_active', false);
+
+    $this->flushSession();
+    $this->postJson('/api/agent/location-pings', [
+        'latitude' => 6.07,
+        'longitude' => 7.79,
+    ], $bearer)->assertStatus(401);
+
+    // Suspended agent also cannot re-login via mobile-login (403)
+    $this->postJson('/api/agent/mobile-login', [
+        'phone' => '08037778888',
+        'pin' => '654321',
+    ])->assertStatus(403);
+
+    // 9. Signed Android APK is served at /download/agent-apk
+    $apkResp = $this->get('/download/agent-apk')->assertStatus(200);
+    expect($apkResp->headers->get('Content-Type'))->toContain('application/vnd.android.package-archive');
+
+    // 10. Executive Left Sidebar renders across ALL Admin panels
+    $adminSession = ['war_room_logged_in' => true, 'admin_logged_in' => true];
+    foreach ([
+        '/admin/war-room',
+        '/admin/ohanivo-war-room',
+        '/contacts-dashboard',
+        '/admin/media-intelligence',
+        '/admin/media-intelligence/health',
+        '/admin/system-health',
+    ] as $adminPath) {
+        $this->withSession($adminSession)
+            ->get($adminPath)
+            ->assertStatus(200)
+            ->assertSee('id="exec-admin-sidebar"', false)
+            ->assertSee('/download/agent-apk', false);
+    }
+});

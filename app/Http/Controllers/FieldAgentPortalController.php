@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AgentFieldReport;
+use App\Models\AgentLocationPing;
 use App\Models\CommunityPost;
 use App\Models\ElectionIncident;
 use App\Models\ElectionResult;
@@ -44,13 +45,35 @@ class FieldAgentPortalController extends Controller
     private const ALLOWED_SEVERITIES = ['NORMAL', 'HIGH', 'CRITICAL'];
 
     /**
-     * Resolve the currently authenticated & ACTIVE field agent.
+     * Resolve the currently authenticated & ACTIVE field agent via EITHER:
+     *   1) Web browser session (`field_agent_id`), OR
+     *   2) Native Android/iOS app `Authorization: Bearer <token>` header.
      * Immediately revokes session if the agent has been suspended or deleted.
      */
-    public static function resolveActiveAgent(): ?FieldAgent
+    public static function resolveActiveAgent(?Request $request = null): ?FieldAgent
     {
+        if (!Schema::hasTable('field_agents')) {
+            return null;
+        }
+
+        // 1. Check Bearer token from Native Android / iOS Agent App first
+        $req = $request ?? request();
+        $authHeader = $req ? trim((string) $req->header('Authorization', '')) : '';
+        if (stripos($authHeader, 'Bearer ') === 0) {
+            $rawToken = trim(substr($authHeader, 7));
+            if (strlen($rawToken) >= 24 && Schema::hasColumn('field_agents', 'api_token_hash')) {
+                $hash = hash('sha256', $rawToken);
+                $agent = FieldAgent::where('api_token_hash', $hash)->first();
+                if ($agent && $agent->is_active) {
+                    return $agent;
+                }
+                return null;
+            }
+        }
+
+        // 2. Fallback to Web Browser Session
         $agentId = session('field_agent_id');
-        if (!$agentId || !Schema::hasTable('field_agents')) {
+        if (!$agentId) {
             return null;
         }
         $agent = FieldAgent::find($agentId);
@@ -865,6 +888,10 @@ class FieldAgentPortalController extends Controller
             return response()->json(['error' => 'Agent not found.'], 404);
         }
         $agent->is_active = !$agent->is_active;
+        if (!$agent->is_active && Schema::hasColumn('field_agents', 'api_token_hash')) {
+            $agent->api_token_hash = null;
+            $agent->is_on_shift = false;
+        }
         $agent->save();
 
         return response()->json([
@@ -888,6 +915,9 @@ class FieldAgentPortalController extends Controller
 
         $plainPin = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
         $agent->pin_hash = Hash::make($plainPin);
+        if (Schema::hasColumn('field_agents', 'api_token_hash')) {
+            $agent->api_token_hash = null;
+        }
         $agent->save();
 
         $loginUrl = url('/agent-login');
@@ -1077,6 +1107,529 @@ class FieldAgentPortalController extends Controller
         }
 
         return response()->json(['success' => true, 'deleted_id' => $id]);
+    }
+
+    // =========================================================================
+    // NATIVE ANDROID / iOS MOBILE AUTH + LIVE & OFFLINE GPS SHIFT TRACKING
+    // =========================================================================
+
+    public function mobileLogin(Request $request)
+    {
+        $validated = $request->validate([
+            'phone' => 'required|string|min:7|max:40',
+            'pin'   => 'required|string|regex:/^\d{6}$/',
+        ]);
+
+        if (!Schema::hasTable('field_agents')) {
+            return response()->json(['success' => false, 'error' => 'Agent portal initializing.'], 503);
+        }
+
+        $normalized = FieldAgent::normalizePhone($validated['phone']);
+        $agent = FieldAgent::where('phone_normalized', $normalized)->first();
+
+        if (!$agent || !Hash::check($validated['pin'], $agent->pin_hash)) {
+            return response()->json([
+                'success' => false,
+                'error'   => 'Invalid phone number or 6-digit Agent PIN.',
+            ], 422);
+        }
+
+        if (!$agent->is_active) {
+            return response()->json([
+                'success' => false,
+                'error'   => 'Your Field Agent access has been suspended by the Situation Room Admin.',
+            ], 403);
+        }
+
+        $plainToken = 'agt_' . bin2hex(random_bytes(28));
+        $agent->forceFill([
+            'api_token_hash' => hash('sha256', $plainToken),
+            'last_login_at'  => now(),
+        ])->save();
+
+        // Also seed web session if called from an in-app WebView
+        session(['field_agent_id' => $agent->id]);
+
+        return response()->json([
+            'success' => true,
+            'token'   => $plainToken,
+            'agent'   => [
+                'id'                    => $agent->id,
+                'agent_code'            => $agent->agent_code,
+                'name'                  => $agent->name,
+                'phone'                 => $agent->phone,
+                'allowed_races'         => $agent->allowed_races,
+                'assigned_lga'          => $agent->assigned_lga,
+                'assigned_ward'         => $agent->assigned_ward,
+                'assigned_polling_unit' => $agent->assigned_polling_unit,
+                'is_on_shift'           => (bool) $agent->is_on_shift,
+                'sos_active'            => (bool) $agent->sos_active,
+            ],
+        ]);
+    }
+
+    public function updateShift(Request $request)
+    {
+        $agent = self::resolveActiveAgent($request);
+        if (!$agent) {
+            return response()->json(['error' => 'Unauthorized or suspended.'], 401);
+        }
+
+        $validated = $request->validate([
+            'action'           => 'required|string|in:clock_in,clock_out,checkin',
+            'consent_accepted' => 'nullable|boolean',
+            'latitude'         => 'nullable|numeric|between:-90,90',
+            'longitude'        => 'nullable|numeric|between:-180,180',
+            'accuracy'         => 'nullable|integer|min:0|max:50000',
+            'battery_pct'      => 'nullable|integer|min:0|max:100',
+            'is_charging'      => 'nullable|boolean',
+            'election_race'    => 'nullable|string|in:OHANIVO_REPS,EBONYI_GOV',
+            'source'           => 'nullable|string|in:WEB,ANDROID_APK,IOS_APP',
+        ]);
+
+        $action = $validated['action'];
+        $now = now();
+
+        if ($action === 'clock_in') {
+            if (empty($validated['consent_accepted']) && !$agent->shift_consent_at) {
+                return response()->json([
+                    'error' => 'Please confirm safety & shift location tracking consent before clocking in.',
+                ], 422);
+            }
+            $agent->is_on_shift = true;
+            $agent->shift_consent_at = $agent->shift_consent_at ?? $now;
+            $agent->shift_started_at = $now;
+            $agent->last_checkin_at = $now;
+            $agent->gps_status = 'ACTIVE';
+        } elseif ($action === 'clock_out') {
+            $agent->is_on_shift = false;
+            $agent->gps_status = 'OFF_SHIFT';
+        } else {
+            // Safety Check-In ("I'm Safe")
+            $agent->last_checkin_at = $now;
+            if ($agent->is_on_shift) {
+                $agent->gps_status = 'ACTIVE';
+            }
+        }
+
+        $agent->last_seen_at = $now;
+        if (isset($validated['battery_pct'])) {
+            $agent->last_battery = (int) $validated['battery_pct'];
+        }
+        if (array_key_exists('is_charging', $validated) && $validated['is_charging'] !== null) {
+            $agent->is_charging = (bool) $validated['is_charging'];
+        }
+
+        if (isset($validated['latitude'], $validated['longitude'])) {
+            $agent->last_lat = (float) $validated['latitude'];
+            $agent->last_lng = (float) $validated['longitude'];
+            if (isset($validated['accuracy'])) {
+                $agent->last_accuracy = (int) $validated['accuracy'];
+            }
+
+            if (Schema::hasTable('agent_location_pings')) {
+                AgentLocationPing::create([
+                    'field_agent_id' => $agent->id,
+                    'election_race'  => $validated['election_race'] ?? ($agent->allowed_races === FieldAgent::RACE_OHANIVO_REPS ? 'OHANIVO_REPS' : 'EBONYI_GOV'),
+                    'client_ping_id' => 'sh_' . $action . '_' . Str::uuid(),
+                    'latitude'       => (float) $validated['latitude'],
+                    'longitude'      => (float) $validated['longitude'],
+                    'accuracy'       => isset($validated['accuracy']) ? (int) $validated['accuracy'] : null,
+                    'battery_pct'    => isset($validated['battery_pct']) ? (int) $validated['battery_pct'] : null,
+                    'is_charging'    => (bool) ($validated['is_charging'] ?? false),
+                    'is_sos'         => false,
+                    'source'         => $validated['source'] ?? 'WEB',
+                    'recorded_at'    => $now,
+                    'created_at'     => $now,
+                ]);
+            }
+        }
+
+        $agent->save();
+
+        return response()->json([
+            'success'         => true,
+            'is_on_shift'     => (bool) $agent->is_on_shift,
+            'last_checkin_at' => $agent->last_checkin_at?->toIso8601String(),
+            'message'         => $action === 'clock_in'
+                ? 'Shift started! Live safety & GPS tracking is now ON.'
+                : ($action === 'clock_out'
+                    ? 'Shift ended. Background location tracking paused cleanly.'
+                    : 'Safety check-in recorded! War Room knows you are safe.'),
+        ]);
+    }
+
+    public function storeLocationPings(Request $request)
+    {
+        $agent = self::resolveActiveAgent($request);
+        if (!$agent) {
+            return response()->json(['error' => 'Unauthorized or suspended.'], 401);
+        }
+
+        // Accept either a batch `pings: [...]` (offline sync) OR a single top-level ping object
+        $rawPings = $request->input('pings');
+        if (!is_array($rawPings)) {
+            $rawPings = [[
+                'client_ping_id' => $request->input('client_ping_id'),
+                'latitude'       => $request->input('latitude'),
+                'longitude'      => $request->input('longitude'),
+                'accuracy'       => $request->input('accuracy'),
+                'battery_pct'    => $request->input('battery_pct'),
+                'is_charging'    => $request->input('is_charging'),
+                'is_sos'         => $request->input('is_sos'),
+                'recorded_at'    => $request->input('recorded_at'),
+                'election_race'  => $request->input('election_race'),
+                'source'         => $request->input('source'),
+            ]];
+        }
+
+        if (count($rawPings) === 0 || count($rawPings) > 100) {
+            return response()->json(['error' => 'Send between 1 and 100 location pings per batch.'], 422);
+        }
+
+        $saved = 0;
+        $duplicates = 0;
+        $latestPing = null;
+        $existingLatestRecordedAt = AgentLocationPing::where('field_agent_id', $agent->id)->max('recorded_at');
+        $existingLatestCarbon = $existingLatestRecordedAt ? \Illuminate\Support\Carbon::parse($existingLatestRecordedAt) : null;
+
+        DB::transaction(function () use ($agent, $rawPings, $existingLatestCarbon, &$saved, &$duplicates, &$latestPing) {
+            foreach ($rawPings as $p) {
+                if (!is_array($p) || !isset($p['latitude'], $p['longitude']) || !is_numeric($p['latitude']) || !is_numeric($p['longitude'])) {
+                    continue;
+                }
+                $lat = (float) $p['latitude'];
+                $lng = (float) $p['longitude'];
+                if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+                    continue;
+                }
+
+                $clientPingId = isset($p['client_ping_id']) ? mb_substr(trim((string) $p['client_ping_id']), 0, 64) : null;
+                if ($clientPingId === '') {
+                    $clientPingId = null;
+                }
+
+                $recordedAt = now();
+                if (!empty($p['recorded_at'])) {
+                    try {
+                        $parsed = \Illuminate\Support\Carbon::parse($p['recorded_at']);
+                        if ($parsed->greaterThan(now()->subDays(7)) && $parsed->lessThan(now()->addMinutes(15))) {
+                            $recordedAt = $parsed;
+                        }
+                    } catch (\Throwable) {
+                        $recordedAt = now();
+                    }
+                }
+
+                $acc = isset($p['accuracy']) && is_numeric($p['accuracy']) ? max(0, min(50000, (int) $p['accuracy'])) : null;
+                $bat = isset($p['battery_pct']) && is_numeric($p['battery_pct']) ? max(0, min(100, (int) $p['battery_pct'])) : null;
+                $chg = (bool) ($p['is_charging'] ?? false);
+                $sos = (bool) ($p['is_sos'] ?? false);
+                $src = in_array(strtoupper((string) ($p['source'] ?? 'WEB')), ['WEB', 'ANDROID_APK', 'IOS_APP'], true)
+                    ? strtoupper((string) $p['source'])
+                    : 'WEB';
+                $race = isset($p['election_race']) && in_array($p['election_race'], ['OHANIVO_REPS', 'EBONYI_GOV'], true)
+                    ? $p['election_race']
+                    : ($agent->allowed_races === FieldAgent::RACE_OHANIVO_REPS ? 'OHANIVO_REPS' : 'EBONYI_GOV');
+
+                // Atomic concurrency-safe insert (never throws on parallel 2G retries with same client_ping_id)
+                $inserted = DB::table('agent_location_pings')->insertOrIgnore([
+                    'field_agent_id' => $agent->id,
+                    'election_race'  => $race,
+                    'client_ping_id' => $clientPingId,
+                    'latitude'       => $lat,
+                    'longitude'      => $lng,
+                    'accuracy'       => $acc,
+                    'battery_pct'    => $bat,
+                    'is_charging'    => $chg,
+                    'is_sos'         => $sos,
+                    'source'         => $src,
+                    'recorded_at'    => $recordedAt,
+                    'created_at'     => now(),
+                ]);
+
+                if ($inserted === 0) {
+                    $duplicates++;
+                    continue;
+                }
+
+                $saved++;
+                if (!$latestPing || $recordedAt->greaterThanOrEqualTo($latestPing['recorded_at'])) {
+                    $latestPing = [
+                        'latitude'    => $lat,
+                        'longitude'   => $lng,
+                        'accuracy'    => $acc,
+                        'battery_pct' => $bat,
+                        'is_charging' => $chg,
+                        'recorded_at' => $recordedAt,
+                    ];
+                }
+            }
+
+            if ($latestPing) {
+                // Only advance live marker if this batch's newest ping is >= previously stored latest ping (prevents stale offline batch rewinding live position)
+                if (!$existingLatestCarbon || $latestPing['recorded_at']->greaterThanOrEqualTo($existingLatestCarbon)) {
+                    $agent->last_lat = $latestPing['latitude'];
+                    $agent->last_lng = $latestPing['longitude'];
+                    if ($latestPing['accuracy'] !== null) {
+                        $agent->last_accuracy = $latestPing['accuracy'];
+                    }
+                    if ($latestPing['battery_pct'] !== null) {
+                        $agent->last_battery = $latestPing['battery_pct'];
+                    }
+                    $agent->is_charging = $latestPing['is_charging'];
+                }
+                $agent->gps_status = $agent->is_on_shift ? 'ACTIVE' : 'ONLINE';
+                $agent->last_seen_at = now();
+                $agent->save();
+            }
+        });
+
+        return response()->json([
+            'success'    => true,
+            'saved'      => $saved,
+            'duplicates' => $duplicates,
+        ]);
+    }
+
+    public function triggerPanicSos(Request $request)
+    {
+        $agent = self::resolveActiveAgent($request);
+        if (!$agent) {
+            return response()->json(['error' => 'Unauthorized or suspended.'], 401);
+        }
+
+        $validated = $request->validate([
+            'latitude'      => 'nullable|numeric|between:-90,90',
+            'longitude'     => 'nullable|numeric|between:-180,180',
+            'accuracy'      => 'nullable|integer|min:0|max:50000',
+            'battery_pct'   => 'nullable|integer|min:0|max:100',
+            'note'          => 'nullable|string|max:300',
+            'election_race' => 'nullable|string|in:OHANIVO_REPS,EBONYI_GOV',
+            'source'        => 'nullable|string|in:WEB,ANDROID_APK,IOS_APP',
+        ]);
+
+        $now = now();
+        $race = $validated['election_race']
+            ?? ($agent->allowed_races === FieldAgent::RACE_OHANIVO_REPS ? 'OHANIVO_REPS' : 'EBONYI_GOV');
+        $note = trim((string) ($validated['note'] ?? 'EMERGENCY PANIC SOS TRIGGERED BY FIELD AGENT'));
+        if ($note === '') {
+            $note = 'EMERGENCY PANIC SOS TRIGGERED BY FIELD AGENT';
+        }
+
+        DB::transaction(function () use ($agent, $validated, $race, $note, $now, $request) {
+            $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : $agent->last_lat;
+            $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : $agent->last_lng;
+
+            $agent->sos_active = true;
+            $agent->sos_triggered_at = $now;
+            $agent->sos_note = $note;
+            $agent->is_on_shift = true;
+            $agent->gps_status = 'SOS';
+            $agent->last_seen_at = $now;
+            if ($lat !== null && $lng !== null) {
+                $agent->last_lat = $lat;
+                $agent->last_lng = $lng;
+            }
+            if (isset($validated['battery_pct'])) {
+                $agent->last_battery = (int) $validated['battery_pct'];
+            }
+            $agent->save();
+
+            if ($lat !== null && $lng !== null && Schema::hasTable('agent_location_pings')) {
+                AgentLocationPing::create([
+                    'field_agent_id' => $agent->id,
+                    'election_race'  => $race,
+                    'client_ping_id' => 'sos_' . Str::uuid(),
+                    'latitude'       => $lat,
+                    'longitude'      => $lng,
+                    'accuracy'       => isset($validated['accuracy']) ? (int) $validated['accuracy'] : null,
+                    'battery_pct'    => isset($validated['battery_pct']) ? (int) $validated['battery_pct'] : $agent->last_battery,
+                    'is_charging'    => (bool) $agent->is_charging,
+                    'is_sos'         => true,
+                    'source'         => $validated['source'] ?? 'WEB',
+                    'recorded_at'    => $now,
+                    'created_at'     => $now,
+                ]);
+            }
+
+            if (Schema::hasTable('election_incidents')) {
+                ElectionIncident::create([
+                    'reporter_name'  => $agent->name . ' (' . $agent->agent_code . ')',
+                    'reporter_phone' => $agent->phone,
+                    'lga'            => $agent->assigned_lga ?: 'Ebonyi',
+                    'ward'           => $agent->assigned_ward,
+                    'polling_unit'   => $agent->assigned_polling_unit,
+                    'incident_type'  => '🚨 AGENT PANIC SOS',
+                    'severity'       => 'CRITICAL',
+                    'description'    => $note . ($lat !== null && $lng !== null ? " | GPS: https://maps.google.com/?q={$lat},{$lng}" : ''),
+                    'latitude'       => $lat,
+                    'longitude'      => $lng,
+                    'status'         => 'OPEN',
+                    'ip_hash'        => hash('sha256', (string) config('app.key') . '|' . ($request->ip() ?? '0.0.0.0')),
+                ]);
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => '🚨 EMERGENCY PANIC SOS SENT! Situation Room has your exact GPS and is dispatching help immediately.',
+        ], 201);
+    }
+
+    public function adminLiveMap(Request $request)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        if (!Schema::hasTable('field_agents')) {
+            return response()->json(['success' => true, 'summary' => ['total' => 0, 'on_shift' => 0, 'online' => 0, 'low_battery' => 0, 'sos' => 0, 'silent' => 0], 'agents' => []]);
+        }
+
+        $race = strtoupper(trim((string) $request->query('race', 'ALL')));
+        $q = FieldAgent::where('is_active', true)->orderByDesc('sos_active')->orderByDesc('is_on_shift')->orderByDesc('last_seen_at');
+        if (in_array($race, ['OHANIVO_REPS', 'EBONYI_GOV'], true)) {
+            $q->whereIn('allowed_races', ['BOTH', $race]);
+        }
+
+        $now = now();
+        $summary = ['total' => 0, 'on_shift' => 0, 'online' => 0, 'low_battery' => 0, 'sos' => 0, 'silent' => 0];
+
+        $agents = $q->take(500)->get()->map(function (FieldAgent $a) use ($now, &$summary) {
+            $summary['total']++;
+            $minsAgo = $a->last_seen_at ? (int) $a->last_seen_at->diffInMinutes($now) : null;
+            $isOnline = $minsAgo !== null && $minsAgo <= 12;
+            $isSilent = $a->is_on_shift && ($minsAgo === null || $minsAgo >= 30);
+            $isLowBat = $a->last_battery !== null && $a->last_battery <= 20;
+
+            if ($a->is_on_shift) {
+                $summary['on_shift']++;
+            }
+            if ($isOnline) {
+                $summary['online']++;
+            }
+            if ($isLowBat) {
+                $summary['low_battery']++;
+            }
+            if ($a->sos_active) {
+                $summary['sos']++;
+            }
+            if ($isSilent) {
+                $summary['silent']++;
+            }
+
+            $status = 'OFF_SHIFT';
+            if ($a->sos_active) {
+                $status = 'SOS';
+            } elseif ($isSilent) {
+                $status = 'SILENT';
+            } elseif ($a->is_on_shift && $isLowBat) {
+                $status = 'LOW_BATTERY';
+            } elseif ($a->is_on_shift && $isOnline) {
+                $status = 'ONLINE';
+            } elseif ($a->is_on_shift) {
+                $status = 'OFFLINE';
+            }
+
+            return [
+                'id'                    => $a->id,
+                'agent_code'            => $a->agent_code,
+                'name'                  => $a->name,
+                'phone'                 => $a->phone,
+                'allowed_races'         => $a->allowed_races,
+                'assigned_lga'          => $a->assigned_lga,
+                'assigned_ward'         => $a->assigned_ward,
+                'assigned_polling_unit' => $a->assigned_polling_unit,
+                'is_on_shift'           => (bool) $a->is_on_shift,
+                'status'                => $status,
+                'lat'                   => $a->last_lat,
+                'lng'                   => $a->last_lng,
+                'accuracy'              => $a->last_accuracy,
+                'battery_pct'           => $a->last_battery,
+                'is_charging'           => (bool) $a->is_charging,
+                'sos_active'            => (bool) $a->sos_active,
+                'sos_note'              => $a->sos_note,
+                'sos_ago'               => $a->sos_triggered_at?->diffForHumans(),
+                'last_seen_ago'         => $a->last_seen_at?->diffForHumans() ?? 'No GPS ping yet',
+                'last_checkin_ago'      => $a->last_checkin_at?->diffForHumans() ?? 'No check-in yet',
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'summary' => $summary,
+            'agents'  => $agents,
+        ]);
+    }
+
+    public function adminAgentTrail(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $agent = FieldAgent::find($id);
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+
+        $pings = Schema::hasTable('agent_location_pings')
+            ? AgentLocationPing::where('field_agent_id', $agent->id)
+                ->orderByDesc('recorded_at')
+                ->take(120)
+                ->get()
+                ->reverse()
+                ->values()
+                ->map(fn (AgentLocationPing $p) => [
+                    'lat'         => $p->latitude,
+                    'lng'         => $p->longitude,
+                    'accuracy'    => $p->accuracy,
+                    'battery_pct' => $p->battery_pct,
+                    'is_sos'      => $p->is_sos,
+                    'source'      => $p->source,
+                    'time'        => $p->recorded_at?->format('g:i A') ?? '',
+                ])
+            : collect();
+
+        return response()->json([
+            'success' => true,
+            'agent'   => [
+                'id'         => $agent->id,
+                'name'       => $agent->name,
+                'agent_code' => $agent->agent_code,
+            ],
+            'pings'   => $pings,
+        ]);
+    }
+
+    public function adminClearAgentSos(int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $agent = FieldAgent::find($id);
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+        $agent->sos_active = false;
+        $agent->sos_note = null;
+        if ($agent->is_on_shift) {
+            $agent->gps_status = 'ACTIVE';
+        }
+        $agent->save();
+
+        return response()->json(['success' => true, 'message' => "SOS alert cleared for {$agent->name}."]);
+    }
+
+    public function downloadAndroidApk()
+    {
+        $apkPath = public_path('downloads/AnyichuksAgent.apk');
+        if (!is_file($apkPath)) {
+            return response()->json(['error' => 'Android APK build is being prepared. Please use /agent-login in your browser meanwhile.'], 404);
+        }
+
+        return response()->download($apkPath, 'AnyichuksAgent-FieldTracker.apk', [
+            'Content-Type' => 'application/vnd.android.package-archive',
+        ]);
     }
 
     private function cleanupDir(string $dir): void

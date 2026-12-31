@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Anyichuks Agent</string>
+	<key>CFBundleExecutable</key>
+	<string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.anyigaemeya.agent</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>AnyichuksAgent</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Anyichuks Field Agent uses your GPS location during active election shifts to display your safety check-ins and polling unit position to the Ebonyi PDP War Room.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Anyichuks Field Agent requires Always location access while you are clocked into an active election shift so your safety telemetry and Panic SOS coordinates keep syncing even when the screen is locked or offline.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Camera access is required to photograph Form EC8A result sheets and record election incident evidence.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Photo library access lets you upload Form EC8A photos and election evidence videos to the War Room.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+		<string>fetch</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
+	</dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+	</array>
+</dict>
+</plist>

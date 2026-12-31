@@ -17,22 +17,50 @@ class FieldAgent extends Model
         'phone',
         'phone_normalized',
         'pin_hash',
+        'api_token_hash',
         'allowed_races',
         'assigned_lga',
         'assigned_ward',
         'assigned_polling_unit',
         'role_title',
         'is_active',
+        'is_on_shift',
+        'shift_consent_at',
+        'shift_started_at',
+        'last_lat',
+        'last_lng',
+        'last_accuracy',
+        'last_battery',
+        'is_charging',
+        'gps_status',
+        'last_seen_at',
+        'last_checkin_at',
+        'sos_active',
+        'sos_triggered_at',
+        'sos_note',
         'last_login_at',
     ];
 
     protected $hidden = [
         'pin_hash',
+        'api_token_hash',
     ];
 
     protected $casts = [
-        'is_active' => 'boolean',
-        'last_login_at' => 'datetime',
+        'is_active'        => 'boolean',
+        'is_on_shift'      => 'boolean',
+        'is_charging'      => 'boolean',
+        'sos_active'       => 'boolean',
+        'last_lat'         => 'float',
+        'last_lng'         => 'float',
+        'last_accuracy'    => 'integer',
+        'last_battery'     => 'integer',
+        'shift_consent_at' => 'datetime',
+        'shift_started_at' => 'datetime',
+        'last_seen_at'     => 'datetime',
+        'last_checkin_at'  => 'datetime',
+        'sos_triggered_at' => 'datetime',
+        'last_login_at'    => 'datetime',
     ];
 
     public static function normalizePhone(string $raw): string
@@ -57,5 +85,10 @@ class FieldAgent extends Model
     public function fieldReports(): HasMany
     {
         return $this->hasMany(AgentFieldReport::class, 'field_agent_id');
+    }
+
+    public function locationPings(): HasMany
+    {
+        return $this->hasMany(AgentLocationPing::class, 'field_agent_id');
     }
 }

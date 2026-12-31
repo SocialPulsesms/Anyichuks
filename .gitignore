@@ -5,6 +5,13 @@
 /storage/pail
 /storage/app/tmp_chunks
 /storage/*.key
+/storage/app/*.jks
+/storage/app/*.keystore
+/storage/app/*.pass
+*.jks
+*.keystore
+mobile/AnyichuksAgentAndroid/build/
+mobile/AnyichuksAgentIOS/build/
 /vendor
 .env
 .env.backup

@@ -24,6 +24,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <style>
         html, body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -45,7 +47,8 @@
         ::-webkit-scrollbar-thumb { background: rgba(34, 229, 122, 0.35); border-radius: 99px; }
     </style>
 </head>
-<body class="antialiased min-h-screen flex flex-col">
+<body class="has-admin-sidebar antialiased min-h-screen flex flex-col">
+    @include('partials.admin-sidebar')
 
     <!-- Subtle Executive Ambient Glow -->
     <div class="fixed inset-0 pointer-events-none z-0"
@@ -613,6 +616,64 @@
                 </div>
             </section>
         </div>
+
+        <!-- =================================================================== -->
+        <!-- LIVE FIELD AGENT GPS TRACKING & SAFETY MAP (ONLINE + OFFLINE SYNC)  -->
+        <!-- =================================================================== -->
+        <section id="live-agent-map-section" class="panel-card rounded-3xl overflow-hidden border border-[#22E57A]/30">
+            <div class="px-5 py-4 border-b border-white/10 bg-[#051F15]/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md bg-[#22E57A]/20 border border-[#22E57A]/40 text-[10px] font-black uppercase tracking-wider text-[#22E57A]">Live Telemetry</span>
+                        <h2 class="text-sm sm:text-base font-extrabold text-white">🗺️ Live Field Agent GPS Tracker &amp; Safety Map</h2>
+                    </div>
+                    <p class="text-[11px] text-zinc-300 mt-0.5">
+                        Tracks on-shift agents online &amp; offline (via Auto-Sync breadcrumbs), battery levels, Dead-Man's-Switch silence alerts (&gt;30m), and instant 🚨 Panic SOS locations.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-[11px] font-bold text-zinc-200 font-mono-num">
+                        🟢 On Shift: <span id="map-cnt-shift" class="text-[#22E57A]">0</span> •
+                        📡 Online: <span id="map-cnt-online" class="text-cyan-300">0</span> •
+                        🔋 Low Bat: <span id="map-cnt-lowbat" class="text-amber-300">0</span> •
+                        🚨 SOS: <span id="map-cnt-sos" class="text-rose-400">0</span>
+                    </span>
+                    <button type="button" onclick="window.loadLiveAgentMap(true)"
+                        class="px-3 py-1.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.16] border border-white/15 text-xs font-bold text-white cursor-pointer">
+                        ↻ Refresh Map
+                    </button>
+                    <a href="/download/agent-apk"
+                        class="px-3 py-1.5 rounded-xl bg-[#22E57A] hover:bg-[#1AD46E] text-[#04120B] text-xs font-extrabold">
+                        📲 Android APK
+                    </a>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12">
+                <!-- Interactive Leaflet Map -->
+                <div class="lg:col-span-8 relative min-h-[380px] sm:min-h-[440px] bg-[#06110D] border-b lg:border-b-0 lg:border-r border-white/10">
+                    <div id="war-room-agent-map" class="w-full h-[380px] sm:h-[440px] z-10"></div>
+                    <div class="absolute bottom-3 left-3 z-[400] px-3 py-1.5 rounded-xl bg-black/80 border border-white/15 text-[10px] font-bold text-zinc-200 flex items-center gap-3 backdrop-blur-md">
+                        <span>🟢 Online</span>
+                        <span>🟡 Offline / Low Bat</span>
+                        <span>🔴 SOS / Silent</span>
+                    </div>
+                </div>
+
+                <!-- Right: Live Agent Telemetry Roster & Breadcrumb Controls -->
+                <div class="lg:col-span-4 p-4 space-y-3 bg-[#06100C]/90">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-white">Field Roster Telemetry</span>
+                        <button type="button" onclick="window.clearMapTrail()" id="btn-clear-trail" class="hidden px-2 py-1 rounded-lg bg-white/10 text-[10px] font-bold text-amber-300 cursor-pointer">
+                            ✕ Clear Trail
+                        </button>
+                    </div>
+                    <div id="live-map-roster" class="space-y-2 max-h-[370px] overflow-y-auto pr-1">
+                        <div class="text-center py-8 text-xs text-zinc-400">Loading agent GPS telemetry...</div>
+                    </div>
+                </div>
+            </div>
+        </section>
 
         <!-- =================================================================== -->
         <!-- PRIVATE ACCREDITED AGENT VIDEOS, PHOTOS & FIELD REPORTS DESK        -->
@@ -2173,13 +2234,174 @@
                 if (res.ok) await window.loadAgentsList();
             };
 
+            // =================================================================
+            // LIVE FIELD AGENT GPS TRACKER & LEAFLET MAP + BREADCRUMB TRAILS
+            // =================================================================
+            let agentLeafletMap = null;
+            let agentMarkersLayer = null;
+            let agentTrailLayer = null;
+
+            function ensureAgentMap() {
+                if (agentLeafletMap || typeof L === 'undefined') return agentLeafletMap;
+                const el = document.getElementById('war-room-agent-map');
+                if (!el) return null;
+                const center = IS_OHANIVO ? [6.048, 7.775] : [6.2649, 8.1137];
+                const zoom = IS_OHANIVO ? 11 : 10;
+                agentLeafletMap = L.map(el, { zoomControl: true }).setView(center, zoom);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; OpenStreetMap &copy; CARTO',
+                    maxZoom: 19,
+                }).addTo(agentLeafletMap);
+                agentMarkersLayer = L.layerGroup().addTo(agentLeafletMap);
+                agentTrailLayer = L.layerGroup().addTo(agentLeafletMap);
+                return agentLeafletMap;
+            }
+
+            window.clearMapTrail = function () {
+                if (agentTrailLayer) agentTrailLayer.clearLayers();
+                document.getElementById('btn-clear-trail')?.classList.add('hidden');
+            };
+
+            window.focusAgentAndTrail = async function (agentId, lat, lng) {
+                const map = ensureAgentMap();
+                if (map && lat != null && lng != null) {
+                    map.setView([lat, lng], 15, { animate: true });
+                }
+                try {
+                    const res = await fetch(`/api/admin/agents/${agentId}/trail`, { headers: { Accept: 'application/json' } });
+                    if (!res.ok) return;
+                    const d = await res.json();
+                    if (!d.success || !agentTrailLayer) return;
+                    agentTrailLayer.clearLayers();
+                    const pts = (d.pings || []).map((p) => [p.lat, p.lng]);
+                    if (pts.length >= 2) {
+                        L.polyline(pts, { color: '#22E57A', weight: 3, opacity: 0.85, dashArray: '6, 6' }).addTo(agentTrailLayer);
+                        map?.fitBounds(L.latLngBounds(pts).pad(0.25));
+                    }
+                    (d.pings || []).forEach((p) => {
+                        L.circleMarker([p.lat, p.lng], {
+                            radius: p.is_sos ? 7 : 4,
+                            color: p.is_sos ? '#F43F5E' : '#22E57A',
+                            fillOpacity: 0.9,
+                        }).bindPopup(`<strong>${esc(d.agent?.name)}</strong><br>${esc(p.time)} • Bat: ${p.battery_pct ?? '--'}% (${esc(p.source)})`).addTo(agentTrailLayer);
+                    });
+                    document.getElementById('btn-clear-trail')?.classList.remove('hidden');
+                } catch {}
+            };
+
+            window.clearAgentSosAlert = async function (agentId) {
+                if (!confirm('Mark this Panic SOS as acknowledged/resolved?')) return;
+                const res = await fetch(`/api/admin/agents/${agentId}/clear-sos`, {
+                    method: 'POST',
+                    headers: { 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                if (res.ok) await window.loadLiveAgentMap(false);
+            };
+
+            window.loadLiveAgentMap = async function (fitToPins = false) {
+                const map = ensureAgentMap();
+                const rosterEl = document.getElementById('live-map-roster');
+                try {
+                    const res = await fetch(`/api/admin/agents/live-map?race=${encodeURIComponent(RACE)}`, {
+                        headers: { Accept: 'application/json' },
+                    });
+                    if (res.status === 403) return;
+                    const d = await res.json();
+                    if (!d.success) return;
+
+                    const s = d.summary || {};
+                    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = fmt(v || 0); };
+                    setTxt('map-cnt-shift', s.on_shift);
+                    setTxt('map-cnt-online', s.online);
+                    setTxt('map-cnt-lowbat', s.low_battery);
+                    setTxt('map-cnt-sos', s.sos);
+
+                    const agents = d.agents || [];
+                    if (agentMarkersLayer) agentMarkersLayer.clearLayers();
+                    const boundsPts = [];
+
+                    agents.forEach((a) => {
+                        if (a.lat == null || a.lng == null || !agentMarkersLayer) return;
+                        boundsPts.push([a.lat, a.lng]);
+                        const color = a.status === 'SOS' || a.status === 'SILENT'
+                            ? '#F43F5E'
+                            : (a.status === 'ONLINE' ? '#22E57A' : (a.status === 'LOW_BATTERY' || a.status === 'OFFLINE' ? '#FBBF24' : '#71717A'));
+
+                        const marker = L.circleMarker([a.lat, a.lng], {
+                            radius: a.status === 'SOS' ? 11 : 8,
+                            color: '#040907',
+                            weight: 2,
+                            fillColor: color,
+                            fillOpacity: 0.95,
+                        }).addTo(agentMarkersLayer);
+
+                        marker.bindPopup(`
+                            <div style="min-width:190px;font-family:sans-serif;">
+                                <div style="font-weight:800;font-size:13px;">${esc(a.name)} (${esc(a.agent_code)})</div>
+                                <div style="font-size:11px;margin-top:2px;">Status: <strong>${esc(a.status)}</strong> • 🔋 ${a.battery_pct ?? '--'}%${a.is_charging ? ' ⚡' : ''}</div>
+                                <div style="font-size:11px;color:#555;">${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}</div>
+                                <div style="font-size:11px;margin-top:2px;">Last seen: ${esc(a.last_seen_ago)}</div>
+                                ${a.sos_active ? `<div style="margin-top:4px;padding:4px;background:#fee2e2;color:#991b1b;font-weight:700;font-size:11px;">🚨 ${esc(a.sos_note || 'PANIC SOS')}</div>` : ''}
+                            </div>
+                        `);
+                    });
+
+                    if (fitToPins && map && boundsPts.length > 0) {
+                        map.fitBounds(L.latLngBounds(boundsPts).pad(0.25), { maxZoom: 14 });
+                    }
+
+                    if (!rosterEl) return;
+                    if (!agents.length) {
+                        rosterEl.innerHTML = '<div class="text-center py-8 text-xs text-zinc-400">No accredited agents yet. Click <strong class="text-white">Manage Agents</strong> to add field agents.</div>';
+                        return;
+                    }
+
+                    rosterEl.innerHTML = agents.map((a) => {
+                        const pillCls = a.status === 'SOS'
+                            ? 'bg-rose-600 text-white animate-pulse'
+                            : (a.status === 'SILENT'
+                                ? 'bg-rose-500/25 text-rose-200 border border-rose-500/45'
+                                : (a.status === 'ONLINE'
+                                    ? 'bg-[#22E57A]/20 text-[#22E57A]'
+                                    : (a.status === 'LOW_BATTERY' || a.status === 'OFFLINE'
+                                        ? 'bg-amber-400/20 text-amber-200'
+                                        : 'bg-white/10 text-zinc-400')));
+                        const hasCoords = a.lat != null && a.lng != null;
+                        const cleanDigits = String(a.phone || '').replace(/\D+/g, '');
+                        const intl = cleanDigits.startsWith('0') && cleanDigits.length === 11 ? '234' + cleanDigits.slice(1) : cleanDigits;
+
+                        return `<div class="p-3 rounded-2xl border ${a.sos_active ? 'border-rose-500 bg-rose-950/35' : 'border-white/10 bg-white/[0.03]'} space-y-1.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold text-white truncate">${esc(a.name)}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[9px] font-black shrink-0 ${pillCls}">${esc(a.status)}</span>
+                            </div>
+                            <div class="text-[10px] text-zinc-300 flex items-center justify-between gap-2">
+                                <span class="truncate">📍 ${esc(a.assigned_lga || 'Unassigned')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}</span>
+                                <span class="font-mono-num shrink-0 ${a.battery_pct !== null && a.battery_pct <= 20 ? 'text-rose-300 font-black' : 'text-emerald-300'}">${a.is_charging ? '⚡' : '🔋'} ${a.battery_pct ?? '--'}%</span>
+                            </div>
+                            <div class="text-[10px] text-zinc-400">Seen: ${esc(a.last_seen_ago)} • Check-in: ${esc(a.last_checkin_ago)}</div>
+                            ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/25 border border-rose-500/45 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
+                            <div class="flex items-center gap-1.5 flex-wrap pt-1">
+                                ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A] text-[10px] font-extrabold cursor-pointer">🗺️ Trail &amp; Pin</button>` : '<span class="text-[10px] text-zinc-500">No GPS yet</span>'}
+                                ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
+                                ${intl.length >= 10 ? `<a href="https://wa.me/${intl}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-[10px] font-bold">💬 WA</a>` : ''}
+                                ${a.sos_active ? `<button type="button" onclick="window.clearAgentSosAlert(${a.id})" class="ml-auto px-2 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer">✓ Clear SOS</button>` : ''}
+                            </div>
+                        </div>`;
+                    }).join('');
+                } catch {}
+            };
+
             window.refreshWarRoom(false);
             window.loadFieldReports();
             window.loadAgentsList();
+            window.loadLiveAgentMap(true);
             setInterval(() => {
                 if (document.getElementById('auto-refresh-toggle')?.checked) {
                     window.refreshWarRoom(false);
                     window.loadFieldReports();
+                    window.loadLiveAgentMap(false);
                 }
             }, 5000);
         })();

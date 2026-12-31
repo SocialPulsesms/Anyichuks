@@ -61,8 +61,9 @@
     </style>
 </head>
 
-<body class="antialiased text-white min-h-screen relative flex flex-col justify-between"
+<body class="has-admin-sidebar antialiased text-white min-h-screen relative flex flex-col justify-between"
     style="background-image: url('{{ asset('images/landing-profile.png') }}'); background-size: cover; background-position: center; background-attachment: fixed;">
+    @include('partials.admin-sidebar')
 
     <!-- Blur overlay for readability -->
     <div class="absolute inset-0 bg-black/75 backdrop-blur-md z-0"></div>

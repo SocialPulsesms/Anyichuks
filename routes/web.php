@@ -331,14 +331,22 @@ Route::get('/agent-login', [FieldAgentPortalController::class, 'showLogin']);
 Route::post('/agent-login', [FieldAgentPortalController::class, 'login'])->middleware('throttle:10,1');
 Route::post('/agent-logout', [FieldAgentPortalController::class, 'logout']);
 Route::get('/agent-portal', [FieldAgentPortalController::class, 'portal']);
+Route::get('/download/agent-apk', [FieldAgentPortalController::class, 'downloadAndroidApk']);
+Route::post('/api/agent/mobile-login', [FieldAgentPortalController::class, 'mobileLogin'])->middleware('throttle:15,1');
 Route::get('/api/agent/csrf-token', [FieldAgentPortalController::class, 'csrfToken']);
+Route::post('/api/agent/shift', [FieldAgentPortalController::class, 'updateShift'])->middleware('throttle:60,1');
+Route::post('/api/agent/location-pings', [FieldAgentPortalController::class, 'storeLocationPings'])->middleware('throttle:120,1');
+Route::post('/api/agent/panic-sos', [FieldAgentPortalController::class, 'triggerPanicSos'])->middleware('throttle:20,1');
 Route::post('/api/agent/ec8a', [FieldAgentPortalController::class, 'storeEc8a'])->middleware('throttle:40,1');
 Route::post('/api/agent/media-chunk', [FieldAgentPortalController::class, 'uploadMediaChunk'])->middleware('throttle:240,1');
 Route::post('/api/agent/reports', [FieldAgentPortalController::class, 'storeReport'])->middleware('throttle:40,1');
 Route::get('/api/agent/my-submissions', [FieldAgentPortalController::class, 'mySubmissions']);
 
-// Admin / War Room: Unlimited Accredited Agent Management & Private Field Media Desk
+// Admin / War Room: Unlimited Accredited Agent Management, Live GPS Map & Private Field Media Desk
 Route::get('/api/admin/agents', [FieldAgentPortalController::class, 'adminListAgents']);
+Route::get('/api/admin/agents/live-map', [FieldAgentPortalController::class, 'adminLiveMap']);
+Route::get('/api/admin/agents/{id}/trail', [FieldAgentPortalController::class, 'adminAgentTrail']);
+Route::post('/api/admin/agents/{id}/clear-sos', [FieldAgentPortalController::class, 'adminClearAgentSos']);
 Route::post('/api/admin/agents', [FieldAgentPortalController::class, 'adminCreateAgent'])->middleware('throttle:60,1');
 Route::post('/api/admin/agents/{id}/toggle-active', [FieldAgentPortalController::class, 'adminToggleAgent']);
 Route::post('/api/admin/agents/{id}/reset-pin', [FieldAgentPortalController::class, 'adminResetAgentPin']);
