@@ -1168,7 +1168,7 @@ test('offline resumable chunked upload supports PDF documents/files, blocks unsa
     expect($post->media_type)->toBe('none');
     expect($post->media_path)->toBeNull();
 
-    // 6. UI assertions on /agent-portal and /admin/agent-media
+    // 6. UI assertions on /agent-portal, /admin/agent-media, and inline War Room media desks
     $this->withSession($agentSession)
         ->get('/agent-portal')
         ->assertStatus(200)
@@ -1176,6 +1176,9 @@ test('offline resumable chunked upload supports PDF documents/files, blocks unsa
         ->assertSee('anyichuks-outbox-sync', false)
         ->assertSee('id="media-doc-prev"', false)
         ->assertSee('Upload Videos, Photos &amp; Files (Works 100% Offline!)', false)
+        ->assertSee('permanentFailed', false)
+        ->assertSee('didChunkReset', false)
+        ->assertSee('QuotaExceededError', false)
         ->assertDontSee('Videos need a brief 3G/4G signal to upload', false);
 
     $this->withSession($adminSession)
@@ -1183,6 +1186,14 @@ test('offline resumable chunked upload supports PDF documents/files, blocks unsa
         ->assertStatus(200)
         ->assertSee('id="stat-files"', false)
         ->assertSee('value="FILE"', false);
+
+    foreach (['/admin/war-room', '/admin/ohanivo-war-room'] as $wrPath) {
+        $this->withSession($adminSession)
+            ->get($wrPath)
+            ->assertStatus(200)
+            ->assertSee('id="fr-cnt-files"', false)
+            ->assertSee('value="FILE"', false);
+    }
 
     // Clean up test uploaded PDF artifact
     @unlink(public_path(ltrim($mediaPath, '/')));

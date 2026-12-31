@@ -765,7 +765,7 @@
                 </div>
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/10 text-[11px] font-bold text-zinc-200 font-mono-num">
-                        Total: <span id="fr-cnt-total" class="text-white">0</span> • 🎥 <span id="fr-cnt-videos" class="text-emerald-300">0</span> • 📸 <span id="fr-cnt-images" class="text-cyan-300">0</span> • 🚨 <span id="fr-cnt-sos" class="text-rose-300">0</span>
+                        Total: <span id="fr-cnt-total" class="text-white">0</span> • 🎥 <span id="fr-cnt-videos" class="text-emerald-300">0</span> • 📸 <span id="fr-cnt-images" class="text-cyan-300">0</span> • 📁 <span id="fr-cnt-files" class="text-amber-300">0</span> • 🚨 <span id="fr-cnt-sos" class="text-rose-300">0</span>
                     </span>
                     <select id="fr-filter-lga" onchange="window.loadFieldReports()" class="px-2.5 py-1.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
                         <option value="ALL">All LGAs</option>
@@ -775,7 +775,8 @@
                     </select>
                     <select id="fr-filter-type" onchange="window.loadFieldReports()" class="px-2.5 py-1.5 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
                         <option value="ALL">All Uploads</option>
-                        <option value="MEDIA">🎥 Videos &amp; Photos</option>
+                        <option value="MEDIA">🎥 Videos, Photos &amp; Files</option>
+                        <option value="FILE">📁 Files &amp; Docs</option>
                         <option value="REPORT">📝 Field Reports</option>
                         <option value="SOS">🚨 SOS Alerts</option>
                     </select>
@@ -2035,6 +2036,7 @@
                     setTxt('fr-cnt-total', c.total);
                     setTxt('fr-cnt-videos', c.videos);
                     setTxt('fr-cnt-images', c.images);
+                    setTxt('fr-cnt-files', c.files);
                     setTxt('fr-cnt-sos', c.sos);
 
                     const list = data.reports || [];
@@ -2054,15 +2056,27 @@
                                 ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
                                 : 'bg-amber-400/15 text-amber-200 border-amber-400/35');
 
+                        const safeUrl = (typeof r.media_path === 'string' && (r.media_path.startsWith('/uploads/') || r.media_path.startsWith('/storage/'))) ? r.media_path : '';
                         let mediaHtml = '';
-                        if (r.media_type === 'video' && r.media_path) {
+                        if (r.media_type === 'video' && safeUrl) {
                             mediaHtml = `<div class="rounded-xl overflow-hidden bg-black border border-white/15">
-                                <video src="${esc(r.media_path)}" controls playsinline preload="metadata" class="w-full max-h-56 bg-black"></video>
+                                <video src="${esc(safeUrl)}" controls playsinline preload="metadata" class="w-full max-h-56 bg-black"></video>
                             </div>`;
-                        } else if (r.media_type === 'image' && r.media_path) {
-                            mediaHtml = `<button type="button" onclick="window.openSheetLightbox('${esc(r.media_path)}')" class="block w-full rounded-xl overflow-hidden border border-white/15 cursor-pointer group">
-                                <img src="${esc(r.media_path)}" alt="${esc(r.title)}" loading="lazy" class="w-full h-44 object-cover group-hover:scale-[1.02] transition-transform">
+                        } else if (r.media_type === 'image' && safeUrl) {
+                            mediaHtml = `<button type="button" onclick="window.openSheetLightbox('${esc(safeUrl)}')" class="block w-full rounded-xl overflow-hidden border border-white/15 cursor-pointer group">
+                                <img src="${esc(safeUrl)}" alt="${esc(r.title)}" loading="lazy" class="w-full h-44 object-cover group-hover:scale-[1.02] transition-transform">
                             </button>`;
+                        } else if (r.media_type === 'file' && safeUrl) {
+                            const isAudio = /\.(mp3|m4a|ogg|wav|webm)$/i.test(safeUrl);
+                            mediaHtml = isAudio
+                                ? `<div class="rounded-xl p-2.5 bg-amber-500/10 border border-amber-400/35 space-y-1.5">
+                                    <div class="text-[10px] font-black text-amber-200">🎙️ Audio Evidence File</div>
+                                    <audio controls preload="metadata" src="${esc(safeUrl)}" class="w-full h-8"></audio>
+                                   </div>`
+                                : `<div class="rounded-xl p-3 bg-amber-500/10 border border-amber-400/35 flex items-center justify-between gap-2">
+                                    <span class="text-[11px] font-extrabold text-amber-200">📁 Field Document / File</span>
+                                    <a href="${esc(safeUrl)}" target="_blank" rel="noopener" download class="px-2.5 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#04120B] text-[10px] font-black shrink-0">⬇️ Open / Download</a>
+                                   </div>`;
                         }
 
                         const statusBadge = r.status === 'DISPATCHED'

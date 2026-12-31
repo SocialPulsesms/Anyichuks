@@ -630,7 +630,9 @@
                                 <div class="ag-progress-track" style="margin-top:3px;"><div id="outbox-prog-${esc(it.id)}" class="ag-progress-fill" style="width:${pct}%"></div></div>
                                </div>`
                             : '';
-                        const errHtml = it.lastError ? `<div style="font-size:10px;color:#FDA4AF;font-weight:700;">⚠ ${esc(it.lastError)}</div>` : '';
+                        const errHtml = it.permanentFailed
+                            ? `<div style="font-size:10px;color:#FDA4AF;font-weight:800;">⚠ Needs attention (${esc(it.lastError || 'Rejected')}) — tap Send All Now to retry or ✕ Remove</div>`
+                            : (it.lastError ? `<div style="font-size:10px;color:#FDA4AF;font-weight:700;">⚠ ${esc(it.lastError)}</div>` : '');
                         const summary = it.kind === 'EC8A'
                             ? `${esc(it.payload.lga)} • ${esc(it.payload.ward)} • ${esc(it.payload.polling_unit)} (PDP:${it.payload.pdp_votes}, APC:${it.payload.apc_votes})`
                             : `${esc(it.payload.title)} (${esc(it.payload.lga)})${sizeTxt}`;
@@ -693,6 +695,12 @@
                     let delivered = 0;
                     for (const item of items) {
                         if (!navigator.onLine) break;
+                        if (item.permanentFailed) {
+                            if (!manual) continue;
+                            item.permanentFailed = false;
+                            item.lastError = null;
+                            await outboxPut(item);
+                        }
                         try {
                             if (item.kind === 'EC8A') {
                                 const fd = new FormData();
@@ -713,9 +721,11 @@
                                     await outboxDelete(item.id);
                                     delivered++;
                                 } else if (res.status === 422 || res.status === 403) {
-                                    // Permanent validation/permission error — don't spin forever
                                     const errD = await res.json().catch(() => ({}));
-                                    showAlert('Queued EC8A could not be accepted: ' + extractApiError(errD, 'Please check fields.'), 'err');
+                                    item.permanentFailed = true;
+                                    item.lastError = extractApiError(errD, 'Please check fields.');
+                                    await outboxPut(item);
+                                    showAlert('Queued EC8A could not be accepted: ' + item.lastError, 'err');
                                 }
                             } else if (item.kind === 'MEDIA' || item.kind === 'REPORT') {
                                 const updateInlineBar = (pct, labelTxt) => {
@@ -778,6 +788,7 @@
                                     delivered++;
                                 } else if (res.status === 422 || res.status === 403) {
                                     const errD = await res.json().catch(() => ({}));
+                                    item.permanentFailed = true;
                                     item.lastError = extractApiError(errD, 'Rejected by server.');
                                     await outboxPut(item);
                                 }
@@ -788,6 +799,7 @@
                                 return;
                             }
                             if (syncErr && syncErr.isPermanent) {
+                                item.permanentFailed = true;
                                 item.lastError = syncErr.message || 'Upload rejected.';
                                 await outboxPut(item);
                                 continue;
@@ -992,7 +1004,8 @@
                     ? resumeState.uploadId
                     : ('u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
                 let startIdx = Math.min(Math.max(0, Number(resumeState?.startChunkIndex || 0)), totalChunks - 1);
-                let didReset = false;
+                let didChunkReset = false;
+                let csrfRetriesOnChunk = 0;
 
                 let finalData = null;
                 for (let idx = startIdx; idx < totalChunks; idx++) {
@@ -1028,16 +1041,16 @@
 
                     if (res.status === 419) {
                         await refreshFreshCsrf();
-                        idx -= 1;
-                        if (didReset) {
+                        if (csrfRetriesOnChunk >= 1) {
                             const err = new Error('Session token refresh needed. Will retry automatically.');
                             err.isNetwork = true;
                             err.uploadId = uploadId;
-                            err.nextChunkIndex = Math.max(0, idx + 1);
+                            err.nextChunkIndex = idx;
                             err.totalChunks = totalChunks;
                             throw err;
                         }
-                        didReset = true;
+                        csrfRetriesOnChunk += 1;
+                        idx -= 1;
                         continue;
                     }
 
@@ -1047,8 +1060,9 @@
                         err.isAuth = true;
                         throw err;
                     }
-                    if (res.status === 409 && d.reset_required && !didReset) {
-                        didReset = true;
+                    if (res.status === 409 && d.reset_required && !didChunkReset) {
+                        didChunkReset = true;
+                        csrfRetriesOnChunk = 0;
                         idx = -1;
                         if (resumeState && typeof resumeState.onChunkSaved === 'function') {
                             await resumeState.onChunkSaved(0);
@@ -1060,6 +1074,7 @@
                         err.isPermanent = (res.status === 422 || res.status === 403);
                         throw err;
                     }
+                    csrfRetriesOnChunk = 0;
                     if (resumeState && typeof resumeState.onChunkSaved === 'function') {
                         await resumeState.onChunkSaved(idx + 1);
                     }
@@ -1162,7 +1177,11 @@
                         throw netErr;
                     }
                 } catch (err) {
-                    showAlert(err.message || 'Upload failed. Please retry.', 'err');
+                    if (err && err.name === 'QuotaExceededError') {
+                        showAlert('Your phone storage is full — free up some space or record a shorter photo/video.', 'err');
+                    } else {
+                        showAlert(err.message || 'Upload failed. Please retry.', 'err');
+                    }
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Submit Form EC8A to War Room →';
@@ -1309,7 +1328,11 @@
                         throw netErr;
                     }
                 } catch (err) {
-                    showAlert(err.message || 'Media upload failed.', 'err');
+                    if (err && err.name === 'QuotaExceededError') {
+                        showAlert('Your phone storage is full — free up some space or record a shorter video clip.', 'err');
+                    } else {
+                        showAlert(err.message || 'Media upload failed.', 'err');
+                    }
                 } finally {
                     progWrap.classList.add('hidden');
                     btn.disabled = false;
@@ -1330,6 +1353,14 @@
                     const sev = document.getElementById('rep-severity').value;
                     const rawFile = document.getElementById('rep-file')?.files?.[0] || null;
                     const preparedFile = rawFile && rawFile.type.startsWith('image/') ? await compressImageLite(rawFile) : rawFile;
+                    const repMediaKind = preparedFile ? detectMediaKind(preparedFile) : null;
+                    if (preparedFile) {
+                        const maxLimit = repMediaKind === 'video' ? 60 * 1024 * 1024 : (repMediaKind === 'file' ? 20 * 1024 * 1024 : 15 * 1024 * 1024);
+                        if (preparedFile.size > maxLimit) {
+                            throw new Error(repMediaKind === 'video' ? 'Video exceeds 60 MB limit.' : (repMediaKind === 'file' ? 'File exceeds 20 MB limit.' : 'Photo exceeds 15 MB limit.'));
+                        }
+                    }
+                    const repUploadId = preparedFile ? ('u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)) : null;
                     const subId = genSubId('rep');
 
                     const payload = {
@@ -1345,7 +1376,6 @@
                     };
 
                     const saveReportOffline = async (nextChunk, uploadedPath) => {
-                        const attKind = preparedFile ? detectMediaKind(preparedFile) : null;
                         await outboxPut({
                             id: subId,
                             kind: 'REPORT',
@@ -1354,8 +1384,8 @@
                             fileBlob: preparedFile || null,
                             fileName: preparedFile ? preparedFile.name : null,
                             fileSize: preparedFile ? preparedFile.size : 0,
-                            mediaKind: attKind,
-                            uploadId: preparedFile ? ('u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10)) : null,
+                            mediaKind: repMediaKind,
+                            uploadId: repUploadId,
                             nextChunkIndex: Number(nextChunk || 0),
                             totalChunks: preparedFile ? Math.max(1, Math.ceil(preparedFile.size / (512 * 1024))) : 0,
                             mediaPath: uploadedPath || null,
@@ -1378,6 +1408,9 @@
                     try {
                         if (preparedFile) {
                             mediaPath = await uploadFileInChunks(preparedFile, null, {
+                                uploadId: repUploadId,
+                                startChunkIndex: 0,
+                                mediaKind: repMediaKind,
                                 onChunkSaved: async (n) => { repNextChunk = n; },
                             });
                         }
@@ -1408,7 +1441,11 @@
                         throw netErr;
                     }
                 } catch (err) {
-                    showAlert(err.message || 'Could not send report.', 'err');
+                    if (err && err.name === 'QuotaExceededError') {
+                        showAlert('Your phone storage is full — free up some space or attach a smaller file.', 'err');
+                    } else {
+                        showAlert(err.message || 'Could not send report.', 'err');
+                    }
                 } finally {
                     btn.disabled = false;
                     btn.textContent = 'Send Report to War Room →';

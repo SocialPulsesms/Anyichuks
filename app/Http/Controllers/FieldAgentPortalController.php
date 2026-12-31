@@ -506,6 +506,20 @@ class FieldAgentPortalController extends Controller
             return response()->json(['error' => 'Session expired or suspended. Please log in again.'], 401);
         }
 
+        // Opportunistically garbage-collect abandoned village chunk folders older than 48 hours (at most once/hour)
+        if (!app()->runningUnitTests() && Cache::add('agent_chunks_gc_lock', 1, 3600)) {
+            $chunksRoot = storage_path('app/agent_chunks');
+            if (is_dir($chunksRoot)) {
+                $cutoff = time() - 172800; // 48 hours
+                foreach (glob($chunksRoot . '/a*', GLOB_ONLYDIR) ?: [] as $dir) {
+                    $mtime = @filemtime($dir);
+                    if ($mtime !== false && $mtime < $cutoff) {
+                        $this->cleanupDir($dir);
+                    }
+                }
+            }
+        }
+
         $validated = $request->validate([
             'upload_id'    => 'required|string|regex:/^[a-zA-Z0-9_-]{8,64}$/',
             'chunk_index'  => 'required|integer|min:0|max:200',
