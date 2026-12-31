@@ -18,6 +18,7 @@ class FieldAgent extends Model
         'phone_normalized',
         'pin_hash',
         'api_token_hash',
+        'remember_token_hash',
         'allowed_races',
         'assigned_lga',
         'assigned_ward',
@@ -46,6 +47,7 @@ class FieldAgent extends Model
     protected $hidden = [
         'pin_hash',
         'api_token_hash',
+        'remember_token_hash',
     ];
 
     protected $casts = [

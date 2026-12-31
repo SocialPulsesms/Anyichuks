@@ -578,7 +578,10 @@
                     if (res.status === 401) { window.location.href = '/agent-login'; return false; }
                     if (res.ok) {
                         const d = await res.json().catch(() => ({}));
-                        if (d.csrf_token) CSRF = d.csrf_token;
+                        if (d.csrf_token) {
+                            CSRF = d.csrf_token;
+                            document.querySelectorAll('input[name="_token"]').forEach((el) => { el.value = CSRF; });
+                        }
                         return true;
                     }
                 } catch {}

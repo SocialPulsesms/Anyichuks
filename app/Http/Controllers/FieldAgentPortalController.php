@@ -10,6 +10,7 @@ use App\Models\ElectionResult;
 use App\Models\FieldAgent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -43,12 +44,38 @@ class FieldAgentPortalController extends Controller
     ];
 
     private const ALLOWED_SEVERITIES = ['NORMAL', 'HIGH', 'CRITICAL'];
+    public const REMEMBER_COOKIE_NAME = 'anyichuks_agent_remember';
+    private const REMEMBER_COOKIE_MINUTES = 60 * 24 * 90; // 90 days persistent login
+
+    private static function queueRememberCookie(int $agentId, string $rawToken, ?Request $request = null): void
+    {
+        $req = $request ?? request();
+        $secure = $req ? ($req->isSecure() || str_starts_with((string) config('app.url'), 'https://')) : true;
+        if (app()->runningUnitTests()) {
+            $secure = false;
+        }
+        Cookie::queue(
+            Cookie::make(
+                self::REMEMBER_COOKIE_NAME,
+                $agentId . '|' . $rawToken,
+                self::REMEMBER_COOKIE_MINUTES,
+                '/',
+                null,
+                $secure,
+                true,  // HttpOnly
+                false,
+                'lax'
+            )
+        );
+    }
 
     /**
-     * Resolve the currently authenticated & ACTIVE field agent via EITHER:
-     *   1) Web browser session (`field_agent_id`), OR
-     *   2) Native Android/iOS app `Authorization: Bearer <token>` header.
-     * Immediately revokes session if the agent has been suspended or deleted.
+     * Resolve the currently authenticated & ACTIVE field agent via ANY of:
+     *   1) Native Android/iOS app `Authorization: Bearer <token>` header, OR
+     *   2) Active Web Browser Session (`field_agent_id`), OR
+     *   3) Persistent 90-day HttpOnly Remember Cookie (`anyichuks_agent_remember`)
+     *      — automatically rehydrating the browser session across restarts/timeouts.
+     * Immediately revokes session & cookie if the agent has been suspended, deleted, or signed out.
      */
     public static function resolveActiveAgent(?Request $request = null): ?FieldAgent
     {
@@ -71,17 +98,42 @@ class FieldAgentPortalController extends Controller
             }
         }
 
-        // 2. Fallback to Web Browser Session
+        // 2. Check active Web Browser Session
         $agentId = session('field_agent_id');
-        if (!$agentId) {
-            return null;
-        }
-        $agent = FieldAgent::find($agentId);
-        if (!$agent || !$agent->is_active) {
+        if ($agentId) {
+            $agent = FieldAgent::find($agentId);
+            if ($agent && $agent->is_active) {
+                return $agent;
+            }
             session()->forget(['field_agent_id', 'field_agent_race_hint']);
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
             return null;
         }
-        return $agent;
+
+        // 3. Persistent 90-day HttpOnly Remember Cookie auto-rehydration
+        $cookieVal = $req ? (string) $req->cookie(self::REMEMBER_COOKIE_NAME, '') : '';
+        if ($cookieVal !== '' && str_contains($cookieVal, '|') && Schema::hasColumn('field_agents', 'remember_token_hash')) {
+            [$idPart, $rawToken] = explode('|', $cookieVal, 2);
+            if (ctype_digit($idPart) && strlen($rawToken) >= 48) {
+                $agent = FieldAgent::find((int) $idPart);
+                if (
+                    $agent
+                    && $agent->is_active
+                    && is_string($agent->remember_token_hash)
+                    && $agent->remember_token_hash !== ''
+                    && hash_equals($agent->remember_token_hash, hash('sha256', $rawToken))
+                ) {
+                    session(['field_agent_id' => $agent->id]);
+                    // Slide the 90-day persistent cookie forward so active agents never expire
+                    self::queueRememberCookie($agent->id, $rawToken, $req);
+                    return $agent;
+                }
+            }
+            // Invalid, revoked, or suspended persistent cookie -> purge immediately
+            Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
+        }
+
+        return null;
     }
 
     private function isAdminOrWarRoom(): bool
@@ -177,10 +229,16 @@ class FieldAgentPortalController extends Controller
         if ($validRaceParam !== '') {
             session(['field_agent_race_hint' => $validRaceParam]);
         }
-        $agent->forceFill([
+        $updates = [
             'last_login_at' => now(),
             'last_seen_at'  => now(),
-        ])->save();
+        ];
+        if (Schema::hasColumn('field_agents', 'remember_token_hash')) {
+            $rawRemember = bin2hex(random_bytes(32));
+            $updates['remember_token_hash'] = hash('sha256', $rawRemember);
+            self::queueRememberCookie($agent->id, $rawRemember, $request);
+        }
+        $agent->forceFill($updates)->save();
 
         return response()->json([
             'success'  => true,
@@ -195,8 +253,14 @@ class FieldAgentPortalController extends Controller
 
     public function logout(Request $request)
     {
+        $agent = self::resolveActiveAgent($request);
+        if ($agent && Schema::hasColumn('field_agents', 'remember_token_hash')) {
+            $agent->remember_token_hash = null;
+            $agent->save();
+        }
         session()->forget(['field_agent_id', 'field_agent_race_hint']);
         $request->session()->regenerateToken();
+        Cookie::queue(Cookie::forget(self::REMEMBER_COOKIE_NAME));
         return redirect('/agent-login');
     }
 
@@ -913,9 +977,14 @@ class FieldAgentPortalController extends Controller
             return response()->json(['error' => 'Agent not found.'], 404);
         }
         $agent->is_active = !$agent->is_active;
-        if (!$agent->is_active && Schema::hasColumn('field_agents', 'api_token_hash')) {
-            $agent->api_token_hash = null;
-            $agent->is_on_shift = false;
+        if (!$agent->is_active) {
+            if (Schema::hasColumn('field_agents', 'api_token_hash')) {
+                $agent->api_token_hash = null;
+                $agent->is_on_shift = false;
+            }
+            if (Schema::hasColumn('field_agents', 'remember_token_hash')) {
+                $agent->remember_token_hash = null;
+            }
         }
         $agent->save();
 
@@ -942,6 +1011,9 @@ class FieldAgentPortalController extends Controller
         $agent->pin_hash = Hash::make($plainPin);
         if (Schema::hasColumn('field_agents', 'api_token_hash')) {
             $agent->api_token_hash = null;
+        }
+        if (Schema::hasColumn('field_agents', 'remember_token_hash')) {
+            $agent->remember_token_hash = null;
         }
         $agent->save();
 
@@ -1201,11 +1273,17 @@ class FieldAgentPortalController extends Controller
         }
 
         $plainToken = 'agt_' . bin2hex(random_bytes(28));
-        $agent->forceFill([
+        $updates = [
             'api_token_hash' => hash('sha256', $plainToken),
             'last_login_at'  => now(),
             'last_seen_at'   => now(),
-        ])->save();
+        ];
+        if (Schema::hasColumn('field_agents', 'remember_token_hash')) {
+            $rawRemember = bin2hex(random_bytes(32));
+            $updates['remember_token_hash'] = hash('sha256', $rawRemember);
+            self::queueRememberCookie($agent->id, $rawRemember, $request);
+        }
+        $agent->forceFill($updates)->save();
 
         // Also seed web session if called from an in-app WebView
         session(['field_agent_id' => $agent->id]);

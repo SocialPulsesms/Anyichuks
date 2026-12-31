@@ -78,6 +78,9 @@
                     <button type="submit" id="login-btn" class="ag-btn ag-btn-primary ag-btn-full">
                         Sign In to Agent Portal &rarr;
                     </button>
+                    <p class="ag-sub ag-center" style="color:#A7F3D0;font-size:11px;">
+                        🔒 Persistent Login: You stay signed in automatically across phone restarts until you tap Sign Out.
+                    </p>
                 </form>
 
                 <div class="ag-divider ag-center ag-stack-xs">

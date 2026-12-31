@@ -823,3 +823,116 @@ test('in-app phone recovery hub pins Find My / Find Phone locations safely, down
     expect((string) $news->headers->get('Cache-Control'))->toContain('public');
     expect($news->headers->getCookies())->toBeEmpty();
 });
+
+test('agent login persists across expired sessions via 90-day HttpOnly cookie and revokes immediately on logout, suspend, or PIN reset', function () {
+    $agent = FieldAgent::create([
+        'agent_code'       => 'AGT-PER-8801',
+        'name'             => 'Persistent Field Agent',
+        'phone'            => '08031112222',
+        'phone_normalized' => '2348031112222',
+        'pin_hash'         => \Illuminate\Support\Facades\Hash::make('246810'),
+        'allowed_races'    => 'BOTH',
+        'assigned_lga'     => 'Ikwo',
+        'is_active'        => true,
+    ]);
+
+    // 1. Web login sets persistent 90-day HttpOnly cookie + hashed DB token (never raw, never leaked in JSON)
+    $loginRes = $this->postJson('/agent-login', [
+        'phone' => '0803 111 2222',
+        'pin'   => '246810',
+    ])->assertStatus(200)->assertJsonPath('success', true);
+
+    $rememberCookie = collect($loginRes->headers->getCookies())
+        ->first(fn ($c) => $c->getName() === \App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME);
+    expect($rememberCookie)->not->toBeNull();
+    expect($rememberCookie->isHttpOnly())->toBeTrue();
+
+    $rawCookieValue = $rememberCookie->getValue();
+    $agent->refresh();
+    expect($agent->remember_token_hash)->not->toBeNull();
+    expect($agent->remember_token_hash)->not->toContain($rawCookieValue);
+    expect(array_key_exists('remember_token_hash', $agent->toArray()))->toBeFalse();
+
+    // 2. Simulate Laravel 2-hour session expiry / browser restart: clear session completely, send ONLY the persistent cookie!
+    $this->flushSession();
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $rawCookieValue)
+        ->get('/agent-portal')
+        ->assertStatus(200)
+        ->assertSee('Persistent Field Agent', false);
+
+    // /agent-login also auto-redirects straight to /agent-portal when persistent cookie is present
+    $this->flushSession();
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $rawCookieValue)
+        ->get('/agent-login')
+        ->assertRedirect('/agent-portal');
+
+    // /api/agent/heartbeat & /api/agent/csrf-token auto-rehydrate seamlessly after session expiry
+    $this->flushSession();
+    $this->withCredentials()
+        ->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $rawCookieValue)
+        ->postJson('/api/agent/heartbeat', ['battery_pct' => 84, 'latitude' => 6.325, 'longitude' => 8.114])
+        ->assertStatus(200)
+        ->assertJsonPath('is_online', true);
+
+    $this->flushSession();
+    $this->withCredentials()
+        ->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $rawCookieValue)
+        ->getJson('/api/agent/csrf-token')
+        ->assertStatus(200)
+        ->assertJsonPath('active', true);
+
+    // 3. Tampered persistent cookie is rejected
+    $this->flushSession();
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, "{$agent->id}|" . str_repeat('a', 64))
+        ->get('/agent-portal')
+        ->assertRedirect('/agent-login');
+
+    // 4. Explicit Sign Out revokes remember_token_hash in DB so even a replayed copy of the old cookie is rejected!
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $rawCookieValue)
+        ->post('/agent-logout')
+        ->assertRedirect('/agent-login');
+
+    $agent->refresh();
+    expect($agent->remember_token_hash)->toBeNull();
+
+    $this->flushSession();
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $rawCookieValue)
+        ->get('/agent-portal')
+        ->assertRedirect('/agent-login');
+
+    // 5. Re-login, then Admin Suspend immediately revokes persistent cookie
+    $login2 = $this->postJson('/agent-login', ['phone' => '08031112222', 'pin' => '246810'])->assertStatus(200);
+    $cookie2 = collect($login2->headers->getCookies())
+        ->first(fn ($c) => $c->getName() === \App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME)
+        ->getValue();
+
+    $this->withSession(['war_room_logged_in' => true])
+        ->postJson("/api/admin/agents/{$agent->id}/toggle-active")
+        ->assertStatus(200)
+        ->assertJsonPath('is_active', false);
+
+    $this->flushSession();
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $cookie2)
+        ->get('/agent-portal')
+        ->assertRedirect('/agent-login');
+
+    // 6. Reactivate + re-login, then Admin Reset PIN immediately revokes persistent cookie
+    $this->withSession(['war_room_logged_in' => true])
+        ->postJson("/api/admin/agents/{$agent->id}/toggle-active")
+        ->assertStatus(200)
+        ->assertJsonPath('is_active', true);
+
+    $login3 = $this->postJson('/agent-login', ['phone' => '08031112222', 'pin' => '246810'])->assertStatus(200);
+    $cookie3 = collect($login3->headers->getCookies())
+        ->first(fn ($c) => $c->getName() === \App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME)
+        ->getValue();
+
+    $this->withSession(['war_room_logged_in' => true])
+        ->postJson("/api/admin/agents/{$agent->id}/reset-pin")
+        ->assertStatus(200);
+
+    $this->flushSession();
+    $this->withUnencryptedCookie(\App\Http\Controllers\FieldAgentPortalController::REMEMBER_COOKIE_NAME, $cookie3)
+        ->get('/agent-portal')
+        ->assertRedirect('/agent-login');
+});
