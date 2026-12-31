@@ -360,12 +360,13 @@ class AgentDispatchCallController extends Controller
             : null;
 
         return response()->json([
-            'success'      => true,
-            'sos_active'   => (bool) $agent->sos_active,
-            'unread_count' => $unreadAdmin->count(),
-            'latest_reply' => $unreadAdmin->last(),
-            'messages'     => $recentMessages,
-            'active_call'  => $incomingOrActiveCall ? $this->formatCall($incomingOrActiveCall, true) : null,
+            'success'        => true,
+            'client_version' => 4,
+            'sos_active'     => (bool) $agent->sos_active,
+            'unread_count'   => $unreadAdmin->count(),
+            'latest_reply'   => $unreadAdmin->last(),
+            'messages'       => $recentMessages,
+            'active_call'    => $incomingOrActiveCall ? $this->formatCall($incomingOrActiveCall, true) : null,
         ]);
     }
 

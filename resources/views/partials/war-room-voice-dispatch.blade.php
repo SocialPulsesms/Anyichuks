@@ -1,4 +1,4 @@
-<script src="/js/agent-voice-dispatch.js?v=3"></script>
+<script src="/js/agent-voice-dispatch.js?v=4"></script>
 
 <!-- Incoming Agent Call Ringing Alert (Top-Right Floating Toast) -->
 <div id="wr-incoming-call-banner"
@@ -75,6 +75,10 @@
         <button type="button" id="wr-call-mute-btn" onclick="window.wrToggleCallMute()"
             class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold cursor-pointer">
             🔇 Mute
+        </button>
+        <button type="button" id="wr-call-speaker-btn" onclick="window.wrTestSpeaker()"
+            class="px-2.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/45 text-cyan-200 text-xs font-extrabold cursor-pointer">
+            🔊 Test Speaker
         </button>
         <button type="button" id="wr-call-walkie-btn" onclick="window.wrToggleCallWalkieClip()"
             class="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 text-xs font-extrabold cursor-pointer">
@@ -349,6 +353,15 @@
 
     window.wrToggleCallMute = function () {
         voiceEngine?.toggleMute();
+    };
+
+    window.wrTestSpeaker = function () {
+        voiceEngine?.testSpeaker();
+        const btn = document.getElementById('wr-call-speaker-btn');
+        if (btn) {
+            btn.textContent = '✓ Speaker Loud';
+            setTimeout(() => { btn.textContent = '🔊 Test Speaker'; }, 2000);
+        }
     };
 
     window.wrToggleCallWalkieClip = async function () {

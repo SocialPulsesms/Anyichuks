@@ -1,5 +1,5 @@
 /* Anyichuks Offline-First Field Agent Service Worker (Zero-Network Village Ready) */
-const CACHE_NAME = 'anyichuks-agent-lite-v2';
+const CACHE_NAME = 'anyichuks-agent-lite-v3';
 
 const CORE_ASSETS = [
   '/css/agent-lite.css?v=1',

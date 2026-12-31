@@ -18,6 +18,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -53,6 +55,7 @@ public class MainActivity extends Activity {
     private static final int REQ_LOC_FG = 101;
     private static final int REQ_LOC_BG = 102;
     private static final int REQ_FILE = 103;
+    private static final int REQ_MIC = 104;
 
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
@@ -64,11 +67,17 @@ public class MainActivity extends Activity {
     private Button shiftBtn;
     private WebView webView;
     private ValueCallback<Uri[]> fileCallback;
+    private PermissionRequest pendingWebPermissionRequest;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = getSharedPreferences(LocationTrackingService.PREFS, MODE_PRIVATE);
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true);
+            setTurnScreenOn(true);
+        }
 
         rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
@@ -79,6 +88,38 @@ public class MainActivity extends Activity {
         setContentView(rootLayout);
 
         refreshScreenMode();
+        handleIncomingIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (prefs != null && prefs.getBoolean("is_on_shift", false)) {
+            updateShiftBanner();
+        }
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent != null && LocationTrackingService.ACTION_ANSWER_CALL.equals(intent.getAction())) {
+            // Agent tapped incoming call alert -> stop native ringtone immediately & jump straight to /agent-portal Answer bar!
+            Intent stopRing = new Intent(this, LocationTrackingService.class);
+            stopRing.setAction(LocationTrackingService.ACTION_STOP_RING);
+            try { startService(stopRing); } catch (Exception ignored) {}
+            String token = prefs.getString("api_token", "");
+            if (token != null && !token.isEmpty() && webView != null) {
+                String cur = webView.getUrl();
+                if (cur == null || !cur.contains("/agent-portal")) {
+                    webView.loadUrl(LocationTrackingService.BASE_URL + "/agent-portal");
+                }
+            }
+        }
     }
 
     private void buildLoginPane() {
@@ -217,7 +258,18 @@ public class MainActivity extends Activity {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setGeolocationEnabled(true);
+        ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setAllowFileAccess(false);
+        webView.addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void stopRing() {
+                runOnUiThread(() -> {
+                    Intent stop = new Intent(MainActivity.this, LocationTrackingService.class);
+                    stop.setAction(LocationTrackingService.ACTION_STOP_RING);
+                    try { startService(stop); } catch (Exception ignored) {}
+                });
+            }
+        }, "AnyichuksNative");
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
@@ -249,6 +301,28 @@ public class MainActivity extends Activity {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 callback.invoke(origin, true, false);
+            }
+
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                // Strictly allow Microphone/Camera ONLY for official Anyichuks campaign domains!
+                Uri origin = request.getOrigin();
+                String host = origin != null && origin.getHost() != null ? origin.getHost().toLowerCase() : "";
+                boolean trusted = host.equals("anyigaemeya.org") || host.endsWith(".anyigaemeya.org")
+                        || host.equals("myprimetech.live") || host.endsWith(".myprimetech.live");
+                if (!trusted) {
+                    request.deny();
+                    return;
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    runOnUiThread(() -> request.grant(request.getResources()));
+                } else {
+                    if (pendingWebPermissionRequest != null) {
+                        try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
+                    }
+                    pendingWebPermissionRequest = request;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+                }
             }
 
             @Override
@@ -380,12 +454,14 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{
                         Manifest.permission.ACCESS_FINE_LOCATION,
                         Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.RECORD_AUDIO,
                         Manifest.permission.POST_NOTIFICATIONS
                 }, REQ_LOC_FG);
             } else {
                 requestPermissions(new String[]{
                         Manifest.permission.ACCESS_FINE_LOCATION,
-                        Manifest.permission.ACCESS_COARSE_LOCATION
+                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                        Manifest.permission.RECORD_AUDIO
                 }, REQ_LOC_FG);
             }
             return;
@@ -501,6 +577,15 @@ public class MainActivity extends Activity {
                     || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
                 startShiftTrackingNow();
             }
+        } else if (requestCode == REQ_MIC && pendingWebPermissionRequest != null) {
+            PermissionRequest req = pendingWebPermissionRequest;
+            pendingWebPermissionRequest = null;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> req.grant(req.getResources()));
+            } else {
+                req.deny();
+                Toast.makeText(this, "Microphone permission is needed to speak on In-App Calls.", Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -565,6 +650,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (pendingWebPermissionRequest != null) {
+            try { pendingWebPermissionRequest.deny(); } catch (Exception ignored) {}
+            pendingWebPermissionRequest = null;
+        }
         exec.shutdownNow();
     }
 }

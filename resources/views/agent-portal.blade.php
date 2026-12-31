@@ -144,6 +144,7 @@
                         <div id="agent-call-mic-warn" class="hidden" style="margin-top:6px;padding:6px 8px;border-radius:10px;background:rgba(245,158,11,0.2);border:1px solid rgba(251,191,36,0.5);color:#FDE68A;font-size:11px;font-weight:700;"></div>
                         <div class="ag-wrap-row" style="gap:6px;margin-top:10px;">
                             <button type="button" id="agent-call-mute-btn" onclick="window.agentToggleCallMute()" class="ag-btn ag-btn-ghost" style="padding:8px 12px;font-size:11px;">🔇 Mute</button>
+                            <button type="button" id="agent-call-speaker-btn" onclick="window.agentTestSpeaker()" class="ag-btn" style="background:rgba(6,182,212,0.22);border:1px solid rgba(34,211,238,0.5);color:#CFFAFE;padding:8px 12px;font-size:11px;">🔊 Test Speaker</button>
                             <button type="button" id="agent-call-walkie-btn" onclick="window.agentToggleWalkieClip()" class="ag-btn" style="background:rgba(245,158,11,0.22);border:1px solid rgba(251,191,36,0.5);color:#FDE68A;padding:8px 12px;font-size:11px;">📻 2G Voice Clip</button>
                             <button type="button" onclick="window.agentEndCommandCall()" class="ag-btn" style="background:#E11D48;color:#fff;padding:8px 14px;font-size:11px;margin-left:auto;">🔴 End Call</button>
                         </div>
@@ -1626,9 +1627,10 @@
             }
         })();
     </script>
-    <script src="/js/agent-voice-dispatch.js?v=3"></script>
+    <script src="/js/agent-voice-dispatch.js?v=4"></script>
     <script>
         (function () {
+            const VOICE_CLIENT_VERSION = 4;
             let latestUnreadMsgId = null;
             let lastAlertedMsgId = null;
             let incomingCmdCall = null;
@@ -1697,6 +1699,12 @@
                     if (!res.ok) return;
                     const d = await res.json();
                     if (!d.success) return;
+
+                    // Auto-upgrade any stale cached phone tab safely when idle
+                    if (d.client_version && Number(d.client_version) > VOICE_CLIENT_VERSION && !voiceEngine?.getActiveCall() && !incomingCmdCall && !voiceEngine?.isRecording()) {
+                        window.location.reload();
+                        return;
+                    }
 
                     dispatchSosActive = Boolean(d.sos_active);
 
@@ -1781,6 +1789,14 @@
             };
 
             window.agentToggleCallMute = function () { voiceEngine?.toggleMute(); };
+            window.agentTestSpeaker = function () {
+                voiceEngine?.testSpeaker();
+                const btn = document.getElementById('agent-call-speaker-btn');
+                if (btn) {
+                    btn.textContent = '✓ Speaker Loud';
+                    setTimeout(() => { btn.textContent = '🔊 Test Speaker'; }, 2000);
+                }
+            };
             window.agentEndCommandCall = async function () { await voiceEngine?.endCall('ENDED'); };
 
             window.agentToggleWalkieClip = async function () {

@@ -1,9 +1,8 @@
 /**
- * Anyichuks Python Real-Time Low-Bandwidth Voice Call + Live GPS + 2G Walkie-Talkie Engine (v3)
+ * Anyichuks Python Real-Time Low-Bandwidth Voice Call + Live GPS + 2G Walkie-Talkie Engine (v4)
  * - Uses our VPS Python 3 real-time audio relay over standard HTTPS port 443 (zero WebRTC NAT/TURN blocks!).
- * - Encodes live mic audio to 8 kHz G.711 mu-law (~8 KB/s — GSM telephony standard, works on 2G/3G/4G/WiFi
- *   and across iPhone Safari, Android Chrome, and Desktop Chrome with zero codec mismatches).
- * - Unlocks AudioContext synchronously inside user click gestures so speaker playback is always loud & clear.
+ * - Streams continuous 8 kHz G.711 mu-law (~8 KB/s, NO silence gate drop) with native sample-rate upsampling,
+ *   DynamicsCompressor + 2.2x speaker gain boost, and post-getUserMedia AudioContext resume for iOS/Android.
  * - Streams live caller GPS every 4s during the call so Command Centre hears AND tracks the agent simultaneously.
  * - Heavy non-stop vibration + insistent ringtone loop until agent taps Answer or Decline.
  * - Preserves 2G Walkie-Talkie clips & all existing Call/SMS/WA buttons as secondary alternatives.
@@ -123,11 +122,11 @@
             try {
                 if (type === 'heavy_ring') {
                     // Heavy continuous phone-call vibration until agent picks up
-                    navigator.vibrate([950, 150, 950, 150, 1000]);
+                    navigator.vibrate([1000, 120, 1000, 120, 1000]);
                 } else if (type === 'ring') {
-                    navigator.vibrate([500, 150, 500]);
+                    navigator.vibrate([600, 150, 600]);
                 } else if (type === 'sos') {
-                    navigator.vibrate([550, 140, 550, 140, 650]);
+                    navigator.vibrate([600, 140, 600, 140, 700]);
                 } else {
                     navigator.vibrate([160, 80, 160]);
                 }
@@ -142,7 +141,7 @@
         playTone(toneType);
         activeRingLoopTimer = setInterval(() => {
             playTone(toneType);
-        }, 2200);
+        }, 2350);
     }
 
     function stopIncomingRingLoop() {
@@ -153,6 +152,18 @@
         if (navigator.vibrate) {
             try { navigator.vibrate(0); } catch {}
         }
+        if (window.AnyichuksNative && typeof window.AnyichuksNative.stopRing === 'function') {
+            try { window.AnyichuksNative.stopRing(); } catch {}
+        }
+    }
+
+    function testSpeaker() {
+        const ctx = unlockAudioContext();
+        if (ctx && ctx.state !== 'running') {
+            ctx.resume().catch(() => {});
+        }
+        playTone('sos');
+        return ctx ? ctx.state : 'unsupported';
     }
 
     function fmtTimer(sec) {
@@ -170,6 +181,7 @@
         let captureSource = null;
         let captureProcessor = null;
         let silentSink = null;
+        let playbackCompressor = null;
         let playbackGain = null;
         let callPollTimer = null;
         let gpsPushTimer = null;
@@ -246,6 +258,11 @@
                     video: false,
                 });
                 micErrorMsg = '';
+                // Re-resume AudioContext after getUserMedia switches mobile OS audio session category!
+                const ctx = unlockAudioContext();
+                if (ctx && ctx.state !== 'running') {
+                    await ctx.resume().catch(() => {});
+                }
                 return localStream;
             } catch (err) {
                 micErrorMsg = 'Microphone permission blocked — allow Mic in browser to speak (you can still hear!).';
@@ -265,29 +282,59 @@
             });
         }
 
-        // ---- Live Speaker Decoder & Gapless Scheduler ----
+        // ---- Live Speaker Decoder, Native-Rate Upsampler & Compressed Loud Playback ----
         function playIncomingMulawFrame(b64Data, sr) {
             const ctx = unlockAudioContext();
             if (!ctx) return;
+            if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+                ctx.resume().catch(() => {});
+            }
             try {
                 const bytes = base64ToUint8(b64Data);
                 if (!bytes.length) return;
-                const sampleRate = (sr >= 8000 && sr <= 24000) ? sr : TARGET_SR;
-                const audioBuf = ctx.createBuffer(1, bytes.length, sampleRate);
-                const ch = audioBuf.getChannelData(0);
+                const srcRate = (sr >= 8000 && sr <= 24000) ? sr : TARGET_SR;
+                const dstRate = ctx.sampleRate || 48000;
+
+                // Decode 8-bit mu-law -> linear float and measure RMS
+                const decoded = new Float32Array(bytes.length);
                 let sumSq = 0;
                 for (let i = 0; i < bytes.length; i++) {
                     const s = MULAW_DECODE_TABLE[bytes[i]];
-                    ch[i] = s;
+                    decoded[i] = s;
                     sumSq += s * s;
                 }
                 const rms = Math.sqrt(sumSq / bytes.length);
-                remoteLevel = Math.min(100, Math.round(rms * 380));
+                remoteLevel = Math.min(100, Math.round(rms * 420));
 
-                if (!playbackGain) {
+                // Linearly resample into hardware ctx.sampleRate to prevent Android WebView / iOS 8kHz buffer silence bugs
+                const outLen = Math.max(1, Math.round((decoded.length * dstRate) / srcRate));
+                const audioBuf = ctx.createBuffer(1, outLen, dstRate);
+                const ch = audioBuf.getChannelData(0);
+                const step = (decoded.length - 1) / Math.max(1, outLen - 1);
+                for (let i = 0; i < outLen; i++) {
+                    const pos = i * step;
+                    const idx = pos | 0;
+                    const frac = pos - idx;
+                    const s0 = decoded[idx];
+                    const s1 = idx + 1 < decoded.length ? decoded[idx + 1] : s0;
+                    ch[i] = s0 + (s1 - s0) * frac;
+                }
+
+                if (!playbackGain || playbackGain.context !== ctx) {
                     playbackGain = ctx.createGain();
-                    playbackGain.gain.value = 1.45; // Crisp loud voice boost for noisy field environments
-                    playbackGain.connect(ctx.destination);
+                    playbackGain.gain.value = 2.2; // Loud clear voice boost for noisy field environments
+                    if (typeof ctx.createDynamicsCompressor === 'function') {
+                        playbackCompressor = ctx.createDynamicsCompressor();
+                        playbackCompressor.threshold.value = -24;
+                        playbackCompressor.knee.value = 18;
+                        playbackCompressor.ratio.value = 6;
+                        playbackCompressor.attack.value = 0.005;
+                        playbackCompressor.release.value = 0.12;
+                        playbackGain.connect(playbackCompressor);
+                        playbackCompressor.connect(ctx.destination);
+                    } else {
+                        playbackGain.connect(ctx.destination);
+                    }
                 }
 
                 const src = ctx.createBufferSource();
@@ -296,7 +343,7 @@
 
                 const now = ctx.currentTime;
                 if (nextPlayTime < now || nextPlayTime > now + 0.9) {
-                    nextPlayTime = now + 0.04;
+                    nextPlayTime = now + 0.035;
                 }
                 src.start(nextPlayTime);
                 nextPlayTime += audioBuf.duration;
@@ -432,17 +479,13 @@
                     micLevel = Math.min(100, Math.round(rms * 420));
 
                     if (pcmAccumLen >= CHUNK_SAMPLES) {
-                        const nowMs = Date.now();
-                        const hasVoice = rms > 0.004 || (nowMs - lastSentNonSilentAt) < 1200;
-                        if (hasVoice) {
-                            if (rms > 0.004) lastSentNonSilentAt = nowMs;
-                            const mulaw = new Uint8Array(CHUNK_SAMPLES);
-                            for (let k = 0; k < CHUNK_SAMPLES; k++) {
-                                mulaw[k] = linearToMulaw(pcmAccum[k]);
-                            }
-                            pendingPushQueue.push(uint8ToBase64(mulaw));
-                            drainPushQueue(callId);
+                        // Continuous streaming (no silence gate) — 2 KB per 250ms so soft voices are NEVER clipped!
+                        const mulaw = new Uint8Array(CHUNK_SAMPLES);
+                        for (let k = 0; k < CHUNK_SAMPLES; k++) {
+                            mulaw[k] = linearToMulaw(pcmAccum[k]);
                         }
+                        pendingPushQueue.push(uint8ToBase64(mulaw));
+                        drainPushQueue(callId);
                         // Shift leftover samples
                         const rem = pcmAccumLen - CHUNK_SAMPLES;
                         if (rem > 0) {
@@ -737,6 +780,7 @@
             toggleMute,
             toggleWalkieClip,
             playTone,
+            testSpeaker,
             startIncomingRingLoop,
             stopIncomingRingLoop,
             unlockAudioContext,
