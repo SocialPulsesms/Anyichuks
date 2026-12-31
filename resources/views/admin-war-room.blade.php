@@ -778,6 +778,16 @@
                             <input type="text" id="am-role" maxlength="80" value="Polling Unit Agent" placeholder="Role (e.g. Polling Unit / Ward Agent)"
                                 class="w-full px-3 py-2 rounded-xl bg-white/[0.04] border border-white/15 text-xs text-white">
 
+                            <!-- Campaign Device Recovery Email (Optional — Find Hub / Apple ID) -->
+                            <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                                <select id="am-device-platform" class="sm:col-span-2 px-2.5 py-2 rounded-xl bg-[#071115] border border-white/15 text-xs text-white cursor-pointer">
+                                    <option value="ANDROID">🤖 Android (Find Hub)</option>
+                                    <option value="IOS">🍎 iPhone (Find My)</option>
+                                </select>
+                                <input type="email" id="am-recovery-email" maxlength="160" placeholder="Recovery Email (Find Hub / Apple ID — optional)"
+                                    class="sm:col-span-3 px-3 py-2 rounded-xl bg-white/[0.04] border border-sky-400/25 text-xs text-white">
+                            </div>
+
                             <!-- Step 3: Cascading LGA -> Ward -> Official Polling Unit -->
                             <div class="space-y-2 pt-1 border-t border-white/[0.08]">
                                 <label id="am-loc-label" class="block text-[10px] font-black uppercase tracking-wider text-zinc-400">2. Assign Location (LGA → Ward → Polling Unit)</label>
@@ -2163,6 +2173,7 @@
                                         ${a.assigned_lga ? '📍 ' + esc(a.assigned_lga) + (a.assigned_ward ? ' • ' + esc(a.assigned_ward) : '') + (a.assigned_polling_unit ? ' • ' + esc(a.assigned_polling_unit) : '') : '📍 Any Assigned LGA'}
                                         • 📄 ${fmt(a.results_count)} EC8A • 🎥 ${fmt(a.reports_count)} Media/Reports • Last login: ${esc(a.last_login_ago)}
                                     </div>
+                                    ${a.recovery_email ? `<div class="text-[10px] text-sky-300 font-semibold mt-0.5">${a.device_platform === 'IOS' ? '🍎 Apple ID' : '🤖 Find Hub'}: <span class="font-mono-num">${esc(a.recovery_email)}</span></div>` : ''}
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5 flex-wrap pt-1.5 border-t border-white/[0.08]">
@@ -2170,6 +2181,10 @@
                                     class="px-2.5 py-1 rounded-lg bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-[10px] font-black transition">
                                     📍 Track Agent
                                 </a>
+                                <button type="button" data-email="${esc(a.recovery_email || '')}" data-plat="${esc(a.device_platform || 'ANDROID')}" onclick="window.editAgentRecovery(${a.id}, this.dataset.email, this.dataset.plat)"
+                                    class="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/30 text-sky-200 text-[10px] font-extrabold cursor-pointer">
+                                    📧 ${a.recovery_email ? 'Edit Recovery' : 'Set Recovery Email'}
+                                </button>
                                 <button type="button" onclick="window.toggleAgentActive(${a.id})"
                                     class="px-2.5 py-1 rounded-lg ${a.is_active ? 'bg-amber-400/15 hover:bg-amber-400/25 text-amber-200' : 'bg-[#22E57A]/20 hover:bg-[#22E57A]/35 text-[#22E57A]'} text-[10px] font-extrabold cursor-pointer">
                                     ${a.is_active ? '⏸ Suspend' : '▶ Reactivate'}
@@ -2214,6 +2229,8 @@
                             pin: pinVal !== '' ? pinVal : undefined,
                             allowed_races: document.getElementById('am-races')?.value || 'BOTH',
                             role_title: (document.getElementById('am-role')?.value || '').trim() || 'Polling Unit Agent',
+                            device_platform: document.getElementById('am-device-platform')?.value || 'ANDROID',
+                            recovery_email: (document.getElementById('am-recovery-email')?.value || '').trim() || undefined,
                             assigned_lga: (document.getElementById('am-lga')?.value || '').trim() || undefined,
                             assigned_ward: wardVal || undefined,
                             assigned_polling_unit: puVal || undefined,
@@ -2249,6 +2266,29 @@
                 });
                 if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
                 if (res.ok) await window.loadAgentsList();
+            };
+
+            window.editAgentRecovery = async function (id, currentEmail, currentPlatform) {
+                const email = prompt('Enter Campaign Recovery Email (Google Find Hub Gmail for Android, or Apple ID for iPhone).\nLeave blank to clear:', currentEmail || '');
+                if (email === null) return;
+                const trimmed = email.trim();
+                let platform = currentPlatform || 'ANDROID';
+                if (trimmed !== '') {
+                    platform = confirm('Click OK if this agent uses an Android phone (Google Find Hub).\nClick Cancel if this agent uses an iPhone (Apple Find My).') ? 'ANDROID' : 'IOS';
+                }
+                const res = await fetch(`/api/admin/agents/${id}/recovery`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
+                    body: JSON.stringify({ recovery_email: trimmed || null, device_platform: platform }),
+                });
+                if (res.status === 403) { window.location.href = WAR_ROOM_LOGIN_URL; return; }
+                const d = await res.json().catch(() => ({}));
+                if (!res.ok || !d.success) {
+                    const firstErr = d.errors ? Object.values(d.errors).flat()[0] : null;
+                    alert(d.error || firstErr || 'Could not save recovery email.');
+                    return;
+                }
+                await window.loadAgentsList();
             };
 
             window.resetAgentPin = async function (id, phone) {

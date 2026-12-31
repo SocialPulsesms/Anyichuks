@@ -412,9 +412,31 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         'assigned_lga' => 'Ohaozara',
         'assigned_ward' => 'Uburu',
         'assigned_polling_unit' => 'PU 004 Central Square',
+        'device_platform' => 'ANDROID',
+        'recovery_email' => 'ohaozara.ops1@anyigaemeya.org',
     ])->assertStatus(201)->json('agent');
 
+    expect($created['recovery_email'])->toBe('ohaozara.ops1@anyigaemeya.org');
+    expect($created['device_platform'])->toBe('ANDROID');
+
+    // Admin can update recovery email & platform cleanly; invalid email rejected 422
+    $warRoom->postJson("/api/admin/agents/{$created['id']}/recovery", [
+        'recovery_email' => 'not-an-email',
+    ])->assertStatus(422);
+
+    $warRoom->postJson("/api/admin/agents/{$created['id']}/recovery", [
+        'recovery_email' => 'uburu.ios1@anyigaemeya.org',
+        'device_platform' => 'IOS',
+    ])->assertStatus(200)
+      ->assertJsonPath('recovery_email', 'uburu.ios1@anyigaemeya.org')
+      ->assertJsonPath('device_platform', 'IOS');
+
     $this->flushSession();
+
+    // Guest cannot modify recovery email
+    $this->postJson("/api/admin/agents/{$created['id']}/recovery", [
+        'recovery_email' => 'hacker@evil.com',
+    ])->assertStatus(403);
 
     // 2. Unauthenticated callers are rejected from all GPS & Admin Live Map endpoints
     $this->postJson('/api/agent/shift', ['action' => 'clock_in'])->assertStatus(401);

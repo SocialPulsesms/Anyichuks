@@ -774,6 +774,8 @@ class FieldAgentPortalController extends Controller
             'assigned_ward'         => $a->assigned_ward,
             'assigned_polling_unit' => $a->assigned_polling_unit,
             'role_title'            => $a->role_title,
+            'device_platform'       => $a->device_platform ?: 'ANDROID',
+            'recovery_email'        => $a->recovery_email,
             'is_active'             => $a->is_active,
             'results_count'         => (int) $a->results_count,
             'reports_count'         => (int) $a->field_reports_count,
@@ -804,6 +806,8 @@ class FieldAgentPortalController extends Controller
             'assigned_ward'         => 'nullable|string|max:120',
             'assigned_polling_unit' => 'nullable|string|max:160',
             'role_title'            => 'nullable|string|max:80',
+            'device_platform'       => 'nullable|string|in:ANDROID,IOS',
+            'recovery_email'        => 'nullable|email:rfc|max:160',
         ]);
 
         $normalized = FieldAgent::normalizePhone($validated['phone']);
@@ -832,7 +836,12 @@ class FieldAgentPortalController extends Controller
             $agentCode = 'AGT-' . $lgaPrefix . '-' . random_int(1000, 9999);
         } while (FieldAgent::where('agent_code', $agentCode)->exists());
 
-        $agent = FieldAgent::create([
+        $recoveryEmail = isset($validated['recovery_email']) && trim((string) $validated['recovery_email']) !== ''
+            ? strtolower(trim((string) $validated['recovery_email']))
+            : null;
+        $devicePlatform = strtoupper((string) ($validated['device_platform'] ?? 'ANDROID')) === 'IOS' ? 'IOS' : 'ANDROID';
+
+        $createAttrs = [
             'agent_code'            => $agentCode,
             'name'                  => trim($validated['name']),
             'phone'                 => trim($validated['phone']),
@@ -844,7 +853,15 @@ class FieldAgentPortalController extends Controller
             'assigned_polling_unit' => isset($validated['assigned_polling_unit']) ? trim((string) $validated['assigned_polling_unit']) : null,
             'role_title'            => trim((string) ($validated['role_title'] ?? 'Polling Unit Agent')) ?: 'Polling Unit Agent',
             'is_active'             => true,
-        ]);
+        ];
+        if (Schema::hasColumn('field_agents', 'device_platform')) {
+            $createAttrs['device_platform'] = $devicePlatform;
+        }
+        if (Schema::hasColumn('field_agents', 'recovery_email')) {
+            $createAttrs['recovery_email'] = $recoveryEmail;
+        }
+
+        $agent = FieldAgent::create($createAttrs);
 
         if ($allowedRaces === FieldAgent::RACE_OHANIVO_REPS) {
             $header = 'OHANIVO ELECTION (ENGR. FELIX IGBOKE) — FIELD AGENT ACCESS';
@@ -934,6 +951,40 @@ class FieldAgentPortalController extends Controller
             'issued_pin'       => $plainPin,
             'whatsapp_message' => $whatsappMessage,
             'message'          => "New 6-digit PIN generated for {$agent->name}.",
+        ]);
+    }
+
+    public function adminUpdateRecovery(Request $request, int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+        $agent = FieldAgent::find($id);
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+
+        $validated = $request->validate([
+            'recovery_email'  => 'nullable|email:rfc|max:160',
+            'device_platform' => 'nullable|string|in:ANDROID,IOS',
+        ]);
+
+        if (Schema::hasColumn('field_agents', 'recovery_email')) {
+            $rawEmail = isset($validated['recovery_email']) ? strtolower(trim((string) $validated['recovery_email'])) : '';
+            $agent->recovery_email = $rawEmail !== '' ? $rawEmail : null;
+        }
+        if (Schema::hasColumn('field_agents', 'device_platform') && !empty($validated['device_platform'])) {
+            $agent->device_platform = strtoupper($validated['device_platform']) === 'IOS' ? 'IOS' : 'ANDROID';
+        }
+        $agent->save();
+
+        return response()->json([
+            'success'         => true,
+            'recovery_email'  => $agent->recovery_email,
+            'device_platform' => $agent->device_platform ?: 'ANDROID',
+            'message'         => $agent->recovery_email
+                ? "Recovery account ({$agent->recovery_email}) saved for {$agent->name}."
+                : "Recovery email cleared for {$agent->name}.",
         ]);
     }
 
@@ -1583,6 +1634,8 @@ class FieldAgentPortalController extends Controller
                 'assigned_lga'          => $a->assigned_lga,
                 'assigned_ward'         => $a->assigned_ward,
                 'assigned_polling_unit' => $a->assigned_polling_unit,
+                'device_platform'       => $a->device_platform ?: 'ANDROID',
+                'recovery_email'        => $a->recovery_email,
                 'is_on_shift'           => (bool) $a->is_on_shift,
                 'is_online'             => $isOnline,
                 'minutes_since_seen'    => $minsAgo,

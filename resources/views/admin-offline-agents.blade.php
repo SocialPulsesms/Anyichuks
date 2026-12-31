@@ -347,6 +347,17 @@
                 } catch {}
             };
 
+            window.copyRecoveryEmail = function (email, btn) {
+                if (!email) return;
+                navigator.clipboard?.writeText(email).then(() => {
+                    if (btn) {
+                        const orig = btn.textContent;
+                        btn.textContent = '✓ Copied!';
+                        setTimeout(() => { btn.textContent = orig; }, 1600);
+                    }
+                }).catch(() => { prompt('Copy recovery email:', email); });
+            };
+
             function isOfflineOrDark(a) {
                 return !a.is_online;
             }
@@ -449,6 +460,10 @@
                         </div>
                         ${a.assigned_polling_unit ? `<div class="text-[10px] text-zinc-400 truncate">🗳️ ${esc(a.assigned_polling_unit)}</div>` : ''}
                         <div class="text-[10px] text-rose-200/85 font-semibold">Last seen: ${esc(a.last_seen_ago)}</div>
+                        ${a.recovery_email ? `<div class="p-2 rounded-xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-between gap-2 text-[10px]">
+                            <span class="text-sky-200 truncate">${a.device_platform === 'IOS' ? '🍎 Apple ID' : '🤖 Find Hub'}: <strong class="font-mono-num text-white">${esc(a.recovery_email)}</strong></span>
+                            <button type="button" data-email="${esc(a.recovery_email)}" onclick="window.copyRecoveryEmail(this.dataset.email, this)" class="px-2 py-0.5 rounded-lg bg-sky-500/30 hover:bg-sky-500/45 text-white font-black shrink-0 cursor-pointer">📋 Copy</button>
+                        </div>` : ''}
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/30 border border-rose-500/50 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
                             ${hasCoords ? `<button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-[10px] font-extrabold cursor-pointer">🗺️ Last Pin &amp; Trail</button>` : '<span class="text-[10px] text-zinc-500">No GPS recorded yet</span>'}

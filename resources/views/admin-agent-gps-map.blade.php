@@ -359,6 +359,17 @@
                 window.renderFilteredAgents(true);
             };
 
+            window.copyRecoveryEmail = function (email, btn) {
+                if (!email) return;
+                navigator.clipboard?.writeText(email).then(() => {
+                    if (btn) {
+                        const orig = btn.textContent;
+                        btn.textContent = '✓ Copied!';
+                        setTimeout(() => { btn.textContent = orig; }, 1600);
+                    }
+                }).catch(() => { prompt('Copy recovery email:', email); });
+            };
+
             function renderDirectAgentSpotlight(agent) {
                 const box = document.getElementById('direct-agent-spotlight');
                 if (!box) return;
@@ -407,6 +418,11 @@
                                 <span>Last seen: <strong class="text-white">${esc(agent.last_seen_ago)}</strong></span>
                                 ${hasCoords ? `<span class="font-mono-num text-[#22E57A]">GPS: ${Number(agent.lat).toFixed(5)}, ${Number(agent.lng).toFixed(5)}</span>` : '<span class="text-amber-300 font-bold">No GPS ping recorded yet</span>'}
                             </div>
+                            ${agent.recovery_email ? `<div class="mt-1 inline-flex items-center gap-2 px-2.5 py-1 rounded-xl bg-sky-500/15 border border-sky-400/40 text-[11px] text-sky-200 font-bold">
+                                <span>${agent.device_platform === 'IOS' ? '🍎 Apple Find My ID:' : '🤖 Google Find Hub Email:'}</span>
+                                <span class="font-mono-num text-white">${esc(agent.recovery_email)}</span>
+                                <button type="button" data-email="${esc(agent.recovery_email)}" onclick="window.copyRecoveryEmail(this.dataset.email, this)" class="px-2 py-0.5 rounded-lg bg-sky-500/30 hover:bg-sky-500/45 text-white text-[10px] font-black cursor-pointer">📋 Copy</button>
+                            </div>` : ''}
                         </div>
                         <div class="flex items-center gap-2 flex-wrap">
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${agent.id}, ${agent.lat}, ${agent.lng})" class="px-3 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">🎯 Zoom Pin &amp; Trail</button>` : ''}

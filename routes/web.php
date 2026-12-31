@@ -352,6 +352,7 @@ Route::post('/api/admin/agents/{id}/clear-sos', [FieldAgentPortalController::cla
 Route::post('/api/admin/agents', [FieldAgentPortalController::class, 'adminCreateAgent'])->middleware('throttle:60,1,admin_create_agent');
 Route::post('/api/admin/agents/{id}/toggle-active', [FieldAgentPortalController::class, 'adminToggleAgent']);
 Route::post('/api/admin/agents/{id}/reset-pin', [FieldAgentPortalController::class, 'adminResetAgentPin']);
+Route::post('/api/admin/agents/{id}/recovery', [FieldAgentPortalController::class, 'adminUpdateRecovery']);
 Route::delete('/api/admin/agents/{id}', [FieldAgentPortalController::class, 'adminDeleteAgent']);
 Route::get('/api/admin/field-reports', [FieldAgentPortalController::class, 'adminListFieldReports']);
 Route::post('/api/admin/field-reports/{id}/status', [FieldAgentPortalController::class, 'adminUpdateFieldReportStatus']);

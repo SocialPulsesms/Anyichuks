@@ -23,6 +23,8 @@ class FieldAgent extends Model
         'assigned_ward',
         'assigned_polling_unit',
         'role_title',
+        'device_platform',
+        'recovery_email',
         'is_active',
         'is_on_shift',
         'shift_consent_at',
