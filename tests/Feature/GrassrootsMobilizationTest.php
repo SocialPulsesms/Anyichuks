@@ -10,7 +10,7 @@ test('grassroots mobilization supports registration, referral recruitment, assis
     // 1. Public /grassroots page loads cleanly with Ebonyi ward/PU cascade
     $this->get('/grassroots')
         ->assertStatus(200)
-        ->assertSee('Ebonyi Grassroots Mobilization Network', false)
+        ->assertSee('Ebonyi Supporters &amp; Recruitment Network', false)
         ->assertSee('/js/ebonyi-wards.js', false);
 
     // Homepage links prominently to /grassroots
@@ -150,7 +150,7 @@ test('grassroots mobilization supports registration, referral recruitment, assis
         ->get('/admin/grassroots')
         ->assertStatus(200)
         ->assertSee('id="exec-admin-sidebar"', false)
-        ->assertSee('Grassroots Recruiters, Downline', false);
+        ->assertSee('Supporters, Recruiters &amp; Full Activity History', false);
 
     $overview = $this->withSession($adminSession)
         ->getJson('/api/admin/grassroots/overview')

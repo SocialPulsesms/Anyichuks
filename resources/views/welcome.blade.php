@@ -426,7 +426,7 @@
                     <a href="/grassroots"
                         class="hover:text-emerald-300 text-[#22E57A] font-semibold transition-colors py-2 text-sm flex items-center gap-1.5">
                         <span>🌱</span>
-                        Grassroots
+                        Supporters
                     </a>
                     <a href="javascript:void(0);" onclick="window.openAboutModal(event);"
                         class="hover:text-amber-400 transition-colors py-2 text-sm font-medium">About</a>
@@ -624,11 +624,11 @@
                 <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE</span>
             </a>
 
-            <!-- Grassroots Mobilization & Recruitment -->
+            <!-- Supporters & Recruitment -->
             <a href="/grassroots" class="flex items-center justify-between p-3.5 rounded-xl bg-gradient-to-r from-emerald-500/20 to-emerald-600/10 border border-[#22E57A]/50 text-[#22E57A] font-bold transition-all">
                 <span class="flex items-center gap-3">
                     <span>🌱</span>
-                    <span>Grassroots Register &amp; Recruit</span>
+                    <span>Join Supporters &amp; Invite Others</span>
                 </span>
                 <span class="px-2 py-0.5 rounded-md bg-[#22E57A] text-[#04120B] text-[10px] font-black uppercase">JOIN</span>
             </a>

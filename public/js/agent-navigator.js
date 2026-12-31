@@ -310,9 +310,9 @@
                 : 0;
 
             const movingBadge = activeTarget.isMoving
-                ? `<span class="px-2 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-300/60 text-[10px] font-black uppercase tracking-wider text-cyan-200 animate-pulse">📡 TARGET ON THE MOVE${activeTarget.speedKmh > 0 ? ' • ' + activeTarget.speedKmh + ' km/h' : ''}${activeTarget.headingCardinal ? ' ' + escHtml(activeTarget.headingCardinal) : ''} • AUTO-TRACKING</span>`
+                ? `<span class="px-2 py-0.5 rounded-full bg-cyan-500/25 border border-cyan-300/60 text-[10px] font-black uppercase tracking-wider text-cyan-200 animate-pulse">📡 AGENT IS MOVING${activeTarget.speedKmh > 0 ? ' • ' + activeTarget.speedKmh + ' km/h' : ''}${activeTarget.headingCardinal ? ' ' + escHtml(activeTarget.headingCardinal) : ''} • FOLLOWING LIVE</span>`
                 : (activeTarget.wokeUpFromOffline
-                    ? `<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/25 border border-[#22E57A]/60 text-[10px] font-black uppercase tracking-wider text-[#22E57A] animate-pulse">🟢 DEAD/OFFLINE PHONE JUST RECONNECTED!</span>`
+                    ? `<span class="px-2 py-0.5 rounded-full bg-[#22E57A]/25 border border-[#22E57A]/60 text-[10px] font-black uppercase tracking-wider text-[#22E57A] animate-pulse">🟢 PHONE IS BACK ON!</span>`
                     : '');
 
             const stepsHtml = steps.slice(0, 12).map((s, idx) => `
@@ -334,7 +334,7 @@
                         </div>
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <span class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/50 text-[10px] font-black uppercase tracking-wider text-sky-200">🧭 LIVE SIGNAL ROUTE TO ${escHtml(activeTarget.isOnline ? 'ONLINE PHONE' : 'OFFLINE / LAST PIN')}</span>
+                                <span class="px-2 py-0.5 rounded-full bg-sky-500/25 border border-sky-400/50 text-[10px] font-black uppercase tracking-wider text-sky-200">🧭 DIRECTIONS TO ${escHtml(activeTarget.isOnline ? 'ACTIVE PHONE' : 'LAST KNOWN LOCATION')}</span>
                                 ${movingBadge}
                                 <span class="text-xs font-mono-num font-black text-[#22E57A]">🚗 ${escHtml(routeInfo.distText)} • ${escHtml(routeInfo.etaText)}</span>
                             </div>
@@ -342,14 +342,14 @@
                                 ${firstStep.icon} ${escHtml(firstStep.text)}
                             </div>
                             <div class="text-[11px] text-zinc-300 truncate">
-                                From <strong>${escHtml(originCoords?.label || 'Your GPS')}</strong> → <strong>${escHtml(activeTarget.name)}</strong> (${escHtml(activeTarget.code || '')})
+                                From <strong>${escHtml(originCoords?.label || 'Your Location')}</strong> → <strong>${escHtml(activeTarget.name)}</strong> (${escHtml(activeTarget.code || '')})
                             </div>
                         </div>
                     </div>
                     <div class="flex items-center gap-1.5 flex-wrap shrink-0">
                         <button type="button" onclick="window.__agentNavToggleFollow && window.__agentNavToggleFollow()"
                             class="px-2.5 py-1.5 rounded-xl ${autoFollowEnabled ? 'bg-cyan-400 text-[#04120B]' : 'bg-white/10 text-white'} text-[11px] font-black cursor-pointer">
-                            ${autoFollowEnabled ? '🎯 Auto-Follow ON' : '🎯 Auto-Follow OFF'}
+                            ${autoFollowEnabled ? '🎯 Follow on Map ON' : '🎯 Follow on Map OFF'}
                         </button>
                         <button type="button" onclick="window.__agentNavToggleVoice && window.__agentNavToggleVoice()"
                             class="px-2.5 py-1.5 rounded-xl ${voiceEnabled ? 'bg-[#22E57A] text-[#04120B]' : 'bg-white/10 text-white'} text-[11px] font-extrabold cursor-pointer">
@@ -357,7 +357,7 @@
                         </button>
                         <button type="button" onclick="window.__agentNavUseMyGps && window.__agentNavUseMyGps()"
                             class="px-2.5 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-[11px] font-extrabold cursor-pointer">
-                            📍 Refresh My GPS
+                            📍 Update My Location
                         </button>
                         <button type="button" onclick="window.setMapMode && window.setMapMode('satellite')"
                             class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">
@@ -365,7 +365,7 @@
                         </button>
                         <button type="button" onclick="window.__agentNavStop && window.__agentNavStop()"
                             class="px-2.5 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-500/45 text-rose-200 text-[11px] font-extrabold cursor-pointer">
-                            ✕ Stop Route
+                            ✕ Stop Directions
                         </button>
                     </div>
                 </div>

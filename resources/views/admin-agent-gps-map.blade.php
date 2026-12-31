@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
-    <title>Live Field Agents GPS Dashboard — Anyi Ga Emeya 2027</title>
+    <title>Find Active Agents — Anyi Ga Emeya 2027</title>
     <link rel="icon" type="image/jpeg" href="/images/favicon.jpg">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{{ asset('js/agent-navigator.js') }}?v=3"></script>
+    <script src="{{ asset('js/agent-navigator.js') }}?v=4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -84,39 +84,39 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/40 text-[10px] font-black uppercase tracking-widest text-[#22E57A]">
                         <span class="w-2 h-2 rounded-full bg-[#22E57A] animate-pulse"></span>
-                        DASHBOARD 1 • LIVE ACTIVE DEVICES (PHONE ON)
+                        ACTIVE AGENTS • PHONES CURRENTLY ON
                     </span>
-                    <span id="gps-last-updated" class="text-[11px] font-semibold text-zinc-400">Syncing live...</span>
+                    <span id="gps-last-updated" class="text-[11px] font-semibold text-zinc-400">Updating map...</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    🟢 Live Field Agents GPS Map
+                    🟢 Find Active Agents
                 </h1>
                 <p class="text-xs sm:text-sm text-zinc-400">
-                    Tracks all field agents whose phones are currently <strong class="text-emerald-300">ON &amp; actively reporting GPS</strong>, live battery levels, movement breadcrumb trails, and active Panic SOS alerts.
+                    Shows all agents whose phones are currently <strong class="text-emerald-300">ON &amp; sharing their location</strong>, battery level, movement path, and urgent help alerts.
                 </p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
                 <a href="/admin/offline-agents"
                    class="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 text-xs font-extrabold transition flex items-center gap-1.5">
-                    <span>📵 Offline &amp; Dead Phones</span>
+                    <span>📵 Unreachable Agents</span>
                     <span id="offline-link-badge" class="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-mono-num">0</span>
                 </a>
                 <a href="/download/agent-apk"
                    class="px-3.5 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-extrabold transition shadow-lg">
-                    📲 Android APK
+                    📲 Android App
                 </a>
                 <button type="button" id="btn-signal-sound" onclick="window.toggleMovementSound(this)"
                     class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition">
-                    🔔 Signal Alerts ON
+                    🔔 Movement Sound ON
                 </button>
                 <button type="button" id="btn-fit-live" onclick="window.manualRefreshLiveMap(this)"
                     class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 border border-white/15 text-white text-xs font-extrabold cursor-pointer transition-all">
-                    ↻ Sync &amp; Fit Live Pins
+                    ↻ Refresh Map
                 </button>
                 <button type="button" onclick="window.clearTrailOverlay()"
                     class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 text-xs font-bold cursor-pointer">
-                    ✕ Clear Trail
+                    ✕ Clear Path
                 </button>
             </div>
         </header>
@@ -124,29 +124,29 @@
         <!-- Live Device KPI Strip -->
         <section class="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <div class="glass-panel rounded-2xl p-4">
-                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">🟢 Live Online Now</div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-400">🟢 Active Right Now</div>
                 <div id="kpi-online" class="text-3xl font-black font-mono-num text-[#22E57A] mt-1">0</div>
-                <div class="text-[10px] text-zinc-400 mt-0.5">Pinged in last 5 mins</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">Updated in last 5 mins</div>
             </div>
             <div class="rounded-2xl p-4 bg-cyan-950/45 border border-cyan-400/45">
-                <div class="text-[10px] font-black uppercase tracking-wider text-cyan-300">📡 On The Move Now</div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-cyan-300">📡 Moving Right Now</div>
                 <div id="kpi-moving" class="text-3xl font-black font-mono-num text-cyan-300 mt-1">0</div>
-                <div class="text-[10px] text-cyan-200/80 mt-0.5">Active motion signal</div>
+                <div class="text-[10px] text-cyan-200/80 mt-0.5">Currently travelling</div>
             </div>
             <div class="glass-panel rounded-2xl p-4">
-                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-200">On Active Shift</div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-200">On Duty</div>
                 <div id="kpi-on-shift" class="text-3xl font-black font-mono-num text-white mt-1">0</div>
-                <div class="text-[10px] text-zinc-400 mt-0.5">Clocked in across LGAs</div>
+                <div class="text-[10px] text-zinc-400 mt-0.5">Signed in across LGAs</div>
             </div>
             <div class="glass-panel rounded-2xl p-4">
-                <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">🔋 Active Low Battery</div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-amber-300">🔋 Low Battery</div>
                 <div id="kpi-low-bat" class="text-3xl font-black font-mono-num text-amber-300 mt-1">0</div>
                 <div class="text-[10px] text-zinc-400 mt-0.5">Phone ON but ≤20% battery</div>
             </div>
             <div class="rounded-2xl p-4 bg-rose-950/50 border border-rose-500/45">
-                <div class="text-[10px] font-black uppercase tracking-wider text-rose-200">🚨 Live Panic SOS</div>
+                <div class="text-[10px] font-black uppercase tracking-wider text-rose-200">🚨 Urgent Help</div>
                 <div id="kpi-sos" class="text-3xl font-black font-mono-num text-rose-400 mt-1">0</div>
-                <div class="text-[10px] text-rose-200/80 mt-0.5">Immediate dispatch alerts</div>
+                <div class="text-[10px] text-rose-200/80 mt-0.5">Emergency help alerts</div>
             </div>
         </section>
 
@@ -163,10 +163,10 @@
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mr-1">Live View:</span>
-                <button type="button" data-status="LIVE_ALL" onclick="window.setMapStatus('LIVE_ALL')" class="filter-pill is-active">🟢 All Live Devices</button>
-                <button type="button" data-status="MOVING" onclick="window.setMapStatus('MOVING')" class="filter-pill">📡 On The Move</button>
-                <button type="button" data-status="SOS" onclick="window.setMapStatus('SOS')" class="filter-pill">🚨 Live SOS</button>
+                <span class="text-[10px] font-black uppercase tracking-widest text-zinc-400 mr-1">Show:</span>
+                <button type="button" data-status="LIVE_ALL" onclick="window.setMapStatus('LIVE_ALL')" class="filter-pill is-active">🟢 All Active Agents</button>
+                <button type="button" data-status="MOVING" onclick="window.setMapStatus('MOVING')" class="filter-pill">📡 Moving Now</button>
+                <button type="button" data-status="SOS" onclick="window.setMapStatus('SOS')" class="filter-pill">🚨 Urgent Help</button>
                 <button type="button" data-status="LOW_BATTERY" onclick="window.setMapStatus('LOW_BATTERY')" class="filter-pill">🔋 Low Battery</button>
             </div>
 
@@ -207,8 +207,8 @@
             <div class="xl:col-span-4 glass-panel rounded-3xl p-4 flex flex-col max-h-[705px]">
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
                     <div>
-                        <h2 class="text-sm font-black text-white">🟢 Live Online Agents</h2>
-                        <div id="roster-count-sub" class="text-[11px] text-zinc-400">Loading active phones...</div>
+                        <h2 class="text-sm font-black text-white">🟢 Active Agents List</h2>
+                        <div id="roster-count-sub" class="text-[11px] text-zinc-400">Loading active agents...</div>
                     </div>
                     <a href="/admin/war-room" class="px-2.5 py-1.5 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/35 text-[11px] font-extrabold text-[#22E57A]">
                         + Manage Agents
@@ -228,7 +228,7 @@
             <div class="px-5 py-4 border-b border-white/10 bg-[#072115] flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 border border-[#22E57A]/45 text-[10px] font-black uppercase tracking-widest text-[#22E57A]">🛰️ IN-DASHBOARD PINPOINT INSPECTOR</span>
+                        <span class="px-2 py-0.5 rounded-full bg-[#22E57A]/20 border border-[#22E57A]/45 text-[10px] font-black uppercase tracking-widest text-[#22E57A]">🛰️ CLOSE-UP STREET &amp; ROOF VIEW</span>
                         <span id="pin-modal-status" class="text-[11px] font-extrabold text-emerald-300"></span>
                     </div>
                     <h3 id="pin-modal-title" class="text-base sm:text-lg font-black text-white truncate mt-0.5">Agent Location</h3>
@@ -248,7 +248,7 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <span id="pin-modal-coords" class="font-mono-num text-[11px] text-[#22E57A] font-bold"></span>
                     <button type="button" id="pin-modal-copy-btn" onclick="window.copyPinCoords(this)"
-                        class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">📋 Copy GPS</button>
+                        class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">📋 Copy Location</button>
                 </div>
             </div>
 
@@ -288,7 +288,7 @@
             window.toggleMovementSound = function (btn) {
                 movementSoundEnabled = !movementSoundEnabled;
                 if (btn) {
-                    btn.textContent = movementSoundEnabled ? '🔔 Signal Alerts ON' : '🔕 Signal Alerts OFF';
+                    btn.textContent = movementSoundEnabled ? '🔔 Movement Sound ON' : '🔕 Movement Sound OFF';
                     btn.className = movementSoundEnabled
                         ? 'px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition'
                         : 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-300 text-xs font-bold cursor-pointer transition';
@@ -329,7 +329,7 @@
                     <div class="flex items-center gap-3 min-w-0">
                         <span class="w-10 h-10 rounded-2xl bg-cyan-400/20 border border-cyan-300/60 flex items-center justify-center text-lg shrink-0 animate-pulse">📡</span>
                         <div class="min-w-0">
-                            <div class="text-[10px] font-black uppercase tracking-widest text-cyan-300">LIVE MOVEMENT SIGNAL DETECTED${esc(others)}</div>
+                            <div class="text-[10px] font-black uppercase tracking-widest text-cyan-300">AGENT IS MOVING RIGHT NOW${esc(others)}</div>
                             <div class="text-sm font-black text-white truncate">
                                 ${esc(lead.name)} <span class="font-mono-num text-xs text-cyan-200">(${esc(lead.agent_code)})</span> IS ON THE MOVE!
                             </div>
@@ -341,11 +341,11 @@
                     <div class="flex items-center gap-2 shrink-0 flex-wrap">
                         <button type="button" onclick="window.toggleFollowAgent(${lead.id})"
                             class="px-3 py-2 rounded-xl ${Number(followAgentId) === Number(lead.id) ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-400 hover:bg-cyan-300 text-[#04120B]'} text-xs font-black cursor-pointer">
-                            ${Number(followAgentId) === Number(lead.id) ? '🎯 Auto-Following' : '🎯 Lock & Follow'}
+                            ${Number(followAgentId) === Number(lead.id) ? '🎯 Following' : '🎯 Follow on Map'}
                         </button>
                         <button type="button" onclick="window.navigateToAgent(${lead.id})"
                             class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] text-xs font-black cursor-pointer">
-                            🧭 Navigate Moving Target
+                            🧭 Get Directions
                         </button>
                     </div>
                 `;
@@ -949,8 +949,8 @@
                 if (el) { el.disabled = true; el.textContent = '⟳ Syncing...'; }
                 const ok = await window.refreshLiveAgentMap(true);
                 if (el) {
-                    el.textContent = ok ? '✓ Synced Live' : '⚠ Retry';
-                    setTimeout(() => { el.textContent = '↻ Sync & Fit Live Pins'; el.disabled = false; }, 1500);
+                    el.textContent = ok ? '✓ Updated' : '⚠ Retry';
+                    setTimeout(() => { el.textContent = '↻ Refresh Map'; el.disabled = false; }, 1500);
                 }
             };
 

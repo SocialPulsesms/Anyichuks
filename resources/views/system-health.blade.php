@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Production System Health Console</title>
+    <title>Website Status — Anyi Ga Emeya 2027</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -18,12 +18,12 @@
         <div class="flex justify-between items-center">
             <div>
                 <h1 class="text-3xl font-bold text-white flex items-center gap-3">
-                    <i data-lucide="activity" class="text-amber-400"></i> Production System Health
+                    <i data-lucide="activity" class="text-amber-400"></i> Website Status
                 </h1>
-                <p class="text-gray-400 text-sm mt-1">Real-time status of database, media intelligence pipeline, storage, and external providers.</p>
+                <p class="text-gray-400 text-sm mt-1">Live check of website database, news monitor, file storage, and connected services.</p>
             </div>
             <a href="/admin/media-intelligence" class="bg-white/10 hover:bg-white/20 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all flex items-center gap-2">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Media Intelligence Portal
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> News &amp; Media Monitor
             </a>
         </div>
 
@@ -38,7 +38,7 @@
             </div>
             <!-- Storage -->
             <div class="glass-panel p-6 rounded-xl border border-white/10">
-                <div class="text-xs text-gray-400 uppercase font-semibold mb-1">Storage System</div>
+                <div class="text-xs text-gray-400 uppercase font-semibold mb-1">File Storage</div>
                 <div class="text-xl font-bold text-emerald-400 flex items-center gap-2">
                     <i data-lucide="hard-drive" class="w-5 h-5"></i> {{ $storageStatus }}
                 </div>
@@ -61,7 +61,7 @@
 
         <!-- Providers List -->
         <div class="glass-panel p-6 rounded-xl border border-white/10">
-            <h2 class="text-xl font-bold text-white mb-4">Media Monitoring Providers</h2>
+            <h2 class="text-xl font-bold text-white mb-4">Connected News Sources</h2>
             <div class="divide-y divide-white/5">
                 @foreach($providers as $p)
                 <div class="py-3 flex justify-between items-center">
@@ -82,7 +82,7 @@
 
         <!-- Recent Runs -->
         <div class="glass-panel p-6 rounded-xl border border-white/10">
-            <h2 class="text-xl font-bold text-white mb-4">Recent Pipeline Execution Runs</h2>
+            <h2 class="text-xl font-bold text-white mb-4">Recent News Checks</h2>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs text-gray-400">
                     <thead class="bg-white/5 text-gray-300 uppercase text-[10px] tracking-wider">

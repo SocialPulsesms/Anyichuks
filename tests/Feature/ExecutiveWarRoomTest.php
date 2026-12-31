@@ -66,7 +66,7 @@ test('executive war room tracks 25% spread, prevents PU double-counting, detects
     // War Room dashboard renders cleanly for authenticated admin
     $admin->get('/admin/war-room')
         ->assertStatus(200)
-        ->assertSee('EBONYI 2027 EXECUTIVE WAR ROOM')
+        ->assertSee('EBONYI 2027 ELECTION RESULTS CENTER')
         ->assertSee('INEC Official Monitor');
 
     // Submit an Agent PU result for Onicha / Obeagu-Isu / PU 001
@@ -277,7 +277,7 @@ test('OHANIVO Jan 16 War Room tracks PDP, APC & NDC across Ohaozara, Onicha & Iv
     $admin = $this->withSession(['admin_logged_in' => true, 'war_room_logged_in' => true]);
     $admin->get('/admin/ohanivo-war-room')
         ->assertStatus(200)
-        ->assertSee('OHANIVO ELECTION WAR ROOM')
+        ->assertSee('OHANIVO ELECTION RESULTS CENTER')
         ->assertSee('Engr. Felix Igboke')
         ->assertSee('NDC');
 

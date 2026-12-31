@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
-    <title>Offline Agents &amp; Dead Phones Recovery — Anyi Ga Emeya 2027</title>
+    <title>Unreachable Agents — Anyi Ga Emeya 2027</title>
     <link rel="icon" type="image/jpeg" href="/images/favicon.jpg">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="{{ asset('js/agent-navigator.js') }}?v=3"></script>
+    <script src="{{ asset('js/agent-navigator.js') }}?v=4"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
         body {
@@ -83,39 +83,39 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/20 border border-rose-500/50 text-[10px] font-black uppercase tracking-widest text-rose-300">
                         <span class="w-2 h-2 rounded-full bg-rose-400 animate-pulse"></span>
-                        DASHBOARD 2 • OFFLINE, SILENT &amp; DEAD/POWERED-OFF PHONES
+                        UNREACHABLE AGENTS • PHONES OFF OR NO NETWORK
                     </span>
-                    <span id="off-last-updated" class="text-[11px] font-semibold text-zinc-400">Syncing...</span>
+                    <span id="off-last-updated" class="text-[11px] font-semibold text-zinc-400">Updating...</span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                    📵 Offline Agents &amp; Dead Phone Recovery Command
+                    📵 Unreachable Agents &amp; Switched-Off Phones
                 </h1>
                 <p class="text-xs sm:text-sm text-zinc-300/80">
-                    Monitors every agent who went <strong class="text-rose-300">silent (&gt;30m)</strong>, lost village network, or whose <strong class="text-amber-300">battery died / phone switched off</strong> — displaying their Last Known GPS Pin before shutdown plus direct Google Find Hub &amp; Apple Find My recovery launchers.
+                    Shows every agent who has been <strong class="text-rose-300">quiet for over 30 mins</strong>, lost village network, or whose <strong class="text-amber-300">battery died / phone switched off</strong> — displaying their Last Known Location plus quick links to Google Find Hub &amp; Apple Find My.
                 </p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
                 <a href="/admin/agent-gps-map"
                    class="px-3.5 py-2 rounded-xl bg-[#22E57A]/20 hover:bg-[#22E57A]/30 border border-[#22E57A]/50 text-[#22E57A] text-xs font-extrabold transition flex items-center gap-1.5">
-                    <span>🟢 Live Active Agents</span>
+                    <span>🟢 Find Active Agents</span>
                     <span id="live-link-badge" class="px-1.5 py-0.5 rounded-full bg-[#22E57A] text-[#04120B] text-[10px] font-mono-num">0</span>
                 </a>
                 <a href="https://www.google.com/android/find" target="_blank" rel="noopener"
                    class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 text-xs font-extrabold transition">
-                    🤖 Google Find Hub (Android Off)
+                    🤖 Google Find Phone (Android)
                 </a>
                 <a href="https://www.icloud.com/find" target="_blank" rel="noopener"
                    class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition">
-                    🍎 Apple Find My (iPhone Off)
+                    🍎 Apple Find My (iPhone)
                 </a>
                 <button type="button" id="btn-off-signal-sound" onclick="window.toggleOfflineSignalSound(this)"
                     class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition">
-                    🔔 Signal Watch ON
+                    🔔 Phone Alert ON
                 </button>
                 <button type="button" id="btn-fit-offline" onclick="window.manualRefreshOfflineMap(this)"
                     class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 active:scale-95 border border-white/15 text-white text-xs font-extrabold cursor-pointer transition-all">
-                    ↻ Sync &amp; Fit Last Pins
+                    ↻ Refresh Map
                 </button>
             </div>
         </header>
@@ -127,8 +127,8 @@
                 <span id="reconnected-toast-text" class="font-extrabold text-white"></span>
             </div>
             <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <button type="button" id="btn-nav-reconnected" class="hidden px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] font-black text-[11px] cursor-pointer">🧭 Navigate Signal Now</button>
-                <a id="link-reconnected-live" href="/admin/agent-gps-map" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] font-black text-[11px]">🟢 Track Live →</a>
+                <button type="button" id="btn-nav-reconnected" class="hidden px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] font-black text-[11px] cursor-pointer">🧭 Get Directions Now</button>
+                <a id="link-reconnected-live" href="/admin/agent-gps-map" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] font-black text-[11px]">🟢 View Active Map →</a>
             </div>
         </div>
 
@@ -219,8 +219,8 @@
             <div class="xl:col-span-4 glass-panel rounded-3xl p-4 flex flex-col max-h-[685px]">
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10 shrink-0">
                     <div>
-                        <h2 class="text-sm font-black text-white">📵 Offline &amp; Dead Phone Roster</h2>
-                        <div id="off-roster-sub" class="text-[11px] text-zinc-400">Loading unreachable devices...</div>
+                        <h2 class="text-sm font-black text-white">📵 Unreachable Agents List</h2>
+                        <div id="off-roster-sub" class="text-[11px] text-zinc-400">Loading unreachable agents...</div>
                     </div>
                 </div>
                 <div id="offline-agent-roster" class="flex-1 overflow-y-auto pt-3 space-y-2.5 pr-1">
@@ -237,7 +237,7 @@
             <div class="px-5 py-4 border-b border-white/10 bg-[#220D13] flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-[10px] font-black uppercase tracking-widest text-rose-200">📵 LAST KNOWN PINPOINT INSPECTOR</span>
+                        <span class="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-[10px] font-black uppercase tracking-widest text-rose-200">📵 LAST KNOWN LOCATION VIEW</span>
                         <span id="pin-modal-status" class="text-[11px] font-extrabold text-amber-300"></span>
                     </div>
                     <h3 id="pin-modal-title" class="text-base sm:text-lg font-black text-white truncate mt-0.5">Agent Last Location</h3>
@@ -257,7 +257,7 @@
                 <div class="flex items-center gap-2 flex-wrap">
                     <span id="pin-modal-coords" class="font-mono-num text-[11px] text-rose-300 font-bold"></span>
                     <button type="button" onclick="window.copyPinCoords(this)"
-                        class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">📋 Copy GPS</button>
+                        class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">📋 Copy Location</button>
                 </div>
             </div>
 
@@ -293,7 +293,7 @@
             window.toggleOfflineSignalSound = function (btn) {
                 signalWatchSoundEnabled = !signalWatchSoundEnabled;
                 if (btn) {
-                    btn.textContent = signalWatchSoundEnabled ? '🔔 Signal Watch ON' : '🔕 Signal Watch OFF';
+                    btn.textContent = signalWatchSoundEnabled ? '🔔 Phone Alert ON' : '🔕 Phone Alert OFF';
                     btn.className = signalWatchSoundEnabled
                         ? 'px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition'
                         : 'px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-zinc-300 text-xs font-bold cursor-pointer transition';
@@ -808,8 +808,8 @@
                 if (el) { el.disabled = true; el.textContent = '⟳ Syncing...'; }
                 const ok = await window.refreshOfflineMap(true);
                 if (el) {
-                    el.textContent = ok ? '✓ Synced' : '⚠ Retry';
-                    setTimeout(() => { el.textContent = '↻ Sync & Fit Last Pins'; el.disabled = false; }, 1500);
+                    el.textContent = ok ? '✓ Updated' : '⚠ Retry';
+                    setTimeout(() => { el.textContent = '↻ Refresh Map'; el.disabled = false; }, 1500);
                 }
             };
 

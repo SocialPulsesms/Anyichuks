@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Media Intelligence - Ifeanyi Chukwuma Odii</title>
+    <title>News &amp; Media Monitor - Ifeanyi Chukwuma Odii</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     
     <!-- Vite Assets or Tailwind CDN Fallback -->
@@ -117,7 +117,7 @@
     <div class="relative z-10 md:hidden bg-black/60 border-b border-white/10 px-6 py-3 flex justify-around text-xs">
         <a href="/contacts-dashboard" class="text-gray-400 hover:text-white font-medium">Contact Inquiries</a>
         <a href="/admin/media-intelligence" class="text-amber-400 font-bold">Media Intelligence</a>
-        <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium">System Health</a>
+        <a href="/admin/media-intelligence/health" class="text-gray-400 hover:text-white font-medium">Website Status</a>
     </div>
 
     <!-- Main Container -->
@@ -126,18 +126,18 @@
         <!-- Welcome Title & Badges -->
         <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 pb-6 mb-8 border-b border-white/10">
             <div>
-                <span class="text-xs font-bold tracking-widest text-amber-400 uppercase block">Media Intelligence Console</span>
-                <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-1">Mention & Reputation Dashboard</h1>
-                <p class="text-xs text-gray-400 mt-1">Near-real-time monitoring, with alerts triggered as soon as configured sources make new content available.</p>
+                <span class="text-xs font-bold tracking-widest text-amber-400 uppercase block">News &amp; Media Monitor</span>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-1">News &amp; Public Mentions</h1>
+                <p class="text-xs text-gray-400 mt-1">Live tracking of news articles and online mentions as soon as they are published.</p>
             </div>
 
             <!-- Configuration Modals Buttons -->
             <div class="flex flex-wrap gap-2">
                 <button onclick="openModal('keywords-modal')" class="bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium px-4 py-2.5 rounded-xl transition-all">
-                    Configure Keywords
+                    Tracked Words
                 </button>
                 <button onclick="openModal('providers-modal')" class="bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium px-4 py-2.5 rounded-xl transition-all">
-                    Sync Providers
+                    Refresh News Sources
                 </button>
                 <button onclick="openModal('alert-rules-modal')" class="bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium px-4 py-2.5 rounded-xl transition-all">
                     Alert Rules

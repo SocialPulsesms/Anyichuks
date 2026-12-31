@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Monitoring Health Console - Ifeanyi Chukwuma Odii</title>
+    <title>News Monitor Status - Ifeanyi Chukwuma Odii</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     
     <!-- Vite Assets or Tailwind CDN Fallback -->
@@ -114,19 +114,19 @@
         <!-- Welcome Title & Badges -->
         <div class="flex justify-between items-center pb-6 mb-8 border-b border-white/10">
             <div>
-                <span class="text-xs font-bold tracking-widest text-amber-400 uppercase block">Engine Diagnosis Console</span>
-                <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-1">Monitoring Health Status</h1>
+                <span class="text-xs font-bold tracking-widest text-amber-400 uppercase block">News Monitor Check</span>
+                <h1 class="text-2xl md:text-3xl font-extrabold text-white mt-1">News Monitor Status</h1>
             </div>
         </div>
 
         <!-- Diagnostic Summary Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <div class="bg-black/35 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-                <span class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Scraped Items</span>
+                <span class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Total Articles Checked</span>
                 <h3 class="text-2xl font-extrabold text-white mt-1">{{ $totalItemsFetched }}</h3>
             </div>
             <div class="bg-black/35 backdrop-blur-xl border border-white/10 rounded-2xl p-4">
-                <span class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">Total Mentions Accepted</span>
+                <span class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">Relevant News Saved</span>
                 <h3 class="text-2xl font-extrabold text-emerald-400 mt-1">{{ $totalItemsAccepted }}</h3>
             </div>
             <div class="bg-black/35 backdrop-blur-xl border border-white/10 rounded-2xl p-4">

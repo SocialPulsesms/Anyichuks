@@ -701,7 +701,7 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         $this->withSession($adminSession)
             ->get($navPath)
             ->assertStatus(200)
-            ->assertSee('/js/agent-navigator.js?v=3', false)
+            ->assertSee('/js/agent-navigator.js?v=4', false)
             ->assertSee('id="nav-guidance-panel"', false)
             ->assertSee('window.navigateToAgent', false)
             ->assertSee('window.toggleFollowAgent', false)

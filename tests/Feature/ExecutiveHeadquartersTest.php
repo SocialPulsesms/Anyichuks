@@ -56,7 +56,7 @@ test('system health route requires admin auth', function () {
     session(['admin_logged_in' => true]);
     $response = $this->get('/admin/system-health');
     $response->assertStatus(200);
-    $response->assertSee('Production System Health');
+    $response->assertSee('Website Status');
 });
 
 test('sitemap xml and robots txt return valid responses', function () {

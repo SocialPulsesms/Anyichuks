@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Grassroots Mobilization &amp; Recruitment Network | Anyi Ga Emeya 2027</title>
+    <title>Join Ebonyi Supporters &amp; Invite Others | Anyi Ga Emeya 2027</title>
     <meta name="description" content="Register into the official Anyi Ga Emeya 2027 Ebonyi Grassroots Mobilization Network, get your personal recruitment link, and mobilize your Polling Unit, Ward, and Community.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
@@ -68,15 +68,15 @@
                 <span class="w-9 h-9 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/50 flex items-center justify-center text-sm font-black text-[#22E57A] shrink-0">🌱</span>
                 <div class="leading-tight min-w-0">
                     <div class="text-xs sm:text-sm font-black tracking-wide text-white truncate">ANYI GA EMEYA 2027</div>
-                    <div class="text-[10px] font-bold text-[#22E57A] truncate">Ebonyi Grassroots Mobilization Network</div>
+                    <div class="text-[10px] font-bold text-[#22E57A] truncate">Ebonyi Supporters &amp; Recruitment Network</div>
                 </div>
             </a>
 
             <nav class="hidden md:flex items-center gap-2 text-xs font-bold">
                 <a href="/" class="px-3 py-1.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10">Home</a>
                 <a href="/campaign-2027" class="px-3 py-1.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10">Campaign 2027</a>
-                <a href="/live-feed" class="px-3 py-1.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10">🔴 Live Feed</a>
-                <a href="/grassroots" class="px-3 py-1.5 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/40 text-[#22E57A] font-extrabold">🌱 Grassroots</a>
+                <a href="/live-feed" class="px-3 py-1.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10">🔴 Live Updates</a>
+                <a href="/grassroots" class="px-3 py-1.5 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/40 text-[#22E57A] font-extrabold">🌱 Supporters</a>
             </nav>
 
             <div class="flex items-center gap-2">
@@ -105,8 +105,8 @@
                     </p>
                     <div class="flex items-center gap-2 flex-wrap pt-1">
                         <button type="button" data-grtab="register" onclick="window.switchGrassrootsTab('register')" class="tab-btn is-active">📝 Register Now</button>
-                        <button type="button" data-grtab="portal" onclick="window.switchGrassrootsTab('portal')" class="tab-btn">🤝 My Recruiter Portal &amp; Team</button>
-                        <button type="button" data-grtab="leaderboard" onclick="window.switchGrassrootsTab('leaderboard')" class="tab-btn">🏆 Top Recruiters &amp; LGA Map</button>
+                        <button type="button" data-grtab="portal" onclick="window.switchGrassrootsTab('portal')" class="tab-btn">🤝 My Invite Link &amp; Team</button>
+                        <button type="button" data-grtab="leaderboard" onclick="window.switchGrassrootsTab('leaderboard')" class="tab-btn">🏆 Top Recruiters &amp; LGAs</button>
                     </div>
                 </div>
 
@@ -283,13 +283,13 @@
                             <label class="text-[11px] font-extrabold uppercase tracking-wider text-sky-300">📍 Current Location / Town / Landmark</label>
                             <button type="button" id="btn-detect-gps" onclick="window.captureRegistrantGps()"
                                 class="px-3 py-1 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-[11px] font-extrabold cursor-pointer">
-                                📍 Auto-Detect My GPS Location
+                                📍 Find My Current Location
                             </button>
                         </div>
-                        <input id="gr-location" name="location_text" type="text" placeholder="e.g. Near Obiozara Market Square, Ohaozara (or click Auto-Detect GPS)" class="field-input">
+                        <input id="gr-location" name="location_text" type="text" placeholder="e.g. Near Obiozara Market Square, Ohaozara (or tap Find My Current Location)" class="field-input">
                         <input id="gr-lat" type="hidden">
                         <input id="gr-lng" type="hidden">
-                        <div id="gr-gps-status" class="text-[11px] text-zinc-400">Optional: Tap Auto-Detect GPS to verify your exact location on the War Room map.</div>
+                        <div id="gr-gps-status" class="text-[11px] text-zinc-400">Optional: Tap "Find My Current Location" to automatically fill in where you are right now.</div>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -848,7 +848,7 @@
                                 <div class="text-[11px] text-zinc-400">🗳️ ${esc(r.polling_unit)}</div>
                                 <div class="text-[11px] text-amber-200">🏘️ Community: ${esc(r.community_name)}</div>
                                 <div class="flex items-center justify-between text-[10px] text-zinc-500 pt-1">
-                                    <span>${r.phone_masked ? '📞 ' + esc(r.phone_masked) : esc(r.channel)}</span>
+                                    <span>${r.phone_masked ? '📞 ' + esc(r.phone_masked) : (r.channel === 'RECRUITER_ASSISTED' ? 'Registered by You' : 'Invited by Link')}</span>
                                     <span>${esc(r.registered_at || '')}</span>
                                 </div>
                             </div>

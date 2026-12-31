@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Grassroots Mobilization &amp; Recruitment Logs | Anyi Ga Emeya War Room</title>
+    <title>Supporters, Recruiters &amp; Activity History | Anyi Ga Emeya 2027</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -57,32 +57,32 @@
         <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div>
                 <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#22E57A]/15 border border-[#22E57A]/40 text-[10px] font-black uppercase tracking-widest text-[#22E57A]">
-                    <span>🌱</span><span>EXECUTIVE GRASSROOTS MOBILIZATION &amp; AUDIT LOGS</span>
+                    <span>🌱</span><span>SUPPORTERS &amp; RECRUITMENT RECORDS</span>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-black text-white mt-1.5">Grassroots Recruiters, Downline &amp; Complete Logs</h1>
-                <p class="text-xs text-zinc-400 mt-0.5">Full verified records of every recruiter, who they recruited, their Location, LGA, Ward, Polling Unit, and Community Name.</p>
+                <h1 class="text-2xl sm:text-3xl font-black text-white mt-1.5">Supporters, Recruiters &amp; Full Activity History</h1>
+                <p class="text-xs text-zinc-400 mt-0.5">Complete records of everyone who invited others, who they brought in, their Location, LGA, Ward, Polling Unit, and Community Name.</p>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
                 <a href="/grassroots" target="_blank" rel="noopener"
                     class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-extrabold">
-                    🌐 Open Public Grassroots Page
+                    🌐 Open Public Supporters Page
                 </a>
                 <a href="/api/admin/grassroots/export?type=recruiters"
                     class="px-3.5 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 border border-amber-400/45 text-amber-200 text-xs font-extrabold">
-                    📥 Export Recruiters CSV
+                    📥 Download Recruiters (Excel)
                 </a>
                 <a href="/api/admin/grassroots/export?type=members"
                     class="px-3.5 py-2 rounded-xl bg-[#22E57A]/20 hover:bg-[#22E57A]/35 border border-[#22E57A]/45 text-[#22E57A] text-xs font-extrabold">
-                    📥 Export All Members CSV
+                    📥 Download All Supporters (Excel)
                 </a>
                 <a href="/api/admin/grassroots/export?type=logs"
                     class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-extrabold">
-                    📥 Export Complete Logs CSV
+                    📥 Download Full History (Excel)
                 </a>
                 <button type="button" id="btn-sync-gr" onclick="window.loadAdminGrassroots(true)"
                     class="px-3.5 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">
-                    ↻ Sync Now
+                    ↻ Refresh List
                 </button>
             </div>
         </header>
@@ -118,7 +118,7 @@
                 <div id="kpi-communities" class="text-2xl font-black font-mono-num text-amber-200 mt-0.5">0</div>
             </div>
             <div class="glass-panel rounded-2xl p-3.5">
-                <div class="text-[10px] font-black uppercase text-zinc-400">Audit Log Entries</div>
+                <div class="text-[10px] font-black uppercase text-zinc-400">Activity Records</div>
                 <div id="kpi-logs" class="text-2xl font-black font-mono-num text-zinc-200 mt-0.5">0</div>
             </div>
         </section>
@@ -126,10 +126,10 @@
         <!-- Navigation Tabs + Filters Bar -->
         <section class="glass-panel rounded-2xl p-3.5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
             <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" data-admintab="recruiters" onclick="window.switchAdminTab('recruiters')" class="tab-pill is-active">🏆 Recruiters &amp; Who They Recruited</button>
-                <button type="button" data-admintab="members" onclick="window.switchAdminTab('members')" class="tab-pill">👥 All Registered Members</button>
-                <button type="button" data-admintab="logs" onclick="window.switchAdminTab('logs')" class="tab-pill">📜 Complete Recruitment Logs</button>
-                <button type="button" data-admintab="coverage" onclick="window.switchAdminTab('coverage')" class="tab-pill">🗺️ LGA &amp; Community Coverage</button>
+                <button type="button" data-admintab="recruiters" onclick="window.switchAdminTab('recruiters')" class="tab-pill is-active">🏆 Recruiters &amp; People They Invited</button>
+                <button type="button" data-admintab="members" onclick="window.switchAdminTab('members')" class="tab-pill">👥 All Registered Supporters</button>
+                <button type="button" data-admintab="logs" onclick="window.switchAdminTab('logs')" class="tab-pill">📜 Full Activity History</button>
+                <button type="button" data-admintab="coverage" onclick="window.switchAdminTab('coverage')" class="tab-pill">🗺️ LGA &amp; Community Reach</button>
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
@@ -214,6 +214,21 @@
             const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
             let activeTab = 'recruiters';
             let searchTimer = null;
+
+            function humanChannel(ch) {
+                if (ch === 'RECRUITER_ASSISTED') return 'Registered by Team Leader';
+                if (ch === 'REFERRAL_LINK') return 'Invited by Link';
+                if (ch === 'SELF_WEB') return 'Joined Directly';
+                return ch || 'Joined Directly';
+            }
+
+            function humanEvent(ev) {
+                if (ev === 'RECRUITER_ASSISTED') return 'Team Leader Registered';
+                if (ev === 'RECRUITED') return 'Invited Member';
+                if (ev === 'REGISTERED') return 'New Member';
+                if (ev === 'ADMIN_DELETED') return 'Removed by Office';
+                return ev || 'Activity';
+            }
 
             function esc(str) {
                 return String(str ?? '')
@@ -323,7 +338,7 @@
                                                 <div class="text-[11px] text-zinc-400">📍 ${esc(c.location_text || '--')}${c.latitude != null && c.longitude != null ? ` (${Number(c.latitude).toFixed(4)}, ${Number(c.longitude).toFixed(4)})` : ''}</div>
                                             </td>
                                             <td class="py-2.5 pr-3">
-                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${c.channel === 'RECRUITER_ASSISTED' ? 'bg-sky-500/20 text-sky-200' : 'bg-[#22E57A]/15 text-[#22E57A]'}">${esc(c.channel)}</span>
+                                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${c.channel === 'RECRUITER_ASSISTED' ? 'bg-sky-500/20 text-sky-200' : 'bg-[#22E57A]/15 text-[#22E57A]'}">${esc(humanChannel(c.channel))}</span>
                                             </td>
                                             <td class="py-2.5 text-[11px] text-zinc-400 whitespace-nowrap">${esc(c.created_at)}</td>
                                         </tr>
@@ -363,8 +378,8 @@
                         </td>
                         <td class="py-3 px-3">
                             ${m.recruited_by_name
-                                ? `<div class="text-[#22E57A] font-extrabold">${esc(m.recruited_by_name)}</div><div class="font-mono-num text-[10px] text-zinc-400">${esc(m.recruited_by_code)} (${esc(m.registration_channel)})</div>`
-                                : `<span class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 text-[10px] font-bold">Direct Self-Reg</span>`}
+                                ? `<div class="text-[#22E57A] font-extrabold">${esc(m.recruited_by_name)}</div><div class="font-mono-num text-[10px] text-zinc-400">${esc(m.recruited_by_code)} (${esc(humanChannel(m.registration_channel))})</div>`
+                                : `<span class="px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 text-[10px] font-bold">Joined Directly</span>`}
                         </td>
                         <td class="py-3 px-3 text-center font-mono-num font-black ${m.recruits_count > 0 ? 'text-amber-300 text-sm' : 'text-zinc-500'}">${m.recruits_count}</td>
                         <td class="py-3 px-3 text-[11px] text-zinc-400 whitespace-nowrap">${esc(m.created_at)}</td>
@@ -391,7 +406,7 @@
                             : (l.event_type === 'ADMIN_DELETED' ? 'bg-rose-500/25 text-rose-200' : 'bg-white/10 text-zinc-200'));
                     return `<tr class="hover:bg-white/[0.02]">
                         <td class="py-3 px-4 whitespace-nowrap">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badgeCls}">${esc(l.event_type)}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${badgeCls}">${esc(humanEvent(l.event_type))}</span>
                             <div class="text-[10px] font-mono-num text-zinc-400 mt-1">${esc(l.created_at)}</div>
                         </td>
                         <td class="py-3 px-3">
@@ -481,8 +496,8 @@
                     if (ts) ts.textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                 } finally {
                     if (showBtnFeedback && btn) {
-                        btn.textContent = '✓ Synced';
-                        setTimeout(() => { btn.textContent = '↻ Sync Now'; btn.disabled = false; }, 1200);
+                        btn.textContent = '✓ Updated';
+                        setTimeout(() => { btn.textContent = '↻ Refresh List'; btn.disabled = false; }, 1200);
                     }
                 }
             };

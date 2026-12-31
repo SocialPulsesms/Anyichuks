@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>Election War Room Access — ANYI GA EMEYA 2027</title>
+    <title>Election Results Center Sign In — ANYI GA EMEYA 2027</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -32,7 +32,7 @@
             </a>
             <div class="flex items-center gap-2">
                 @if(session('admin_logged_in') === true)
-                    <a href="/contacts-dashboard" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200 hover:text-amber-300">&larr; CRM</a>
+                    <a href="/contacts-dashboard" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200 hover:text-amber-300">&larr; Messages</a>
                 @endif
                 <a href="/" class="px-3 py-1.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs font-bold text-zinc-200 hover:text-[#22E57A]">Home</a>
             </div>
@@ -43,11 +43,11 @@
         <div class="w-full max-w-md bg-[#091410]/95 border border-[#22E57A]/35 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
             <div class="text-center space-y-2">
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-[10px] font-black uppercase tracking-widest text-amber-300">
-                    🔒 Restricted Election Situation Room
+                    🔒 Election Results Center
                 </span>
-                <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">War Room Security Lock</h1>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Election Center Sign In</h1>
                 <p class="text-xs text-zinc-400 leading-relaxed">
-                    Enter the dedicated Election War Room passcode to unlock live collation dashboards for <strong class="text-amber-300">OHANIVO (Jan 16)</strong> and <strong class="text-[#22E57A]">Ebonyi Governorship (Feb 6)</strong>.
+                    Enter your office password to open live election results for <strong class="text-amber-300">OHANIVO (Jan 16)</strong> and <strong class="text-[#22E57A]">Ebonyi Governorship (Feb 6)</strong>.
                 </p>
             </div>
 

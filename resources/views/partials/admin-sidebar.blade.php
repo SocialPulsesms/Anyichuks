@@ -69,7 +69,7 @@
             <span class="w-8 h-8 rounded-xl bg-[#22E57A]/15 border border-[#22E57A]/45 flex items-center justify-center text-sm font-black text-[#22E57A] shrink-0">A</span>
             <div class="min-w-0 leading-tight">
                 <div class="text-xs font-extrabold tracking-wide text-white truncate">ANYI GA EMEYA</div>
-                <div class="text-[10px] font-bold text-[#22E57A] truncate">Command Navigation</div>
+                <div class="text-[10px] font-bold text-[#22E57A] truncate">Main Menu</div>
             </div>
         </a>
         <button type="button" onclick="window.toggleExecSidebar(false)"
@@ -77,77 +77,77 @@
     </div>
 
     <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-        <!-- Group 1: Election Situation Rooms -->
+        <!-- Group 1: Election Centers -->
         <div class="space-y-1">
-            <div class="px-2.5 text-[10px] font-black uppercase tracking-widest text-[#22E57A]/80 mb-1.5">Election War Rooms</div>
+            <div class="px-2.5 text-[10px] font-black uppercase tracking-widest text-[#22E57A]/80 mb-1.5">Election Centers</div>
             <a href="/admin/war-room" class="exec-sb-link {{ $curPath === '/admin/war-room' ? 'is-active' : '' }}">
-                <span>🏛️</span><span>Ebonyi Gov War Room</span>
+                <span>🏛️</span><span>Ebonyi Governorship Results</span>
             </a>
             <a href="/admin/ohanivo-war-room" class="exec-sb-link {{ $curPath === '/admin/ohanivo-war-room' ? 'is-active-amber' : '' }}">
-                <span>⚡</span><span>Ohanivo War Room (Jan 16)</span>
+                <span>⚡</span><span>Ohanivo Results (Jan 16)</span>
             </a>
             <a href="/admin/agent-gps-map" class="exec-sb-link {{ $curPath === '/admin/agent-gps-map' ? 'is-active' : '' }}">
-                <span>🟢</span><span>Live Agents GPS Map</span>
+                <span>🟢</span><span>Find Active Agents</span>
             </a>
             <a href="/admin/offline-agents" class="exec-sb-link {{ $curPath === '/admin/offline-agents' ? 'is-active-rose' : '' }}">
-                <span>📵</span><span>Offline &amp; Dead Phones</span>
+                <span>📵</span><span>Unreachable Agents</span>
             </a>
             <a href="/admin/grassroots" class="exec-sb-link {{ $curPath === '/admin/grassroots' ? 'is-active' : '' }}">
-                <span>🌱</span><span>Grassroots &amp; Recruit Logs</span>
+                <span>🌱</span><span>Supporters &amp; Recruiters</span>
             </a>
             @if($isOnWarRoom)
                 <button type="button" onclick="window.toggleExecSidebar(false); window.openAgentManagerModal && window.openAgentManagerModal();"
                     class="exec-sb-link w-full text-left cursor-pointer">
-                    <span>👥</span><span>Manage Field Agents</span>
+                    <span>👥</span><span>Manage Agents</span>
                 </button>
             @else
                 <a href="/admin/war-room#agent-media-desk" class="exec-sb-link">
-                    <span>👥</span><span>Field Agents &amp; Media</span>
+                    <span>👥</span><span>Agents &amp; Reports</span>
                 </a>
             @endif
             <a href="{{ $isOnWarRoom ? '#agent-media-desk' : $warRoomBase . '#agent-media-desk' }}"
                onclick="window.toggleExecSidebar(false)" class="exec-sb-link">
-                <span>🎥</span><span>Agent Videos &amp; Reports</span>
+                <span>🎥</span><span>Agent Videos &amp; Updates</span>
             </a>
         </div>
 
-        <!-- Group 2: Admin & Intelligence -->
+        <!-- Group 2: Office & Reports -->
         <div class="space-y-1">
-            <div class="px-2.5 text-[10px] font-black uppercase tracking-widest text-amber-300/80 mb-1.5">Admin &amp; Intelligence</div>
+            <div class="px-2.5 text-[10px] font-black uppercase tracking-widest text-amber-300/80 mb-1.5">Office &amp; Reports</div>
             <a href="/contacts-dashboard" class="exec-sb-link {{ $curPath === '/contacts-dashboard' ? 'is-active-amber' : '' }}">
-                <span>📬</span><span>Contact Inquiries &amp; CRM</span>
+                <span>📬</span><span>Messages &amp; Contacts</span>
             </a>
             <a href="/admin/media-intelligence" class="exec-sb-link {{ $curPath === '/admin/media-intelligence' ? 'is-active' : '' }}">
-                <span>📡</span><span>Media Intelligence</span>
+                <span>📡</span><span>News &amp; Media Monitor</span>
             </a>
             <a href="/admin/media-intelligence/health" class="exec-sb-link {{ $curPath === '/admin/media-intelligence/health' ? 'is-active' : '' }}">
-                <span>💓</span><span>Media Intel Health</span>
+                <span>💓</span><span>News Monitor Status</span>
             </a>
             <a href="/admin/system-health" class="exec-sb-link {{ $curPath === '/admin/system-health' ? 'is-active' : '' }}">
-                <span>🖥️</span><span>System Health</span>
+                <span>🖥️</span><span>Website Status</span>
             </a>
         </div>
 
-        <!-- Group 3: Field Apps & Public Pages -->
+        <!-- Group 3: Public Pages & Apps -->
         <div class="space-y-1">
-            <div class="px-2.5 text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Field &amp; Public Pages</div>
+            <div class="px-2.5 text-[10px] font-black uppercase tracking-widest text-zinc-400 mb-1.5">Public Pages &amp; Apps</div>
             <a href="/agent-login" target="_blank" rel="noopener" class="exec-sb-link">
-                <span>🛡️</span><span>Field Agent Portal</span>
+                <span>🛡️</span><span>Agent Login Page</span>
             </a>
             <a href="/download/agent-apk" class="exec-sb-link" style="color:#6EE7B7;">
-                <span>📲</span><span>Download Android APK</span>
+                <span>📲</span><span>Download Android App</span>
             </a>
             <a href="/live-feed" target="_blank" rel="noopener" class="exec-sb-link">
-                <span>🔴</span><span>Ebonyi Live Feed</span>
+                <span>🔴</span><span>Ebonyi Live Updates</span>
             </a>
             <a href="/campaign-2027" target="_blank" rel="noopener" class="exec-sb-link">
-                <span>🗳️</span><span>Campaign 2027 Hub</span>
+                <span>🗳️</span><span>2027 Campaign Page</span>
             </a>
             <a href="/grassroots" target="_blank" rel="noopener" class="exec-sb-link" style="color:#6EE7B7;">
-                <span>🌱</span><span>Public Grassroots Page</span>
+                <span>🌱</span><span>Join Supporters Page</span>
             </a>
             <a href="/press" target="_blank" rel="noopener" class="exec-sb-link">
-                <span>📰</span><span>Press &amp; Media Kit</span>
+                <span>📰</span><span>Press &amp; Photos</span>
             </a>
             <a href="/contact" target="_blank" rel="noopener" class="exec-sb-link">
                 <span>📞</span><span>Contact Office</span>
@@ -164,14 +164,14 @@
                 @csrf
                 <input type="hidden" name="next" value="{{ $curPath }}">
                 <button type="submit" class="w-full py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[11px] font-extrabold text-rose-200 cursor-pointer">
-                    🔒 Lock War Room
+                    🔒 Sign Out
                 </button>
             </form>
         @else
             <form action="/contacts-logout" method="POST">
                 @csrf
                 <button type="submit" class="w-full py-2 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-[11px] font-extrabold text-rose-200 cursor-pointer">
-                    🔒 Sign Out Admin
+                    🔒 Sign Out
                 </button>
             </form>
         @endif

@@ -163,7 +163,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         return view('admin-war-room', [
             'race' => self::RACE_EBONYI_GOV,
-            'raceTitle' => 'EBONYI 2027 EXECUTIVE WAR ROOM',
+            'raceTitle' => 'EBONYI 2027 ELECTION RESULTS CENTER',
             'raceSubtitle' => 'Ebonyi Governorship (Feb 6, 2027) • Dr. Ifeanyi Chukwuma Odii',
             'pdpCandidate' => 'PDP • Dr. Ifeanyi Odii',
             'thirdPartyCode' => 'LP',
@@ -185,7 +185,7 @@ class ExecutiveWarRoomDashboardController extends Controller
 
         return view('admin-war-room', [
             'race' => self::RACE_OHANIVO_REPS,
-            'raceTitle' => 'OHANIVO ELECTION WAR ROOM',
+            'raceTitle' => 'OHANIVO ELECTION RESULTS CENTER',
             'raceSubtitle' => 'OHANIVO Federal Constituency (Jan 16, 2027) • Chief Engr. Felix Ogbonnaya Igboke',
             'pdpCandidate' => 'PDP • Engr. Felix Igboke',
             'thirdPartyCode' => 'NDC',

@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Contacts Dashboard - Ifeanyi Chukwuma Odii</title>
+    <title>Messages &amp; Contacts - Ifeanyi Chukwuma Odii</title>
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -115,7 +115,7 @@
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-white/10 pb-6 mb-6">
             <div>
                 <span class="text-xs font-bold tracking-widest text-amber-400 uppercase block">Executive Campaign & CRM Console</span>
-                <h1 class="text-2xl md:text-3xl lg:text-4xl font-extrabold text-white mt-1">ANYI GA EMEYA 2027 Command Center</h1>
+                <h1 class="text-2xl md:text-3xl lg:text-4xl font-extrabold text-white mt-1">Messages &amp; Contacts Center</h1>
             </div>
             
             <!-- Quick Stats Badges -->
