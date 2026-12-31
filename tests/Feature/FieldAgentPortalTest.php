@@ -603,9 +603,17 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
     expect($iosResp->getContent())->toContain('com.apple.webClip.managed');
     expect($iosResp->getContent())->toContain('<string>Anyichuks Agent</string>');
 
+    expect(file_exists(public_path('images/app-icon-192.png')))->toBeTrue();
+    expect(file_exists(public_path('images/app-icon-512.png')))->toBeTrue();
+    $manifest = json_decode((string) file_get_contents(public_path('agent-manifest.json')), true);
+    expect($manifest['display'] ?? null)->toBe('standalone');
+    expect($manifest['icons'][0]['src'] ?? null)->toBe('/images/app-icon-192.png');
+
     $this->get('/')
         ->assertStatus(200)
         ->assertSee('id="hero-app-download-bar"', false)
+        ->assertSee('/agent-manifest.json?v=2', false)
+        ->assertSee('handleAndroidInstallClick', false)
         ->assertSee('/download/agent-apk', false)
         ->assertSee('/download/iphone-app', false)
         ->assertSee('openIosInstallModal', false);

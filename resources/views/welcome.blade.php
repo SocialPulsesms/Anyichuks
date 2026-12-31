@@ -5,7 +5,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>Ifeanyi Chukwuma Odii</title>
+    <meta name="theme-color" content="#050B08">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Anyichuks Agent">
     <link rel="icon" type="image/jpeg" href="{{ asset('images/favicon.jpg') }}">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('images/apple-touch-icon.png') }}">
+    <link rel="manifest" href="/agent-manifest.json?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="image" fetchpriority="high" href="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}">
@@ -615,8 +621,8 @@
 
             <!-- Official Field Agent App (Android & iPhone) -->
             <div class="grid grid-cols-2 gap-2 pt-1">
-                <a href="/download/agent-apk" onclick="window.closeMobileNav()" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/45 text-[#22E57A] text-xs font-extrabold transition-all">
-                    <span>🤖</span><span>Android APK</span>
+                <a href="/download/agent-apk" onclick="window.closeMobileNav(); return window.handleAndroidInstallClick(event);" class="flex items-center justify-center gap-1.5 p-3 rounded-xl bg-[#22E57A]/15 hover:bg-[#22E57A]/25 border border-[#22E57A]/45 text-[#22E57A] text-xs font-extrabold transition-all">
+                    <span>🤖</span><span>Android App</span>
                 </a>
                 @php $iosTfUrl = trim((string) config('app.ios_testflight_url', '')); @endphp
                 @if($iosTfUrl !== '')
@@ -903,13 +909,13 @@
                             <span class="px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-bold text-zinc-200">v1.1 • Offline Ready</span>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            <a href="/download/agent-apk" onclick="event.stopPropagation();"
+                            <a href="/download/agent-apk" id="hero-android-install-btn" onclick="return window.handleAndroidInstallClick(event);"
                                 class="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] active:scale-[0.98] text-[#04120B] font-extrabold text-xs transition shadow-lg">
                                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                                     <path d="M17.523 15.341a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm-9.546 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm9.873-6.418 1.44-2.495a.35.35 0 1 0-.606-.35l-1.46 2.528A8.957 8.957 0 0 0 12 7.25c-1.89 0-3.643.583-5.095 1.581l-1.46-2.528a.35.35 0 1 0-.606.35l1.44 2.495C3.978 10.67 2.5 13.148 2.5 16h19c0-2.852-1.478-5.33-3.65-7.077Z"/>
                                 </svg>
                                 <span class="leading-tight text-left">
-                                    <span class="block text-[9px] uppercase tracking-wider opacity-80 font-black">Download APK</span>
+                                    <span class="block text-[9px] uppercase tracking-wider opacity-80 font-black">Install &amp; Download</span>
                                     <span class="block text-xs font-black">Android App</span>
                                 </span>
                             </a>
@@ -937,9 +943,9 @@
                                 </a>
                             @endif
                         </div>
-                        <div class="mt-2 flex items-center justify-between text-[10px] text-zinc-300/90">
-                            <span>EC8A Uploads • Live &amp; Offline GPS</span>
-                            <a href="/agent-login" onclick="event.stopPropagation();" class="text-amber-300 hover:underline font-bold">Agent Login →</a>
+                        <div class="mt-2 flex items-center justify-between text-[10px] text-zinc-300/90 gap-2">
+                            <span id="hero-app-install-note">Adds to Home Screen + Offline GPS</span>
+                            <a href="/agent-login" onclick="event.stopPropagation();" class="text-amber-300 hover:underline font-bold shrink-0">Agent Login →</a>
                         </div>
                     </div>
                 </summary>
@@ -3379,6 +3385,58 @@
 
     <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
+        let deferredAndroidInstallPrompt = null;
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/agent-sw.js').catch(() => {});
+        }
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredAndroidInstallPrompt = e;
+        });
+        window.addEventListener('appinstalled', () => {
+            deferredAndroidInstallPrompt = null;
+            const note = document.getElementById('hero-app-install-note');
+            if (note) {
+                note.textContent = '✓ Anyichuks Agent added to your Home Screen!';
+                note.classList.add('text-[#22E57A]', 'font-bold');
+            }
+        });
+
+        function triggerApkFileDownload() {
+            const a = document.createElement('a');
+            a.href = '/download/agent-apk';
+            a.download = 'AnyichuksAgent-FieldTracker.apk';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        }
+
+        window.handleAndroidInstallClick = function (e) {
+            if (e) e.stopPropagation();
+            const note = document.getElementById('hero-app-install-note');
+            if (deferredAndroidInstallPrompt) {
+                if (e) e.preventDefault();
+                const promptEvent = deferredAndroidInstallPrompt;
+                deferredAndroidInstallPrompt = null;
+                if (note) note.textContent = 'Tap Install to add to Home Screen — APK downloads right after...';
+                promptEvent.prompt();
+                Promise.resolve(promptEvent.userChoice)
+                    .catch(() => null)
+                    .finally(() => {
+                        setTimeout(() => {
+                            triggerApkFileDownload();
+                            if (note) {
+                                note.textContent = '✓ Home Screen install + Android APK downloaded!';
+                                note.classList.add('text-[#22E57A]', 'font-bold');
+                            }
+                        }, 500);
+                    });
+                return false;
+            }
+            if (note) note.textContent = '⬇ Downloading Android APK (installs directly to Home Screen)...';
+            return true;
+        };
+
         window.openIosInstallModal = function () {
             const m = document.getElementById('ios-install-modal');
             if (!m) return;
