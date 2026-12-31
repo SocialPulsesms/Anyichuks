@@ -1862,6 +1862,91 @@ class FieldAgentPortalController extends Controller
         return response()->json(['success' => true, 'message' => "SOS alert cleared for {$agent->name}."]);
     }
 
+    /**
+     * Pin a recovered phone coordinate discovered via Google Find Phone (Android)
+     * or Apple Find My (iPhone) directly onto the War Room map without falsely
+     * marking an offline/dead phone as actively on-shift online.
+     */
+    public function adminPinRecoveryLocation(Request $request, int $id)
+    {
+        if (!$this->isAdminOrWarRoom()) {
+            return response()->json(['error' => 'Unauthorized.'], 403);
+        }
+
+        $validated = $request->validate([
+            'latitude'  => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+            'provider'  => 'required|string|in:GOOGLE_FIND_PHONE,APPLE_FIND_MY,MANUAL_RECOVERY',
+            'note'      => 'nullable|string|max:220',
+        ]);
+
+        $lat = round((float) $validated['latitude'], 7);
+        $lng = round((float) $validated['longitude'], 7);
+
+        if (abs($lat) < 0.0001 && abs($lng) < 0.0001) {
+            return response()->json(['error' => 'Invalid GPS coordinates (0, 0). Please paste valid phone coordinates.'], 422);
+        }
+
+        $provider = (string) $validated['provider'];
+        $note = trim((string) ($validated['note'] ?? ''));
+
+        $agent = DB::transaction(function () use ($id, $lat, $lng, $provider) {
+            $locked = FieldAgent::whereKey($id)->lockForUpdate()->first();
+            if (!$locked) {
+                return null;
+            }
+
+            $locked->last_lat = $lat;
+            $locked->last_lng = $lng;
+            $locked->last_accuracy = 15;
+            if (!$locked->is_on_shift || !$locked->last_seen_at || $locked->last_seen_at->lt(now()->subMinutes(10))) {
+                $locked->gps_status = 'RECOVERY_PIN';
+            }
+            $locked->save();
+
+            if (Schema::hasTable('agent_location_pings')) {
+                DB::table('agent_location_pings')->insertOrIgnore([
+                    'field_agent_id' => $locked->id,
+                    'client_ping_id' => 'rec-' . Str::uuid()->toString(),
+                    'latitude'       => $lat,
+                    'longitude'      => $lng,
+                    'accuracy'       => 15,
+                    'battery_pct'    => $locked->last_battery,
+                    'is_charging'    => (bool) $locked->is_charging,
+                    'is_sos'         => false,
+                    'source'         => $provider,
+                    'recorded_at'    => now(),
+                    'created_at'     => now(),
+                ]);
+            }
+
+            return $locked;
+        });
+
+        if (!$agent) {
+            return response()->json(['error' => 'Agent not found.'], 404);
+        }
+
+        $providerLabel = match ($provider) {
+            'GOOGLE_FIND_PHONE' => 'Google Find Phone (Android)',
+            'APPLE_FIND_MY'     => 'Apple Find My (iPhone)',
+            default             => 'Phone Finder Recovery',
+        };
+
+        return response()->json([
+            'success'  => true,
+            'message'  => "Pinned {$agent->name}'s location from {$providerLabel}" . ($note !== '' ? " ({$note})" : '') . '.',
+            'agent'    => [
+                'id'         => $agent->id,
+                'name'       => $agent->name,
+                'agent_code' => $agent->agent_code,
+                'lat'        => $agent->last_lat,
+                'lng'        => $agent->last_lng,
+                'provider'   => $provider,
+            ],
+        ]);
+    }
+
     public function downloadAndroidApk()
     {
         $apkPath = public_path('downloads/AnyichuksAgent.apk');

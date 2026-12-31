@@ -728,3 +728,98 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
             ->assertDontSee('cartocdn.com', false);
     }
 });
+
+test('in-app phone recovery hub pins Find My / Find Phone locations safely, download dock sits in right sidebar, and homepage uses stateless edge caching + WebP', function () {
+    $agent = FieldAgent::create([
+        'agent_code'       => 'AGT-REC-7701',
+        'name'             => 'Dead Battery Agent',
+        'phone'            => '08035556666',
+        'phone_normalized' => '2348035556666',
+        'pin_hash'         => \Illuminate\Support\Facades\Hash::make('123456'),
+        'allowed_races'    => 'EBONYI_GOV',
+        'assigned_lga'     => 'Abakaliki',
+        'device_platform'  => 'IOS',
+        'recovery_email'   => 'abakaliki.agent7@anyigaemeya.org',
+        'is_active'        => true,
+        'is_on_shift'      => false,
+        'last_battery'     => 4,
+        'last_seen_at'     => now()->subHours(2),
+    ]);
+
+    // 1. Auth & validation guards on /api/admin/agents/{id}/pin-recovery-location
+    $this->postJson("/api/admin/agents/{$agent->id}/pin-recovery-location", [
+        'latitude'  => 6.32485,
+        'longitude' => 8.11368,
+        'provider'  => 'APPLE_FIND_MY',
+    ])->assertStatus(403);
+
+    $admin = $this->withSession(['war_room_logged_in' => true]);
+
+    // Null-island (0, 0) rejected
+    $admin->postJson("/api/admin/agents/{$agent->id}/pin-recovery-location", [
+        'latitude'  => 0,
+        'longitude' => 0,
+        'provider'  => 'APPLE_FIND_MY',
+    ])->assertStatus(422);
+
+    // Invalid provider / out-of-range coords rejected
+    $admin->postJson("/api/admin/agents/{$agent->id}/pin-recovery-location", [
+        'latitude'  => 95.5,
+        'longitude' => 8.11,
+        'provider'  => 'UNKNOWN_TOOL',
+    ])->assertStatus(422);
+
+    // Non-existent agent returns 404
+    $admin->postJson('/api/admin/agents/999999/pin-recovery-location', [
+        'latitude'  => 6.32485,
+        'longitude' => 8.11368,
+        'provider'  => 'GOOGLE_FIND_PHONE',
+    ])->assertStatus(404);
+
+    // Valid Apple Find My pin persists location & audit trail WITHOUT falsely marking offline phone online!
+    $admin->postJson("/api/admin/agents/{$agent->id}/pin-recovery-location", [
+        'latitude'  => 6.32485,
+        'longitude' => 8.11368,
+        'provider'  => 'APPLE_FIND_MY',
+        'note'      => 'Spotted near Abakaliki Town Hall',
+    ])->assertStatus(200)
+        ->assertJsonPath('success', true)
+        ->assertJsonPath('agent.provider', 'APPLE_FIND_MY');
+
+    $agent->refresh();
+    expect((float) $agent->last_lat)->toBe(6.32485);
+    expect((float) $agent->last_lng)->toBe(8.11368);
+    expect($agent->gps_status)->toBe('RECOVERY_PIN');
+    expect((bool) $agent->is_on_shift)->toBeFalse();
+    expect(\App\Models\AgentLocationPing::where('field_agent_id', $agent->id)->where('source', 'APPLE_FIND_MY')->count())->toBe(1);
+
+    // 2. Both GPS dashboards render the In-App Phone Finder Hub modal
+    foreach (['/admin/offline-agents', '/admin/agent-gps-map'] as $dash) {
+        $admin->get($dash)
+            ->assertStatus(200)
+            ->assertSee('id="device-recovery-hub-modal"', false)
+            ->assertSee('openPhoneRecoveryHub', false)
+            ->assertSee('pin-recovery-location', false);
+    }
+
+    // 3. Homepage places download bar on the RIGHT sidebar (not centered), uses WebP hero, compiled Vite CSS (no Tailwind Play CDN), and public edge cache headers with zero cookies
+    $home = $this->get('/')->assertStatus(200);
+    $home->assertSee('id="anyichuks-install-banner"', false)
+        ->assertSee('id="anyichuks-install-mini-pill"', false)
+        ->assertSee('right-3 md:right-4 lg:right-6', false)
+        ->assertDontSee('bottom-4 left-1/2 -translate-x-1/2', false)
+        ->assertSee('landing-profile.webp', false)
+        ->assertSee('app-icon-192.webp', false);
+
+    if (file_exists(public_path('build/manifest.json'))) {
+        $home->assertDontSee('cdn.tailwindcss.com', false);
+    }
+
+    expect((string) $home->headers->get('Cache-Control'))->toContain('public');
+    expect((string) $home->headers->get('Cache-Control'))->toContain('s-maxage=120');
+    expect($home->headers->getCookies())->toBeEmpty();
+
+    $news = $this->get('/api/breaking-news')->assertStatus(200);
+    expect((string) $news->headers->get('Cache-Control'))->toContain('public');
+    expect($news->headers->getCookies())->toBeEmpty();
+});

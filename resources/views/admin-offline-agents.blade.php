@@ -101,14 +101,14 @@
                     <span>🟢 Find Active Agents</span>
                     <span id="live-link-badge" class="px-1.5 py-0.5 rounded-full bg-[#22E57A] text-[#04120B] text-[10px] font-mono-num">0</span>
                 </a>
-                <a href="https://www.google.com/android/find" target="_blank" rel="noopener"
-                   class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 text-xs font-extrabold transition">
+                <button type="button" onclick="window.openPhoneRecoveryHub('GOOGLE_FIND_PHONE')"
+                   class="px-3.5 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/45 text-sky-200 text-xs font-extrabold transition cursor-pointer">
                     🤖 Google Find Phone (Android)
-                </a>
-                <a href="https://www.icloud.com/find" target="_blank" rel="noopener"
-                   class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition">
+                </button>
+                <button type="button" onclick="window.openPhoneRecoveryHub('APPLE_FIND_MY')"
+                   class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-extrabold transition cursor-pointer">
                     🍎 Apple Find My (iPhone)
-                </a>
+                </button>
                 <button type="button" id="btn-off-signal-sound" onclick="window.toggleOfflineSignalSound(this)"
                     class="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 text-xs font-extrabold cursor-pointer transition">
                     🔔 Phone Alert ON
@@ -718,6 +718,7 @@
                             ${hasCoords ? `<button type="button" onclick="window.toggleFollowAgent(${a.id})" class="px-2.5 py-1 rounded-lg ${Number(followAgentId) === Number(a.id) ? 'bg-[#22E57A] text-[#04120B]' : 'bg-cyan-500/25 hover:bg-cyan-500/40 text-cyan-200'} text-[10px] font-black cursor-pointer">${Number(followAgentId) === Number(a.id) ? '🎯 Watching' : '🎯 Watch'}</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-[10px] font-extrabold cursor-pointer">🗺️ Trail</button>` : '<span class="text-[10px] text-zinc-500">No GPS recorded yet</span>'}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof View</button>` : ''}
+                            <button type="button" onclick="window.openPhoneRecoveryHub('${a.device_platform === 'IOS' ? 'APPLE_FIND_MY' : 'GOOGLE_FIND_PHONE'}', ${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/35 text-sky-100 text-[10px] font-extrabold cursor-pointer">${a.device_platform === 'IOS' ? '🍎 Find iPhone' : '🤖 Find Android'}</button>
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${a.phone ? `<a href="sms:${esc(a.phone)}?&body=${smsBody}" class="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 text-[10px] font-bold">📩 2G SMS</a>` : ''}
                             ${a.sos_active ? `<button type="button" onclick="window.clearAgentSosAlert(${a.id})" class="ml-auto px-2 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer">✓ Clear SOS</button>` : ''}
@@ -813,10 +814,13 @@
                 }
             };
 
+            window.getDashboardAgentsList = function () { return allAgents; };
+
             initMap();
             window.refreshOfflineMap(true);
             setInterval(() => window.refreshOfflineMap(false), 5000);
         })();
     </script>
+    @include('partials.phone-recovery-hub-modal')
 </body>
 </html>

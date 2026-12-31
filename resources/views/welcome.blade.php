@@ -14,13 +14,19 @@
     <link rel="manifest" href="/agent-manifest.json?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" as="image" fetchpriority="high" href="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}">
+    <link rel="preload" as="image" type="image/webp" fetchpriority="high" href="{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}">
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        <script src="https://cdn.tailwindcss.com"></script>
     @endif
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet"></noscript>
     <style>
+        details.accordion-section {
+            content-visibility: auto;
+            contain-intrinsic-size: 900px;
+        }
         html {
             background-color: #0A0C10;
         }
@@ -384,7 +390,7 @@
     <!-- Dedicated Fixed Crisp Background (Hardware Accelerated, 100% Mobile Compatible, Zero Scaling Blur) -->
     <div id="site-fixed-bg" class="fixed inset-0 w-full h-full -z-50 pointer-events-none overflow-hidden select-none" aria-hidden="true">
         <img id="site-bg-image"
-             src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
+             src="{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}"
              alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
              fetchpriority="high" decoding="async"
              class="w-full h-full object-cover transform-gpu"
@@ -870,7 +876,7 @@
                     <div class="md:hidden w-full mb-4">
                         <div class="w-full aspect-video rounded-xl sm:rounded-2xl overflow-hidden relative border border-amber-400/40 shadow-2xl bg-black">
                             <img fetchpriority="high" decoding="async" id="mobile-boardroom-card-img"
-                                 src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
+                                 src="{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}"
                                  alt="Dr. Ifeanyi Chukwuma Odii - ANYI GA EMEYA 2027 PDP Flagship"
                                  class="w-full h-full object-cover transition-all duration-300 select-none">
                             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none"></div>
@@ -988,7 +994,7 @@
                                 
                                 <!-- Tab Image Container (Half-width on desktop) -->
                                 <div class="w-full md:w-5/12 h-64 md:h-auto rounded-2xl overflow-hidden relative border border-white/10 shrink-0 shadow-lg">
-                                    <img loading="lazy" decoding="async" id="tab-showcase-image" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Dr. Ifeanyi Chukwuma Odii"
+                                    <img loading="lazy" decoding="async" id="tab-showcase-image" src="{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}" alt="Dr. Ifeanyi Chukwuma Odii"
                                         class="absolute inset-0 w-full h-full object-cover transition-opacity duration-300">
                                     <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"></div>
                                     
@@ -2126,7 +2132,7 @@
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center text-left">
                     <div class="lg:col-span-5 order-last lg:order-first">
                         <div class="relative group overflow-hidden rounded-xl border border-white/10 shadow-lg">
-                            <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}" alt="Ifeanyi Odii Family"
+                            <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}" alt="Ifeanyi Odii Family"
                                 class="w-full h-72 object-cover group-hover:scale-105 transition-transform duration-500">
                             <div
                                 class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60">
@@ -2972,7 +2978,7 @@
 
             setTimeout(() => {
                 if (tabName === 'overview') {
-                    imgEl.src = "{{ asset('images/landing-profile.png') }}?v={{ filemtime(public_path('images/landing-profile.png')) }}";
+                    imgEl.src = "{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}";
                     badgeEl.textContent = "Executive Office";
                     badgeEl.className = "absolute bottom-4 left-4 bg-cyan-500 text-black text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md shadow-md";
                     titleEl.textContent = "Who is Dr. Ifeanyi Chukwuma Odii?";
@@ -3004,7 +3010,7 @@
                         </div>
                     `;
                 } else if (tabName === 'philanthropy') {
-                    imgEl.src = "{{ asset('images/philanthropy_housing.png') }}";
+                    imgEl.src = "{{ asset('images/philanthropy_housing.webp') }}";
                     badgeEl.textContent = "Social Impact";
                     badgeEl.className = "absolute bottom-4 left-4 bg-emerald-500 text-white text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md shadow-md";
                     titleEl.textContent = "Empowerment & Philanthropic Legacy";
@@ -3017,7 +3023,7 @@
                         </ul>
                     `;
                 } else if (tabName === 'politics') {
-                    imgEl.src = "{{ asset('images/politics_reform.png') }}";
+                    imgEl.src = "{{ asset('images/politics_reform.webp') }}";
                     badgeEl.textContent = "Public Leadership";
                     badgeEl.className = "absolute bottom-4 left-4 bg-red-500 text-white text-[9px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md shadow-md";
                     titleEl.textContent = "Ebonyi State Political Reform Campaign";
@@ -3243,7 +3249,7 @@
         <!-- Main Panorama Interactive Canvas -->
         <div class="relative flex-grow flex items-center justify-center overflow-hidden p-2 sm:p-4">
             <div class="relative max-w-6xl w-full aspect-video rounded-2xl overflow-hidden border border-amber-400/40 shadow-[0_0_80px_rgba(245,158,11,0.25)] group bg-black">
-                <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.png') }}?v={{ file_exists(public_path('images/landing-profile.png')) ? filemtime(public_path('images/landing-profile.png')) : time() }}"
+                <img loading="lazy" decoding="async" src="{{ asset('images/landing-profile.webp') }}?v={{ file_exists(public_path('images/landing-profile.webp')) ? filemtime(public_path('images/landing-profile.webp')) : time() }}"
                      alt="Dr. Ifeanyi Chukwuma Odii Executive Office"
                      class="w-full h-full object-cover select-none">
                 
@@ -3290,38 +3296,45 @@
             </div>
         </div>
     </div>
-    <!-- KreatorPay-Style Sleek Floating "Install Anyichuks App" Banner (Android & iPhone) -->
-    <div id="anyichuks-install-banner"
-        class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[95] w-[calc(100%-24px)] max-w-[430px] rounded-[26px] bg-[#101622]/96 backdrop-blur-2xl border border-white/12 p-4 sm:p-5 shadow-[0_22px_65px_rgba(0,0,0,0.78)]">
-        <div class="flex items-start gap-3.5">
-            <div class="w-14 h-14 rounded-2xl bg-[#040B08] border-2 border-[#00D67D] p-0.5 shrink-0 shadow-[0_0_18px_rgba(0,214,125,0.28)] overflow-hidden">
-                <img src="/images/app-icon-192.png" alt="Anyichuks App Icon" class="w-full h-full object-cover rounded-[13px]">
+    <!-- Right Sidebar Compact Re-Open Pill (Visible when main Download card is dismissed) -->
+    <button type="button" id="anyichuks-install-mini-pill" onclick="window.reopenAnyichuksInstallBanner()"
+        class="hidden fixed right-3 md:right-4 lg:right-6 bottom-4 md:bottom-auto md:top-[108px] z-[94] items-center gap-2 px-3.5 py-2.5 rounded-full bg-[#042316]/95 hover:bg-[#063623] border-2 border-[#00D67D]/70 text-white font-extrabold text-xs shadow-[0_14px_35px_rgba(0,0,0,0.72)] backdrop-blur-xl transition active:scale-95 cursor-pointer">
+        <span class="w-6 h-6 rounded-full bg-[#00D67D] text-[#04120B] flex items-center justify-center font-black text-xs shrink-0">⬇</span>
+        <span>Install App</span>
+    </button>
+
+    <!-- Right Sidebar "Install Anyichuks App" Dock (Android & iPhone — Positioned cleanly on Right Side Bar) -->
+    <aside id="anyichuks-install-banner" aria-label="Download Anyichuks App"
+        class="hidden fixed right-3 md:right-4 lg:right-6 bottom-4 md:bottom-auto md:top-[108px] z-[95] w-[calc(100%-24px)] max-w-[330px] md:w-[262px] rounded-[24px] bg-[#101622]/96 backdrop-blur-2xl border border-[#00D67D]/35 p-4 shadow-[0_22px_60px_rgba(0,0,0,0.78)]">
+        <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-[#040B08] border-2 border-[#00D67D] p-0.5 shrink-0 shadow-[0_0_16px_rgba(0,214,125,0.28)] overflow-hidden">
+                <img src="/images/app-icon-192.webp" alt="Anyichuks App Icon" width="48" height="48" decoding="async" class="w-full h-full object-cover rounded-[12px]">
             </div>
             <div class="flex-1 min-w-0 pr-5">
-                <h3 class="text-[16px] sm:text-[17px] font-extrabold text-white tracking-tight leading-snug">Install Anyichuks App</h3>
-                <p id="anyichuks-install-subtitle" class="text-[12px] sm:text-[13px] text-slate-400 leading-snug mt-0.5">
-                    Add Anyichuks to your device Home Screen for instant 1-tap access — no Play Store wait needed.
+                <h3 class="text-[15px] font-extrabold text-white tracking-tight leading-snug">Install Anyichuks App</h3>
+                <p id="anyichuks-install-subtitle" class="text-[11.5px] text-slate-300 leading-snug mt-0.5">
+                    Add to Home Screen for 1-tap access — Android &amp; iPhone.
                 </p>
             </div>
             <button type="button" onclick="window.dismissAnyichuksInstallBanner()" aria-label="Close install prompt"
-                class="absolute top-3.5 right-3.5 w-7 h-7 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center text-base font-bold transition cursor-pointer">
+                class="absolute top-3 right-3 w-7 h-7 rounded-full text-slate-400 hover:text-white hover:bg-white/10 flex items-center justify-center text-sm font-bold transition cursor-pointer">
                 ✕
             </button>
         </div>
-        <div class="flex items-center gap-2.5 mt-4">
+        <div class="flex items-center gap-2 mt-3.5">
             <button type="button" id="anyichuks-install-cta" onclick="window.triggerAnyichuksInstall(event)"
-                class="flex-1 py-3 px-4 rounded-2xl bg-[#00D67D] hover:bg-[#00C472] active:scale-[0.98] text-white font-extrabold text-sm shadow-[0_8px_24px_rgba(0,214,125,0.38)] flex items-center justify-center gap-2 transition cursor-pointer">
+                class="flex-1 py-2.5 px-3.5 rounded-xl bg-[#00D67D] hover:bg-[#00C472] active:scale-[0.98] text-[#04120B] font-extrabold text-xs sm:text-sm shadow-[0_8px_22px_rgba(0,214,125,0.38)] flex items-center justify-center gap-1.5 transition cursor-pointer">
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0l-4-4m4 4l4-4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/>
                 </svg>
                 <span>Install App</span>
             </button>
             <button type="button" onclick="window.dismissAnyichuksInstallBanner()"
-                class="px-5 py-3 rounded-2xl bg-[#1E2636] hover:bg-[#273145] border border-white/10 text-slate-200 font-bold text-sm transition cursor-pointer shrink-0">
-                Cancel
+                class="px-3.5 py-2.5 rounded-xl bg-[#1E2636] hover:bg-[#273145] border border-white/10 text-slate-200 font-bold text-xs transition cursor-pointer shrink-0">
+                Hide
             </button>
         </div>
-    </div>
+    </aside>
 
     <!-- iPhone (iOS) 1-Tap App Installer Modal -->
     <div id="ios-install-modal" onclick="if (event.target === this) window.closeIosInstallModal();"
@@ -3369,7 +3382,7 @@
         </div>
     </div>
 
-    <script src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
+    <script defer src="{{ asset('js/ebonyi-wards.js') }}?v=3"></script>
     <script>
         (function () {
             const IOS_TESTFLIGHT_URL = @json(trim((string) config('app.ios_testflight_url', '')));
@@ -3390,10 +3403,24 @@
                     return until > Date.now();
                 } catch { return false; }
             }
+            function showMiniPill() {
+                if (isRunningStandalone()) return;
+                const p = document.getElementById('anyichuks-install-mini-pill');
+                if (p) { p.classList.remove('hidden'); p.classList.add('inline-flex'); }
+            }
+            function hideMiniPill() {
+                const p = document.getElementById('anyichuks-install-mini-pill');
+                if (p) { p.classList.add('hidden'); p.classList.remove('inline-flex'); }
+            }
             function showInstallBannerIfEligible() {
-                if (isRunningStandalone() || isBannerSnoozed()) return;
+                if (isRunningStandalone()) return;
+                if (isBannerSnoozed()) {
+                    showMiniPill();
+                    return;
+                }
                 const b = document.getElementById('anyichuks-install-banner');
                 if (b) b.classList.remove('hidden');
+                hideMiniPill();
             }
             function triggerFileDownload(url, filename) {
                 const a = document.createElement('a');
@@ -3405,7 +3432,9 @@
             }
 
             if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.register('/agent-sw.js').catch(() => {});
+                window.addEventListener('load', () => {
+                    navigator.serviceWorker.register('/agent-sw.js').catch(() => {});
+                });
             }
 
             window.addEventListener('beforeinstallprompt', (e) => {
@@ -3417,11 +3446,20 @@
             window.addEventListener('appinstalled', () => {
                 deferredInstallPrompt = null;
                 document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
+                hideMiniPill();
             });
 
             window.dismissAnyichuksInstallBanner = function () {
                 document.getElementById('anyichuks-install-banner')?.classList.add('hidden');
                 try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + SNOOZE_MS)); } catch {}
+                showMiniPill();
+            };
+
+            window.reopenAnyichuksInstallBanner = function () {
+                try { localStorage.removeItem(SNOOZE_KEY); } catch {}
+                const b = document.getElementById('anyichuks-install-banner');
+                if (b) b.classList.remove('hidden');
+                hideMiniPill();
             };
 
             window.triggerAnyichuksInstall = function (e) {
@@ -3484,16 +3522,18 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') window.closeIosInstallModal();
         });
-        if (window.bindEbonyiLocationCascade) {
-            window.bindEbonyiLocationCascade({
-                lgaId: 'v-lga',
-                wardId: 'v-ward',
-                wardOtherId: 'v-ward-other',
-                puId: 'v-pu',
-                puOtherId: 'v-pu-other',
-                puPlaceholder: 'Select Ward first (2,946 Official PUs)'
-            });
-        }
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.bindEbonyiLocationCascade) {
+                window.bindEbonyiLocationCascade({
+                    lgaId: 'v-lga',
+                    wardId: 'v-ward',
+                    wardOtherId: 'v-ward-other',
+                    puId: 'v-pu',
+                    puOtherId: 'v-pu-other',
+                    puPlaceholder: 'Select Ward first (2,946 Official PUs)'
+                });
+            }
+        });
     </script>
 </body>
 

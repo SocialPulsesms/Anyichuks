@@ -9,9 +9,24 @@ use Illuminate\Support\Facades\Cache;
 use App\Models\Mention;
 
 Route::get('/', function () {
-    $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
-    return view('welcome', compact('breakingNews'));
-});
+    $cacheKey = 'homepage_html_v3_' . @filemtime(resource_path('views/welcome.blade.php')) . '_' . @filemtime(public_path('build/manifest.json'));
+
+    if (app()->runningUnitTests()) {
+        $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
+        $html = view('welcome', compact('breakingNews'))->render();
+    } else {
+        $html = Cache::remember($cacheKey, 120, function () {
+            $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
+            return view('welcome', compact('breakingNews'))->render();
+        });
+    }
+
+    return response($html, 200, [
+        'Content-Type'  => 'text/html; charset=UTF-8',
+        'Cache-Control' => 'public, max-age=60, s-maxage=120, stale-while-revalidate=300',
+        'Vary'          => 'Accept-Encoding',
+    ]);
+})->withoutMiddleware('web');
 
 Route::get('/api/breaking-news', function () {
     $breakingNews = app(\App\Services\LiveNewsTickerService::class)->getHeadlines(18);
@@ -19,8 +34,10 @@ Route::get('/api/breaking-news', function () {
         'status' => 'success',
         'count' => count($breakingNews),
         'items' => $breakingNews
+    ], 200, [
+        'Cache-Control' => 'public, max-age=60, s-maxage=120, stale-while-revalidate=180',
     ]);
-});
+})->withoutMiddleware('web');
 
 Route::get('/contact', function () {
     return view('contact');
@@ -351,6 +368,7 @@ Route::get('/api/admin/agents', [FieldAgentPortalController::class, 'adminListAg
 Route::get('/api/admin/agents/live-map', [FieldAgentPortalController::class, 'adminLiveMap']);
 Route::get('/api/admin/agents/{id}/trail', [FieldAgentPortalController::class, 'adminAgentTrail']);
 Route::post('/api/admin/agents/{id}/clear-sos', [FieldAgentPortalController::class, 'adminClearAgentSos']);
+Route::post('/api/admin/agents/{id}/pin-recovery-location', [FieldAgentPortalController::class, 'adminPinRecoveryLocation'])->middleware('throttle:30,1');
 Route::post('/api/admin/agents', [FieldAgentPortalController::class, 'adminCreateAgent'])->middleware('throttle:60,1,admin_create_agent');
 Route::post('/api/admin/agents/{id}/toggle-active', [FieldAgentPortalController::class, 'adminToggleAgent']);
 Route::post('/api/admin/agents/{id}/reset-pin', [FieldAgentPortalController::class, 'adminResetAgentPin']);

@@ -1,11 +1,18 @@
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
 <IfModule mod_headers.c>
     # Election Day High-Traffic Shield: let Cloudflare cache live frames briefly (3s)
-    # and cache immutable uploaded community photos/videos for 1 year
+    # and cache immutable uploaded community photos/videos + Vite hashed assets for 1 year
     <FilesMatch "^stream_[0-9]+\.(jpg|webp|png)$">
         Header set Cache-Control "public, max-age=3, stale-while-revalidate=3"
     </FilesMatch>
     <FilesMatch "^(img|vid)_[a-f0-9-]+\.(jpg|png|webp|gif|mp4|webm|mov)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    <FilesMatch "\.(webp|png|jpg|jpeg|gif|ico|svg|woff2|woff|css|js)$">
+        Header set Cache-Control "public, max-age=2592000, stale-while-revalidate=86400"
     </FilesMatch>
 </IfModule>
 

@@ -689,8 +689,8 @@
                             ${hasCoords ? `<button type="button" onclick="window.focusAgentAndTrail(${agent.id}, ${agent.lat}, ${agent.lng})" class="px-3 py-2 rounded-xl bg-[#22E57A] hover:bg-[#1FD06E] text-[#04120B] text-xs font-black cursor-pointer">🎯 Zoom Pin &amp; Trail</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.navigateToAgent(${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-[#04120B] text-xs font-black cursor-pointer">🧭 Navigate Arrow</button>` : ''}
                             ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-200 text-xs font-extrabold cursor-pointer">🛰️ Satellite Roof View</button>` : ''}
-                            ${!online ? `<a href="https://www.google.com/android/find" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">🤖 Find Hub (Android Off)</a>` : ''}
-                            ${!online ? `<a href="https://www.icloud.com/find" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">🍎 Find My (iPhone Off)</a>` : ''}
+                            ${!online ? `<button type="button" onclick="window.openPhoneRecoveryHub('GOOGLE_FIND_PHONE', ${agent.id})" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/45 text-sky-100 text-xs font-bold cursor-pointer">🤖 Google Find Phone (Android)</button>` : ''}
+                            ${!online ? `<button type="button" onclick="window.openPhoneRecoveryHub('APPLE_FIND_MY', ${agent.id})" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold cursor-pointer">🍎 Apple Find My (iPhone)</button>` : ''}
                             ${agent.phone ? `<a href="tel:${esc(agent.phone)}" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold">📞 Call</a>` : ''}
                             ${agent.phone ? `<a href="sms:${esc(agent.phone)}?&body=${smsCheckMsg}" class="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 text-xs font-bold">📩 2G SMS</a>` : ''}
                             ${!hasCoords && intl.length >= 10 ? `<a href="https://wa.me/${intl}?text=${waSetupMsg}" target="_blank" rel="noopener" class="px-3 py-2 rounded-xl bg-[#22E57A]/20 border border-[#22E57A]/50 text-[#22E57A] text-xs font-extrabold">📲 Send App Setup via WA</a>` : ''}
@@ -954,10 +954,13 @@
                 }
             };
 
+            window.getDashboardAgentsList = function () { return allAgents; };
+
             initMap();
             window.refreshLiveAgentMap(true);
             setInterval(() => window.refreshLiveAgentMap(false), 5000);
         })();
     </script>
+    @include('partials.phone-recovery-hub-modal')
 </body>
 </html>
