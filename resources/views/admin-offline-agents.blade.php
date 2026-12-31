@@ -212,6 +212,47 @@
         </section>
     </main>
 
+    <!-- In-Dashboard High-Res Last-Known Satellite & Street Pinpoint Inspector Modal (Zero External Redirects!) -->
+    <div id="in-dash-pin-modal" onclick="if (event.target === this) window.closePinInspector();"
+        class="fixed inset-0 z-[120] hidden items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md">
+        <div class="w-full max-w-4xl rounded-3xl bg-[#160A0E] border border-rose-500/50 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="px-5 py-4 border-b border-white/10 bg-[#220D13] flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full bg-rose-500/25 border border-rose-400/50 text-[10px] font-black uppercase tracking-widest text-rose-200">📵 LAST KNOWN PINPOINT INSPECTOR</span>
+                        <span id="pin-modal-status" class="text-[11px] font-extrabold text-amber-300"></span>
+                    </div>
+                    <h3 id="pin-modal-title" class="text-base sm:text-lg font-black text-white truncate mt-0.5">Agent Last Location</h3>
+                    <div id="pin-modal-address" class="text-xs text-amber-200 font-semibold truncate">Resolving street address...</div>
+                </div>
+                <button type="button" onclick="window.closePinInspector()"
+                    class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold cursor-pointer shrink-0">✕</button>
+            </div>
+
+            <div class="px-5 py-2.5 border-b border-white/10 bg-black/40 flex items-center justify-between flex-wrap gap-2 text-xs">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-black uppercase tracking-wider text-zinc-400 mr-1">View:</span>
+                    <button type="button" data-pinview="h" onclick="window.setPinInspectorLayer('h')" class="filter-pill is-active">🛰️ Satellite + Roads</button>
+                    <button type="button" data-pinview="k" onclick="window.setPinInspectorLayer('k')" class="filter-pill">🌍 Pure Satellite</button>
+                    <button type="button" data-pinview="m" onclick="window.setPinInspectorLayer('m')" class="filter-pill">🗺️ Street Map</button>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span id="pin-modal-coords" class="font-mono-num text-[11px] text-rose-300 font-bold"></span>
+                    <button type="button" onclick="window.copyPinCoords(this)"
+                        class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold cursor-pointer">📋 Copy GPS</button>
+                </div>
+            </div>
+
+            <div class="relative flex-1 min-h-[380px] sm:min-h-[470px] bg-black">
+                <iframe id="pin-modal-iframe" title="In-Dashboard Last Known Satellite & Street View"
+                    class="w-full h-full min-h-[380px] sm:min-h-[470px] border-0"
+                    loading="lazy" referrerpolicy="no-referrer"></iframe>
+            </div>
+
+            <div id="pin-modal-footer" class="px-5 py-3 border-t border-white/10 bg-[#10070A] flex items-center justify-between flex-wrap gap-2 text-xs text-zinc-300"></div>
+        </div>
+    </div>
+
     <script>
         (function () {
             const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
@@ -224,6 +265,91 @@
             let markersLayer = null;
             let trailLayer = null;
             let hasFittedOnce = false;
+            let inspectorLat = null;
+            let inspectorLng = null;
+
+            window.openPinInspector = function (agentId) {
+                const a = allAgents.find((x) => Number(x.id) === Number(agentId));
+                if (!a || a.lat == null || a.lng == null) return;
+                const lat = Number(a.lat);
+                const lng = Number(a.lng);
+                if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+                inspectorLat = lat;
+                inspectorLng = lng;
+
+                document.getElementById('pin-modal-title').textContent = `${a.name} (${a.agent_code})`;
+                document.getElementById('pin-modal-status').textContent = `Last seen ${a.last_seen_ago} • Last Battery: ${a.battery_pct ?? '--'}%`;
+                document.getElementById('pin-modal-coords').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                document.getElementById('pin-modal-address').textContent = `📍 ${a.assigned_lga || 'Ebonyi'}${a.assigned_ward ? ' • ' + a.assigned_ward : ''} — Resolving exact street...`;
+
+                const footer = document.getElementById('pin-modal-footer');
+                if (footer) {
+                    footer.innerHTML = `
+                        <div class="text-[11px] text-zinc-300">
+                            ${a.recovery_email ? `${a.device_platform === 'IOS' ? '🍎 Apple ID' : '🤖 Find Hub'}: <strong class="font-mono-num text-sky-300">${esc(a.recovery_email)}</strong>` : 'Last Known GPS Pin Before Shutdown'}
+                        </div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <button type="button" onclick="window.closePinInspector(); window.setMapMode('satellite'); window.focusLastTrail(${a.id}, ${lat}, ${lng});"
+                                class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-[11px] font-black cursor-pointer">🗺️ Show Last Trail on Map</button>
+                            ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold">📞 Call Agent</a>` : ''}
+                        </div>
+                    `;
+                }
+
+                window.setPinInspectorLayer('h');
+                const modal = document.getElementById('in-dash-pin-modal');
+                if (modal) {
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                }
+
+                fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}`, {
+                    headers: { Accept: 'application/json' },
+                })
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((geo) => {
+                        const addrEl = document.getElementById('pin-modal-address');
+                        if (addrEl && geo && geo.display_name) {
+                            addrEl.textContent = '📍 ' + geo.display_name;
+                        }
+                    })
+                    .catch(() => {});
+            };
+
+            window.setPinInspectorLayer = function (layerCode) {
+                document.querySelectorAll('[data-pinview]').forEach((b) => {
+                    b.classList.toggle('is-active', b.getAttribute('data-pinview') === layerCode);
+                });
+                const iframe = document.getElementById('pin-modal-iframe');
+                if (iframe && Number.isFinite(inspectorLat) && Number.isFinite(inspectorLng)) {
+                    iframe.src = `https://maps.google.com/maps?q=${inspectorLat},${inspectorLng}&t=${encodeURIComponent(layerCode)}&z=18&output=embed`;
+                }
+            };
+
+            window.closePinInspector = function () {
+                const modal = document.getElementById('in-dash-pin-modal');
+                if (modal) {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                }
+            };
+
+            window.copyPinCoords = function (btn) {
+                if (!Number.isFinite(inspectorLat) || !Number.isFinite(inspectorLng)) return;
+                const txt = `${inspectorLat.toFixed(6)}, ${inspectorLng.toFixed(6)}`;
+                navigator.clipboard?.writeText(txt).then(() => {
+                    if (btn) {
+                        const orig = btn.textContent;
+                        btn.textContent = '✓ Copied!';
+                        setTimeout(() => { btn.textContent = orig; }, 1500);
+                    }
+                }).catch(() => {});
+            };
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') window.closePinInspector();
+            });
 
             function esc(str) {
                 return String(str ?? '')
@@ -415,7 +541,10 @@
                             <div style="font-size:11px;color:#FDA4AF;font-weight:800;margin-top:2px;">${esc(reasonLabel)}</div>
                             <div style="font-size:11px;color:#D4D4D8;margin-top:4px;">📍 Last Post: ${esc(a.assigned_lga || 'Ebonyi')}${a.assigned_ward ? ' • ' + esc(a.assigned_ward) : ''}</div>
                             <div style="font-size:11px;color:#E4E4E7;margin-top:4px;">Last seen: <strong>${esc(a.last_seen_ago)}</strong> • Last Bat: <strong>${a.battery_pct ?? '--'}%</strong></div>
-                            <div style="margin-top:6px;"><a href="https://maps.google.com/?q=${a.lat},${a.lng}" target="_blank" rel="noopener" style="color:#38BDF8;font-weight:800;font-size:11px;text-decoration:underline;">Open Last Known Pin in Google Maps →</a></div>
+                            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                <button type="button" onclick="window.openPinInspector(${a.id})" style="padding:5px 9px;border-radius:8px;background:#F43F5E;color:#fff;font-weight:900;font-size:11px;border:none;cursor:pointer;">🛰️ Satellite Roof View</button>
+                                <button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" style="padding:5px 9px;border-radius:8px;background:rgba(255,255,255,0.14);color:#fff;font-weight:800;font-size:11px;border:none;cursor:pointer;">🗺️ Last Trail</button>
+                            </div>
                         </div>
                     `);
                 });
@@ -467,7 +596,7 @@
                         ${a.sos_active ? `<div class="p-2 rounded-lg bg-rose-600/30 border border-rose-500/50 text-[10px] font-bold text-rose-100">🚨 ${esc(a.sos_note || 'PANIC SOS ACTIVE')} (${esc(a.sos_ago || 'now')})</div>` : ''}
                         <div class="flex items-center gap-1.5 flex-wrap pt-1">
                             ${hasCoords ? `<button type="button" onclick="window.focusLastTrail(${a.id}, ${a.lat}, ${a.lng})" class="px-2.5 py-1 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-100 text-[10px] font-extrabold cursor-pointer">🗺️ Last Pin &amp; Trail</button>` : '<span class="text-[10px] text-zinc-500">No GPS recorded yet</span>'}
-                            ${hasCoords ? `<a href="https://maps.google.com/?q=${a.lat},${a.lng}" target="_blank" rel="noopener" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-bold">📍 Rescue Pin</a>` : ''}
+                            ${hasCoords ? `<button type="button" onclick="window.openPinInspector(${a.id})" class="px-2 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 text-[10px] font-extrabold cursor-pointer">🛰️ Roof View</button>` : ''}
                             ${a.phone ? `<a href="tel:${esc(a.phone)}" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10px] font-bold">📞 Call</a>` : ''}
                             ${a.phone ? `<a href="sms:${esc(a.phone)}?&body=${smsBody}" class="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 text-[10px] font-bold">📩 2G SMS</a>` : ''}
                             ${a.sos_active ? `<button type="button" onclick="window.clearAgentSosAlert(${a.id})" class="ml-auto px-2 py-1 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold cursor-pointer">✓ Clear SOS</button>` : ''}
