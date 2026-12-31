@@ -68,19 +68,38 @@ class AgentDispatchCallController extends Controller
         if (!Schema::hasTable('agent_voice_calls')) {
             return;
         }
-        AgentVoiceCall::where('status', 'RINGING')
-            ->where('created_at', '<', now()->subSeconds(75))
-            ->update([
-                'status'   => 'MISSED',
-                'ended_at' => now(),
-            ]);
-        // Also close abandoned ACTIVE calls untouched for > 20 minutes
-        AgentVoiceCall::where('status', 'ACTIVE')
-            ->where('updated_at', '<', now()->subMinutes(20))
-            ->update([
-                'status'   => 'ENDED',
-                'ended_at' => now(),
-            ]);
+        // Run cleanup at most once every 15 seconds across all concurrent pollers,
+        // and update strictly by primary key ID to eliminate InnoDB gap-lock deadlocks!
+        if (!app()->runningUnitTests() && !\Illuminate\Support\Facades\Cache::add('voice_calls_expire_sweep_lock', 1, 15)) {
+            return;
+        }
+        try {
+            $missedIds = AgentVoiceCall::where('status', 'RINGING')
+                ->where('created_at', '<', now()->subSeconds(75))
+                ->pluck('id');
+            if ($missedIds->isNotEmpty()) {
+                AgentVoiceCall::whereIn('id', $missedIds)
+                    ->where('status', 'RINGING')
+                    ->update([
+                        'status'   => 'MISSED',
+                        'ended_at' => now(),
+                    ]);
+            }
+
+            $abandonedIds = AgentVoiceCall::where('status', 'ACTIVE')
+                ->where('updated_at', '<', now()->subMinutes(20))
+                ->pluck('id');
+            if ($abandonedIds->isNotEmpty()) {
+                AgentVoiceCall::whereIn('id', $abandonedIds)
+                    ->where('status', 'ACTIVE')
+                    ->update([
+                        'status'   => 'ENDED',
+                        'ended_at' => now(),
+                    ]);
+            }
+        } catch (\Throwable) {
+            // Never fail a live call state/poll request due to a concurrent expiry sweep
+        }
     }
 
     private function storePrivateAudioClip(\Illuminate\Http\UploadedFile $file): array

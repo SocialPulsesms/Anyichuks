@@ -642,7 +642,7 @@
             const d = await res.json().catch(() => ({}));
             if (!res.ok || !d.success || !d.call) {
                 cleanupCall(true);
-                throw new Error(d.error || 'Could not start in-app call.');
+                throw new Error(d.error || d.message || `Could not start in-app call (HTTP ${res.status}).`);
             }
 
             activeCall = d.call;
@@ -676,7 +676,7 @@
             const d = await res.json().catch(() => ({}));
             if (!res.ok || !d.success) {
                 cleanupCall(true);
-                throw new Error(d.error || 'Could not answer call.');
+                throw new Error(d.error || d.message || `Could not answer call (HTTP ${res.status}).`);
             }
 
             activeCall = d.call;

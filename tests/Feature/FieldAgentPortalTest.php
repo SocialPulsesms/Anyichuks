@@ -1039,7 +1039,14 @@ test('two-way SOS dispatch reply, low-bandwidth in-app voice call signaling, liv
     $this->withSession(['field_agent_id' => $agentB->id])->postJson("/api/call/{$callId}/answer", ['answer_sdp' => 'bad'])->assertStatus(403);
     $this->withSession(['field_agent_id' => $agentB->id])->postJson("/api/call/{$callId}/end")->assertStatus(403);
 
-    // 6. Command Centre answers call -> status flips to ACTIVE; second concurrent answer gets 409 Conflict!
+    // 6. Regression guard: heavy polling of dispatch-poll + call/state on the same WiFi/IP MUST NOT cause 429 on /answer!
+    for ($i = 0; $i < 35; $i++) {
+        $this->withSession(['field_agent_id' => $agentA->id])
+            ->getJson("/api/call/{$callId}/state")
+            ->assertStatus(200);
+    }
+
+    // Command Centre answers call -> status flips to ACTIVE; second concurrent answer gets 409 Conflict!
     $this->withSession($adminSession)
         ->withHeader('X-Dispatch-Role', 'ADMIN')
         ->postJson("/api/call/{$callId}/answer", [
