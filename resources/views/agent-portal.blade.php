@@ -1173,17 +1173,23 @@
                 }
             };
 
-            window.addEventListener('online', () => {
+            function triggerReconnectPulse() {
                 updateNetworkUi();
                 window.syncOfflineOutbox(false);
                 flushQueuedGpsPings();
                 sendOnlineHeartbeat(true);
-            });
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden && navigator.onLine) {
+                // Backup pulse 2.5s after wake/reconnect in case 4G/WiFi handshake is still completing
+                setTimeout(() => {
                     flushQueuedGpsPings();
                     sendOnlineHeartbeat(true);
-                }
+                }, 2500);
+            }
+
+            window.addEventListener('online', triggerReconnectPulse);
+            window.addEventListener('focus', () => { if (navigator.onLine) triggerReconnectPulse(); });
+            window.addEventListener('pageshow', () => { if (navigator.onLine) triggerReconnectPulse(); });
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && navigator.onLine) triggerReconnectPulse();
             });
             window.addEventListener('offline', updateNetworkUi);
             setInterval(() => {
@@ -1195,13 +1201,13 @@
             }, 20000);
             setInterval(() => {
                 if (navigator.onLine) sendOnlineHeartbeat(false);
-            }, 60000);
+            }, 45000);
 
             let lastHeartbeatAt = 0;
             async function sendOnlineHeartbeat(force = false, allowRetryAfterCsrf = true) {
                 if (!navigator.onLine) return;
                 const now = Date.now();
-                if (!force && (now - lastHeartbeatAt) < 45000) return;
+                if (!force && (now - lastHeartbeatAt) < 35000) return;
                 lastHeartbeatAt = now;
                 await sampleBattery();
                 let pos = null;

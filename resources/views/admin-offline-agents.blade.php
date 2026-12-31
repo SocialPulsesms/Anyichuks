@@ -115,6 +115,12 @@
             </div>
         </header>
 
+        <!-- Live Reconnect Toast Banner (shown immediately when an offline agent comes back online!) -->
+        <div id="reconnected-toast" class="hidden rounded-2xl px-4 py-3 bg-[#22E57A]/15 border border-[#22E57A]/50 flex items-center justify-between gap-3 text-xs text-emerald-100">
+            <span id="reconnected-toast-text" class="font-extrabold"></span>
+            <a href="/admin/agent-gps-map" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#22E57A] text-[#04120B] font-black text-[11px]">View Live Map →</a>
+        </div>
+
         <!-- Dead-Phone / Offline Recovery Info Banner -->
         <section class="rounded-2xl px-4 py-3 bg-amber-500/10 border border-amber-400/30 flex flex-col md:flex-row md:items-center md:justify-between gap-2 text-xs text-amber-100">
             <div>
@@ -260,6 +266,7 @@
             let currentFilter = 'ALL_OFFLINE';
             let currentMapMode = 'street';
             let allAgents = [];
+            let prevOfflineIds = new Set();
             let map = null;
             let activeTileLayer = null;
             let markersLayer = null;
@@ -622,6 +629,19 @@
                     allAgents = d.agents || [];
                     const offline = allAgents.filter(isOfflineOrDark);
                     const liveCount = allAgents.length - offline.length;
+
+                    // Detect agents that just moved from Offline -> Back Online!
+                    const justReconnected = allAgents.filter((a) => a.is_online && prevOfflineIds.has(Number(a.id)));
+                    if (justReconnected.length > 0) {
+                        const toast = document.getElementById('reconnected-toast');
+                        const toastTxt = document.getElementById('reconnected-toast-text');
+                        if (toast && toastTxt) {
+                            const names = justReconnected.map((a) => a.name).join(', ');
+                            toastTxt.textContent = `🟢 ${names} just came BACK ONLINE and moved to Live Active Agents!`;
+                            toast.classList.remove('hidden');
+                        }
+                    }
+                    prevOfflineIds = new Set(offline.map((a) => Number(a.id)));
 
                     document.getElementById('kpi-off-total').textContent = offline.length;
                     document.getElementById('kpi-off-sos').textContent = offline.filter((a) => a.sos_active).length;
