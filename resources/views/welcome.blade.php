@@ -423,6 +423,11 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping"></span>
                         Live Feed
                     </a>
+                    <a href="/grassroots"
+                        class="hover:text-emerald-300 text-[#22E57A] font-semibold transition-colors py-2 text-sm flex items-center gap-1.5">
+                        <span>🌱</span>
+                        Grassroots
+                    </a>
                     <a href="javascript:void(0);" onclick="window.openAboutModal(event);"
                         class="hover:text-amber-400 transition-colors py-2 text-sm font-medium">About</a>
                     <a href="/contact" class="hover:text-amber-400 transition-colors py-2 text-sm font-medium">Contact</a>
@@ -617,6 +622,15 @@
                     <span>Live Feed &amp; Go Live</span>
                 </span>
                 <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-black uppercase">LIVE</span>
+            </a>
+
+            <!-- Grassroots Mobilization & Recruitment -->
+            <a href="/grassroots" class="flex items-center justify-between p-3.5 rounded-xl bg-gradient-to-r from-emerald-500/20 to-emerald-600/10 border border-[#22E57A]/50 text-[#22E57A] font-bold transition-all">
+                <span class="flex items-center gap-3">
+                    <span>🌱</span>
+                    <span>Grassroots Register &amp; Recruit</span>
+                </span>
+                <span class="px-2 py-0.5 rounded-md bg-[#22E57A] text-[#04120B] text-[10px] font-black uppercase">JOIN</span>
             </a>
 
             <!-- Official Field Agent App (1-Tap Install) -->

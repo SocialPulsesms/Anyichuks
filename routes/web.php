@@ -543,6 +543,23 @@ Route::get('/campaign-2027', function () {
     return view('campaign-2027', compact('breakingNews'));
 });
 
+// Grassroots Mobilization & Referral Recruitment System (Public + Protected Admin Logs)
+Route::get('/grassroots', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'publicPage']);
+Route::get('/api/grassroots/stats', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'publicStats'])
+    ->middleware('throttle:60,1,gr_stats');
+Route::get('/api/grassroots/recruiter/{code}', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'lookupRecruiter'])
+    ->middleware('throttle:60,1,gr_ref');
+Route::post('/api/grassroots/register', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'register'])
+    ->middleware('throttle:25,1,gr_reg');
+Route::post('/api/grassroots/my-portal', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'myPortal'])
+    ->middleware('throttle:30,1,gr_portal');
+
+Route::get('/admin/grassroots', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'adminDashboard']);
+Route::get('/api/admin/grassroots/overview', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'adminOverview']);
+Route::get('/api/admin/grassroots/export', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'adminExportCsv']);
+Route::delete('/api/admin/grassroots/members/{id}', [\App\Http\Controllers\GrassrootsMobilizationController::class, 'adminDeleteMember'])
+    ->whereNumber('id');
+
 
 
 // Campaign Contribution Pledge & Receipt Generator (Pillar 5)
@@ -639,6 +656,7 @@ Route::get('/sitemap.xml', function () {
     $xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
     $xml .= '<url><loc>' . config('app.url') . '/</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>1.0</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/campaign-2027</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
+    $xml .= '<url><loc>' . config('app.url') . '/grassroots</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/contact</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.8</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/live-feed</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.95</priority></url>';
     $xml .= '<url><loc>' . config('app.url') . '/press</loc><lastmod>' . now()->toIso8601String() . '</lastmod><priority>0.9</priority></url>';

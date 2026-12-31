@@ -92,6 +92,9 @@
             <a href="/admin/offline-agents" class="exec-sb-link {{ $curPath === '/admin/offline-agents' ? 'is-active-rose' : '' }}">
                 <span>📵</span><span>Offline &amp; Dead Phones</span>
             </a>
+            <a href="/admin/grassroots" class="exec-sb-link {{ $curPath === '/admin/grassroots' ? 'is-active' : '' }}">
+                <span>🌱</span><span>Grassroots &amp; Recruit Logs</span>
+            </a>
             @if($isOnWarRoom)
                 <button type="button" onclick="window.toggleExecSidebar(false); window.openAgentManagerModal && window.openAgentManagerModal();"
                     class="exec-sb-link w-full text-left cursor-pointer">
@@ -139,6 +142,9 @@
             </a>
             <a href="/campaign-2027" target="_blank" rel="noopener" class="exec-sb-link">
                 <span>🗳️</span><span>Campaign 2027 Hub</span>
+            </a>
+            <a href="/grassroots" target="_blank" rel="noopener" class="exec-sb-link" style="color:#6EE7B7;">
+                <span>🌱</span><span>Public Grassroots Page</span>
             </a>
             <a href="/press" target="_blank" rel="noopener" class="exec-sb-link">
                 <span>📰</span><span>Press &amp; Media Kit</span>
