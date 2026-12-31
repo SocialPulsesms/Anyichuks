@@ -571,6 +571,8 @@
                 const moved = haversineMeters(activeTarget.lat, activeTarget.lng, newLat, newLng);
                 const wasOffline = !activeTarget.isOnline;
                 const nowOnline = Boolean(found.is_online);
+                const prevMoving = activeTarget.isMoving;
+                const prevSpeed = activeTarget.speedKmh;
 
                 if (wasOffline && nowOnline) {
                     activeTarget.wokeUpFromOffline = true;
@@ -591,6 +593,8 @@
                     computeAndDrawRoute(false);
                 } else if (wasOffline && nowOnline && lastRouteInfo) {
                     if (onTargetMoved) onTargetMoved(found, 0);
+                    renderPanel(lastRouteInfo);
+                } else if ((prevMoving !== activeTarget.isMoving || (activeTarget.isMoving && prevSpeed !== activeTarget.speedKmh)) && lastRouteInfo) {
                     renderPanel(lastRouteInfo);
                 }
             },

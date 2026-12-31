@@ -281,7 +281,9 @@
             let followAgentId = null;
             let movementSoundEnabled = true;
             let prevCoordsByAgent = new Map();
+            let prevMovingIds = new Set();
             let lastChimeByAgent = new Map();
+            let hasBootstrappedPolls = false;
 
             window.toggleMovementSound = function (btn) {
                 movementSoundEnabled = !movementSoundEnabled;
@@ -901,9 +903,11 @@
                     });
 
                     const movingDevices = liveDevices.filter((a) => a.is_moving);
-                    if (!newlyMovedAgent && movingDevices.length > 0 && lastChimeByAgent.size === 0) {
-                        newlyMovedAgent = movingDevices[0];
+                    if (hasBootstrappedPolls && !newlyMovedAgent) {
+                        newlyMovedAgent = movingDevices.find((a) => !prevMovingIds.has(Number(a.id))) || null;
                     }
+                    prevMovingIds = new Set(movingDevices.map((a) => Number(a.id)));
+                    hasBootstrappedPolls = true;
 
                     document.getElementById('kpi-online').textContent = liveDevices.length;
                     const kpiMov = document.getElementById('kpi-moving');

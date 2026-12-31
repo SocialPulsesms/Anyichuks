@@ -1630,7 +1630,7 @@ class FieldAgentPortalController extends Controller
             return response()->json(['error' => 'Unauthorized.'], 403);
         }
         if (!Schema::hasTable('field_agents')) {
-            return response()->json(['success' => true, 'summary' => ['total' => 0, 'on_shift' => 0, 'online' => 0, 'low_battery' => 0, 'sos' => 0, 'silent' => 0], 'agents' => []]);
+            return response()->json(['success' => true, 'summary' => ['total' => 0, 'on_shift' => 0, 'online' => 0, 'moving' => 0, 'low_battery' => 0, 'sos' => 0, 'silent' => 0], 'agents' => []]);
         }
 
         $race = strtoupper(trim((string) $request->query('race', 'ALL')));
@@ -1644,14 +1644,15 @@ class FieldAgentPortalController extends Controller
 
         $rawAgents = $q->take(500)->get();
 
-        // Single batched query for recent GPS pings (last 15 mins) to compute live motion, speed & heading without N+1 queries
+        // Single batched query for recent GPS pings (last 10 mins, bounded to 4,000 rows for Election Day scale)
         $recentPingsByAgent = collect();
         if (Schema::hasTable('agent_location_pings') && $rawAgents->isNotEmpty()) {
             $agentIds = $rawAgents->pluck('id')->all();
             $recentPingsByAgent = AgentLocationPing::whereIn('field_agent_id', $agentIds)
-                ->where('recorded_at', '>=', $now->copy()->subMinutes(15))
+                ->where('recorded_at', '>=', $now->copy()->subMinutes(10))
                 ->orderByDesc('recorded_at')
                 ->orderByDesc('id')
+                ->limit(4000)
                 ->get(['field_agent_id', 'latitude', 'longitude', 'recorded_at'])
                 ->groupBy('field_agent_id');
         }
@@ -1702,7 +1703,9 @@ class FieldAgentPortalController extends Controller
                     // Pick an earlier ping within the last 5 minutes that is at least 10s older (or fallback to pings[1])
                     $prev = $pings[1];
                     for ($i = 1; $i < $pings->count(); $i++) {
-                        $dtCand = $pings[$i]->recorded_at ? abs($latest->recorded_at->diffInSeconds($pings[$i]->recorded_at)) : 0;
+                        $dtCand = ($latest->recorded_at && $pings[$i]->recorded_at)
+                            ? abs($latest->recorded_at->diffInSeconds($pings[$i]->recorded_at))
+                            : 0;
                         if ($dtCand >= 10 && $dtCand <= 300) {
                             $prev = $pings[$i];
                             break;

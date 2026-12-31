@@ -629,6 +629,24 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
     expect($movingMap->json('agents.0.movement_mode'))->toBe('MOVING_VEHICLE');
     expect(count($movingMap->json('agents.0.recent_path')))->toBeGreaterThanOrEqual(2);
 
+    // 7d. GPS teleport glitch (100km jump in 15s -> >20,000 km/h) is safely filtered out as stationary, NOT false moving alert!
+    $this->flushSession();
+    $this->postJson('/api/agent/location-pings', [
+        'pings' => [[
+            'client_ping_id' => 'teleport_glitch_01',
+            'latitude' => 7.3500,
+            'longitude' => 8.9500,
+            'battery_pct' => 62,
+            'source' => 'ANDROID_APK',
+            'recorded_at' => now()->addSeconds(15)->toIso8601String(),
+        ]],
+    ], $bearer)->assertStatus(200);
+    $glitchMap = $this->withSession(['war_room_logged_in' => true])
+        ->getJson('/api/admin/agents/live-map?race=OHANIVO_REPS')
+        ->assertStatus(200);
+    expect($glitchMap->json('summary.moving'))->toBe(0);
+    expect($glitchMap->json('agents.0.is_moving'))->toBeFalse();
+
     // 8. Instant Suspension revokes mobile Bearer token immediately (401 on next ping!)
     $this->withSession(['war_room_logged_in' => true])
         ->postJson("/api/admin/agents/{$created['id']}/toggle-active")
