@@ -165,7 +165,19 @@ public class MainActivity extends Activity {
 
         Button logoutBtn = miniButton("Log Out", "#3F1219", "#FECDD3");
         logoutBtn.setOnClickListener(v -> {
+            final String tok = prefs.getString("api_token", "");
             stopService(new Intent(this, LocationTrackingService.class));
+            if (tok != null && !tok.isEmpty()) {
+                exec.execute(() -> {
+                    try {
+                        JSONObject body = new JSONObject();
+                        body.put("action", "clock_out");
+                        body.put("consent_accepted", true);
+                        body.put("source", "ANDROID_APK");
+                        LocationTrackingService.postJson(LocationTrackingService.BASE_URL + "/api/agent/shift", tok, body.toString());
+                    } catch (Exception ignored) {}
+                });
+            }
             prefs.edit().clear().apply();
             refreshScreenMode();
         });
@@ -205,11 +217,34 @@ public class MainActivity extends Activity {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setGeolocationEnabled(true);
-        ws.setAllowFileAccess(true);
+        ws.setAllowFileAccess(false);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                if (url == null) return false;
+                if (url.startsWith("sms:") || url.startsWith("smsto:") || url.startsWith("tel:")
+                        || url.startsWith("mailto:") || url.startsWith("https://wa.me/")
+                        || url.startsWith("whatsapp:")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception ignored) {}
+                    return true;
+                }
+                Uri uri = Uri.parse(url);
+                String host = uri.getHost() != null ? uri.getHost().toLowerCase() : "";
+                if (host.equals("anyigaemeya.org") || host.endsWith(".anyigaemeya.org")
+                        || host.equals("myprimetech.live") || host.endsWith(".myprimetech.live")) {
+                    return false;
+                }
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                } catch (Exception ignored) {}
+                return true;
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
@@ -453,11 +488,18 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == REQ_LOC_FG || requestCode == REQ_LOC_BG) {
-            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                startShiftTrackingNow();
+        if (requestCode == REQ_LOC_FG) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                // Proceed to Step 2 ("Allow all the time") on Android 10+, or start immediately on Android 7–9
+                requestLocationPermissionsAndStart();
             } else {
                 Toast.makeText(this, "Location permission is needed to track safety shift.", Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQ_LOC_BG) {
+            if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                    || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                startShiftTrackingNow();
             }
         }
     }

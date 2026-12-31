@@ -232,6 +232,7 @@ public class LocationTrackingService extends Service implements LocationListener
         super.onDestroy();
         handler.removeCallbacks(syncTicker);
         try { locationManager.removeUpdates(this); } catch (Exception ignored) {}
+        try { if (db != null) db.close(); } catch (Exception ignored) {}
         netExec.shutdownNow();
     }
 

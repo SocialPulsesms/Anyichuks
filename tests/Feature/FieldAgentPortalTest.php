@@ -504,7 +504,7 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
     expect(round((float) $freshAgent->last_lat, 4))->toBe(6.062);
     expect($freshAgent->last_battery)->toBe(18);
 
-    // 6. Panic SOS sets sos_active = true and creates CRITICAL ElectionIncident
+    // 6. Panic SOS sets sos_active = true and creates CRITICAL ElectionIncident; rapid double-tap updates GPS without flooding incidents!
     $this->postJson('/api/agent/panic-sos', [
         'latitude' => 6.0625,
         'longitude' => 7.7825,
@@ -512,7 +512,28 @@ test('mobile Bearer auth, shift consent, idempotent offline GPS batch sync, pani
         'note' => 'Ballot box harassment at PU 004',
         'source' => 'ANDROID_APK',
     ], $bearer)->assertStatus(201)->assertJsonPath('success', true);
+    $this->postJson('/api/agent/panic-sos', [
+        'latitude' => 6.0630,
+        'longitude' => 7.7830,
+        'battery_pct' => 16,
+        'note' => 'Ballot box harassment at PU 004 - urgent update',
+        'source' => 'ANDROID_APK',
+    ], $bearer)->assertStatus(201)->assertJsonPath('success', true);
     expect(ElectionIncident::where('incident_type', '🚨 AGENT PANIC SOS')->count())->toBe(1);
+    expect(ElectionIncident::where('incident_type', '🚨 AGENT PANIC SOS')->first()->description)->toContain('urgent update');
+
+    // Malformed recorded_at (array) is ignored safely without 500, and >100 ping batch is rejected 422
+    $this->postJson('/api/agent/location-pings', [
+        'pings' => [[
+            'client_ping_id' => 'malformed_ts_01',
+            'latitude' => 6.0631,
+            'longitude' => 7.7831,
+            'recorded_at' => ['bad' => 'array'],
+        ]],
+    ], $bearer)->assertStatus(200)->assertJsonPath('saved', 1);
+
+    $tooMany = array_fill(0, 101, ['latitude' => 6.06, 'longitude' => 7.78]);
+    $this->postJson('/api/agent/location-pings', ['pings' => $tooMany], $bearer)->assertStatus(422);
 
     // 7. War Room Live Map & Trail APIs return accurate SOS + Low Battery status and Clear SOS works
     $map = $this->withSession(['war_room_logged_in' => true])

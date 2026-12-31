@@ -1310,7 +1310,7 @@ class FieldAgentPortalController extends Controller
                 }
 
                 $recordedAt = now();
-                if (!empty($p['recorded_at'])) {
+                if (!empty($p['recorded_at']) && is_string($p['recorded_at'])) {
                     try {
                         $parsed = \Illuminate\Support\Carbon::parse($p['recorded_at']);
                         if ($parsed->greaterThan(now()->subDays(7)) && $parsed->lessThan(now()->addMinutes(15))) {
@@ -1325,9 +1325,8 @@ class FieldAgentPortalController extends Controller
                 $bat = isset($p['battery_pct']) && is_numeric($p['battery_pct']) ? max(0, min(100, (int) $p['battery_pct'])) : null;
                 $chg = (bool) ($p['is_charging'] ?? false);
                 $sos = (bool) ($p['is_sos'] ?? false);
-                $src = in_array(strtoupper((string) ($p['source'] ?? 'WEB')), ['WEB', 'ANDROID_APK', 'IOS_APP'], true)
-                    ? strtoupper((string) $p['source'])
-                    : 'WEB';
+                $rawSrc = strtoupper(is_string($p['source'] ?? null) ? $p['source'] : 'WEB');
+                $src = in_array($rawSrc, ['WEB', 'ANDROID_APK', 'IOS_APP'], true) ? $rawSrc : 'WEB';
                 $race = isset($p['election_race']) && in_array($p['election_race'], ['OHANIVO_REPS', 'EBONYI_GOV'], true)
                     ? $p['election_race']
                     : ($agent->allowed_races === FieldAgent::RACE_OHANIVO_REPS ? 'OHANIVO_REPS' : 'EBONYI_GOV');
@@ -1418,34 +1417,41 @@ class FieldAgentPortalController extends Controller
         }
 
         DB::transaction(function () use ($agent, $validated, $race, $note, $now, $request) {
-            $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : $agent->last_lat;
-            $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : $agent->last_lng;
+            $locked = FieldAgent::lockForUpdate()->find($agent->id) ?? $agent;
+            $alreadyRecentSos = $locked->sos_active
+                && $locked->sos_triggered_at !== null
+                && $locked->sos_triggered_at->greaterThan($now->copy()->subMinutes(5));
 
-            $agent->sos_active = true;
-            $agent->sos_triggered_at = $now;
-            $agent->sos_note = $note;
-            $agent->is_on_shift = true;
-            $agent->gps_status = 'SOS';
-            $agent->last_seen_at = $now;
+            $lat = isset($validated['latitude']) ? (float) $validated['latitude'] : $locked->last_lat;
+            $lng = isset($validated['longitude']) ? (float) $validated['longitude'] : $locked->last_lng;
+
+            $locked->sos_active = true;
+            if (!$alreadyRecentSos) {
+                $locked->sos_triggered_at = $now;
+            }
+            $locked->sos_note = $note;
+            $locked->is_on_shift = true;
+            $locked->gps_status = 'SOS';
+            $locked->last_seen_at = $now;
             if ($lat !== null && $lng !== null) {
-                $agent->last_lat = $lat;
-                $agent->last_lng = $lng;
+                $locked->last_lat = $lat;
+                $locked->last_lng = $lng;
             }
             if (isset($validated['battery_pct'])) {
-                $agent->last_battery = (int) $validated['battery_pct'];
+                $locked->last_battery = (int) $validated['battery_pct'];
             }
-            $agent->save();
+            $locked->save();
 
             if ($lat !== null && $lng !== null && Schema::hasTable('agent_location_pings')) {
                 AgentLocationPing::create([
-                    'field_agent_id' => $agent->id,
+                    'field_agent_id' => $locked->id,
                     'election_race'  => $race,
                     'client_ping_id' => 'sos_' . Str::uuid(),
                     'latitude'       => $lat,
                     'longitude'      => $lng,
                     'accuracy'       => isset($validated['accuracy']) ? (int) $validated['accuracy'] : null,
-                    'battery_pct'    => isset($validated['battery_pct']) ? (int) $validated['battery_pct'] : $agent->last_battery,
-                    'is_charging'    => (bool) $agent->is_charging,
+                    'battery_pct'    => isset($validated['battery_pct']) ? (int) $validated['battery_pct'] : $locked->last_battery,
+                    'is_charging'    => (bool) $locked->is_charging,
                     'is_sos'         => true,
                     'source'         => $validated['source'] ?? 'WEB',
                     'recorded_at'    => $now,
@@ -1454,15 +1460,32 @@ class FieldAgentPortalController extends Controller
             }
 
             if (Schema::hasTable('election_incidents')) {
+                $desc = $note . ($lat !== null && $lng !== null ? " | GPS: https://maps.google.com/?q={$lat},{$lng}" : '');
+                if ($alreadyRecentSos) {
+                    $existing = ElectionIncident::where('reporter_phone', $locked->phone)
+                        ->where('incident_type', '🚨 AGENT PANIC SOS')
+                        ->where('status', 'OPEN')
+                        ->orderByDesc('id')
+                        ->first();
+                    if ($existing) {
+                        $existing->update([
+                            'description' => $desc,
+                            'latitude'    => $lat,
+                            'longitude'   => $lng,
+                        ]);
+                        return;
+                    }
+                }
+
                 ElectionIncident::create([
-                    'reporter_name'  => $agent->name . ' (' . $agent->agent_code . ')',
-                    'reporter_phone' => $agent->phone,
-                    'lga'            => $agent->assigned_lga ?: 'Ebonyi',
-                    'ward'           => $agent->assigned_ward,
-                    'polling_unit'   => $agent->assigned_polling_unit,
+                    'reporter_name'  => $locked->name . ' (' . $locked->agent_code . ')',
+                    'reporter_phone' => $locked->phone,
+                    'lga'            => $locked->assigned_lga ?: 'Ebonyi',
+                    'ward'           => $locked->assigned_ward,
+                    'polling_unit'   => $locked->assigned_polling_unit,
                     'incident_type'  => '🚨 AGENT PANIC SOS',
                     'severity'       => 'CRITICAL',
-                    'description'    => $note . ($lat !== null && $lng !== null ? " | GPS: https://maps.google.com/?q={$lat},{$lng}" : ''),
+                    'description'    => $desc,
                     'latitude'       => $lat,
                     'longitude'      => $lng,
                     'status'         => 'OPEN',

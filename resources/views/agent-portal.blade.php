@@ -1237,20 +1237,40 @@
                     }
                 }
             }
-            async function flushQueuedGpsPings() {
-                const q = readGpsQueue();
-                if (!q.length || !navigator.onLine) return;
+            let isFlushingGps = false;
+            async function flushQueuedGpsPings(allowRetryAfterCsrf = true) {
+                if (isFlushingGps || !navigator.onLine) return;
+                const all = readGpsQueue();
+                if (!all.length) return;
+                const batch = all.slice(0, 50);
+                isFlushingGps = true;
                 try {
                     const res = await fetch('/api/agent/location-pings', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: JSON.stringify({ pings: q }),
+                        body: JSON.stringify({ pings: batch }),
                     });
+                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
+                    if (res.status === 419 && allowRetryAfterCsrf) {
+                        const refreshed = await refreshFreshCsrf();
+                        isFlushingGps = false;
+                        if (refreshed) return flushQueuedGpsPings(false);
+                        return;
+                    }
                     if (res.ok) {
-                        writeGpsQueue([]);
+                        const sentIds = new Set(batch.map((p) => p.client_ping_id));
+                        const remaining = readGpsQueue().filter((p) => !sentIds.has(p.client_ping_id));
+                        writeGpsQueue(remaining);
                         updateShiftUi();
+                        if (remaining.length > 0) {
+                            isFlushingGps = false;
+                            return flushQueuedGpsPings(false);
+                        }
                     }
                 } catch {}
+                finally {
+                    isFlushingGps = false;
+                }
             }
             async function recordGpsPoint(lat, lng, acc, force = false) {
                 lastLat = Number(lat.toFixed(6));
@@ -1283,29 +1303,13 @@
                     recorded_at: new Date().toISOString(),
                 };
 
-                if (!navigator.onLine) {
-                    const q = readGpsQueue();
-                    q.push(ping);
-                    writeGpsQueue(q);
-                    updateShiftUi();
-                    return;
-                }
-
-                try {
-                    const res = await fetch('/api/agent/location-pings', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, Accept: 'application/json' },
-                        body: JSON.stringify({ pings: [...readGpsQueue(), ping] }),
-                    });
-                    if (res.ok) {
-                        writeGpsQueue([]);
-                    } else {
-                        const q = readGpsQueue(); q.push(ping); writeGpsQueue(q);
-                    }
-                } catch {
-                    const q = readGpsQueue(); q.push(ping); writeGpsQueue(q);
-                }
+                const q = readGpsQueue();
+                q.push(ping);
+                writeGpsQueue(q);
                 updateShiftUi();
+                if (navigator.onLine) {
+                    await flushQueuedGpsPings();
+                }
             }
 
             function startGpsWatcher() {
@@ -1401,6 +1405,7 @@
                         }),
                     });
                     const d = await res.json().catch(() => ({}));
+                    if (res.status === 401) { window.location.href = '/agent-login'; return; }
                     if (res.ok && d.success) {
                         showAlert(d.message, 'ok');
                     } else {

@@ -230,6 +230,13 @@ final class LocationTracker: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     // MARK: - CLLocationManagerDelegate
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        if isShiftActive && (status == .authorizedAlways || status == .authorizedWhenInUse) {
+            startCoreLocationUpdates()
+        }
+    }
+
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard isShiftActive, let loc = locations.last else { return }
         lastLat = loc.coordinate.latitude
@@ -361,7 +368,7 @@ enum KeychainStore {
         SecItemDelete(query as CFDictionary)
         var attrs = query
         attrs[kSecValueData as String] = data
-        attrs[kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        attrs[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
         SecItemAdd(attrs as CFDictionary, nil)
     }
 
